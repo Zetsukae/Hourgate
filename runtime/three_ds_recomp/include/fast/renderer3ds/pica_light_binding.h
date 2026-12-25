@@ -275,7 +275,7 @@ struct PicaNativeLightBinding {
     std::optional<std::array<float, 16>> WorldToView;
     // Bound on the rotation difference between WorldToView and the camera the
     // title folded into the draw's model-view. 0 (the default) means the
-    // title captures that exact camera, as OoT3D does. MM3D's View matrix is
+    // title captures that exact camera, as the other title does. MM3D's View matrix is
     // not bit-identical to its render camera (PERF LINUX_r7 round 14).
     float WorldToViewRotationError = 0.0F;
     std::shared_ptr<const PicaScenePointLights> ScenePoints;

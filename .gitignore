@@ -423,6 +423,10 @@ tags
 /AGENTS.md
 
 # Curated public README screenshots only; diagnostic captures stay private.
+!/docs/images/hourwood-*.png
+!/runtime/triaevum_resources/topscreen/hourwood/*.png
+!/tools/triaevum_forge/crates/forge-desktop/assets/*.png
+!/tools/triaevum_forge/crates/forge-desktop/assets/*.jpg
 !/docs/images/alpha2-*.png
 !/docs/images/beta12-*.jpg
 # Licensed Azahar controller artwork, not ROM-derived textures or captures.
