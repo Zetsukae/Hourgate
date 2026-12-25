@@ -68,7 +68,10 @@ void ApplyNativeWidescreenProjectionPolicy(
   // precipitation atmosphere scope open. Reframed's split title logo returns
   // to its own call site, where the file selection exits again: a UI scope
   // left open there would hold every later draw, gameplay included, as UI.
+  // The scene draw's entry leaves so that a skipped cinematic can stay
+  // hidden; the scene's sun and moon are read there.
   const bool compositionBeforeExit =
+      pc == Oot3dNativeGame::kOot3dGameplayDrawEntry ||
       pc == Oot3dNativeGame::kTopScreenSystemPageBoundary ||
       pc == Oot3dNativeGame::kTopScreenRainWeatherReturn ||
       pc == Oot3dNativeGame::kReframedFileLogoCall;
@@ -512,6 +515,11 @@ void ApplyNativeWidescreenProjectionPolicy(
           Oot3dNativeGame::WidenTopScreenPauseTargetForPage(
               plan, Oot3dNativeGame::ReadTopScreenWidePageState(
                         *runtime.TraceMemory, &page) && page.Wide());
+          if (page.OnlyMap() && runtime.WideItems != nullptr && runtime.WideItems->MapExtension() > 0.0F &&
+              plan.BindTopTarget && plan.ViewportWidth == 480U) {
+            plan.ViewportY = 0U;
+            plan.ViewportHeight = Oot3dNativeGame::kTopScreenMapViewportHeight;
+          }
         }
         if (plan.Handled && plan.BindTopTarget &&
             !Oot3dNativeGame::TopScreenReframedFileSelect::Active(*runtime.TraceMemory)) {

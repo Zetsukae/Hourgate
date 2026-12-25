@@ -23,7 +23,7 @@ pub struct Installation {
 impl Installation {
     pub fn current() -> Result<Self> {
         let executable =
-            std::env::current_exe().map_err(|error| ForgeError::io("Cannot locate the Forge executable", error))?;
+            std::env::current_exe().map_err(|error| ForgeError::io("Cannot locate the Hourwood executable", error))?;
         let executable = resolve(&executable)?;
         Self::at(executable.parent().unwrap_or(Path::new(".")))
     }

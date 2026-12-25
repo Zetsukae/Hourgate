@@ -30,6 +30,6 @@ inline constexpr std::string_view kFatalLinePrefix = "TRIAEVUM_FATAL ";
 // error came before the log was opened) and what to do.
 [[nodiscard]] std::string FatalDialogText(std::string_view message, std::string_view logDirectory);
 
-inline constexpr const char* kFatalDialogTitle = "TriAevum could not continue";
+inline constexpr const char* kFatalDialogTitle = "Hourwood could not continue";
 
 } // namespace TriAevum

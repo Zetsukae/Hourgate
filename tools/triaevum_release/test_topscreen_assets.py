@@ -6,16 +6,16 @@ import zipfile
 from pathlib import Path
 from unittest.mock import patch
 
-from topscreen_assets import (BUNDLED_DIRECTORY, BUNDLED_FONT_DIRECTORY, HD_FONT, LINK_ANIMATIONS, TITLE,
-                              UI_ATLAS, checked_ui_atlas_hd, prepare_topscreen_assets,
+from common import sha256_file
+from topscreen_assets import (BUNDLED_DIRECTORY, HD_FONT, TITLE, UI_ATLAS, UI_ATLAS_SHARP,
+                              checked_ui_atlas_hd, prepare_topscreen_assets,
                               topscreen_link_animations, topscreen_ui_atlas_hd)
 from tools.oot3d.decomp_support.scripts.build_topscreen_texture_override_pack import (
     build_texture_pack,
 )
 
 REPOSITORY = Path(__file__).resolve().parents[2]
-SHIPPED = REPOSITORY / "runtime/triaevum_resources/topscreen/singlescreen-3.0"
-SHIPPED_FONT = REPOSITORY / "runtime/triaevum_resources/topscreen/singlescreen-3.1" / HD_FONT
+SHIPPED = REPOSITORY / "runtime/triaevum_resources/topscreen/hourwood"
 
 
 class TopScreenAssetsTests(unittest.TestCase):
@@ -26,10 +26,8 @@ class TopScreenAssetsTests(unittest.TestCase):
         self.data = self.root / "data"
         bundled = self.root / BUNDLED_DIRECTORY
         bundled.mkdir(parents=True)
-        for name in (UI_ATLAS, LINK_ANIMATIONS):
+        for name in (UI_ATLAS, UI_ATLAS_SHARP, HD_FONT):
             (bundled / name).write_bytes((SHIPPED / name).read_bytes())
-        (self.root / BUNDLED_FONT_DIRECTORY).mkdir(parents=True)
-        (self.root / BUNDLED_FONT_DIRECTORY / HD_FONT).write_bytes(SHIPPED_FONT.read_bytes())
         self.recipe = {"title": TITLE, "inputs": {"romfs": {"sha256": "a" * 64}}}
 
     def prepare(self, ui_atlas_hd=None, report=lambda *_: None):
@@ -59,17 +57,16 @@ class TopScreenAssetsTests(unittest.TestCase):
             pack = self.prepare()
             network.assert_not_called()
         # The HD font ships in the package and is always prepared.
-        self.assertEqual(fonts.call_args.kwargs["font"], self.root / BUNDLED_FONT_DIRECTORY / HD_FONT)
+        self.assertEqual(fonts.call_args.kwargs["font"], self.root / BUNDLED_DIRECTORY / HD_FONT)
         payload = pack.read_bytes()
         self.assertEqual(struct.unpack_from("<4sIII", payload), (b"O3TU", 2, 0, 1))
         self.assertIn(b"oot3d/topscreen/3.0/ui_atlas", payload)
-        self.assertEqual(topscreen_link_animations(pack).read_bytes(),
-                         (SHIPPED / LINK_ANIMATIONS).read_bytes())
+        self.assertIsNone(topscreen_link_animations(pack))
         self.assertTrue((pack.parent / "font_coverage.zip").is_file())
-        # The HD UI atlas needs the user's HD UI texture pack.
-        self.assertIsNone(topscreen_ui_atlas_hd(pack))
+        # Without an HD UI pack the package's own sharp button sheet is used.
+        self.assertEqual(topscreen_ui_atlas_hd(pack).read_bytes(), (SHIPPED / UI_ATLAS_SHARP).read_bytes())
         receipt = json.loads((pack.parent / "import.json").read_text())
-        self.assertIsNone(receipt["source"]["ui_atlas_hd_sha256"])
+        self.assertEqual(receipt["source"]["ui_atlas_hd_sha256"], sha256_file(SHIPPED / UI_ATLAS_SHARP))
         with patch("topscreen_assets.build_texture_pack") as build, \
                 patch("topscreen_assets.prepare_font_pack") as again:
             self.assertEqual(self.prepare(), pack)
@@ -77,7 +74,7 @@ class TopScreenAssetsTests(unittest.TestCase):
             again.assert_not_called()
 
     def test_modified_or_missing_shipped_asset_is_a_package_error(self):
-        for relative in (BUNDLED_DIRECTORY / UI_ATLAS, BUNDLED_FONT_DIRECTORY / HD_FONT):
+        for relative in (BUNDLED_DIRECTORY / UI_ATLAS, BUNDLED_DIRECTORY / HD_FONT):
             original = (self.root / relative).read_bytes()
             with self.subTest(str(relative)):
                 (self.root / relative).write_bytes(b"tampered")
@@ -88,13 +85,12 @@ class TopScreenAssetsTests(unittest.TestCase):
                     self.prepare()
             (self.root / relative).write_bytes(original)
 
-    def test_tampered_installed_animations_are_reinstalled(self):
+    def test_tampered_installed_sheet_is_reinstalled(self):
         with patch("topscreen_assets.prepare_font_pack", side_effect=self.fake_font_pack):
             pack = self.prepare()
-            topscreen_link_animations(pack).write_bytes(b"ZAR\x01 tampered")
+            topscreen_ui_atlas_hd(pack).write_bytes(b"tampered")
             self.assertEqual(self.prepare(), pack)
-        self.assertEqual(topscreen_link_animations(pack).read_bytes(),
-                         (SHIPPED / LINK_ANIMATIONS).read_bytes())
+        self.assertEqual(topscreen_ui_atlas_hd(pack).read_bytes(), (SHIPPED / UI_ATLAS_SHARP).read_bytes())
 
     def test_texture_pack_atlas_becomes_the_hd_ui_atlas(self):
         messages = []

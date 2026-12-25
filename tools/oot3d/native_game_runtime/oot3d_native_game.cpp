@@ -220,8 +220,8 @@ void TakeGameSessionLock(const std::filesystem::path& profilePath,
         return;
     case Oot3dNativeGame::GameSessionLock::Result::Busy:
         throw std::runtime_error(
-            "TriAevum is already running from this installation, or Forge is changing its files. "
-            "Close the other game or wait for Forge to finish, then start the game again.");
+            "Hourwood is already running from this installation, or Hourwood is changing its files. "
+            "Close the other game or wait for Hourwood to finish, then start the game again.");
     case Oot3dNativeGame::GameSessionLock::Result::Unavailable:
         std::cerr << "oot3d_native_game: running without the game session lock: " << error << '\n';
         return;
@@ -234,7 +234,7 @@ void TakeGameSessionLock(const std::filesystem::path& profilePath,
 void RefusePendingUpdate(const std::filesystem::path& profilePath) {
     const auto journal = Oot3dNativeGame::PendingUpdateJournal(ExecutableDirectory(), profilePath);
     if (!journal.empty())
-        throw std::runtime_error("An update is in progress; open Forge");
+        throw std::runtime_error("An update is in progress; open Hourwood");
 }
 
 // Where messages before the log folder is known are spooled
@@ -393,6 +393,14 @@ int main(int argc, char** argv) {
         TriAevum::SetEarlyLogStateDirectory(earlyStateDirectory);
         Oot3dNativeGameLaunch launch;
         NativeGameArguments preparedArguments;
+        // With the modern controls X swings the sword and A jumps: the first
+        // mouse button is the sword's here.
+        {
+            using Oot3dNativeGame::NativeControlAction;
+            auto& bindings = launch.ControlConfig.Bindings;
+            std::swap(bindings[static_cast<size_t>(NativeControlAction::A)].Mouse,
+                      bindings[static_cast<size_t>(NativeControlAction::X)].Mouse);
+        }
 #if defined(__SWITCH__)
         // SDL's positional face-button convention is useful for portable PC
         // layouts, but the Switch build should follow the labels printed on

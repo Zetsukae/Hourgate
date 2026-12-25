@@ -21,7 +21,7 @@ class BundlePathTests(unittest.TestCase):
             for package in (root / "original", root / "another folder" / "moved"):
                 with (
                     patch.object(sys, "frozen", True, create=True),
-                    patch.object(sys, "executable", str(package / "TriAevumForge.exe")),
+                    patch.object(sys, "executable", str(package / "HourwoodLauncher.exe")),
                     patch.object(sys, "_MEIPASS", str(root / "unrelated-unpack"), create=True),
                     patch.dict(os.environ, {"LOCALAPPDATA": str(root / "appdata"),
                                             "HOME": str(root / "home"),

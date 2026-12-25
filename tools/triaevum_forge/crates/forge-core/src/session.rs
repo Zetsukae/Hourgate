@@ -102,7 +102,7 @@ pub fn activity(installation: &Path, os: HostOs) -> Activity {
 fn game_running(path: &Path, operation: Operation) -> ForgeError {
     ForgeError::new(
         ErrorKind::Busy,
-        format!("TriAevum is running from this installation (session lock {})", path.display()),
+        format!("Hourwood is running from this installation (session lock {})", path.display()),
     )
     .with_path(path)
     .during(operation)
@@ -110,7 +110,7 @@ fn game_running(path: &Path, operation: Operation) -> ForgeError {
 }
 
 fn forge_running(path: &Path, operation: Operation) -> ForgeError {
-    ForgeError::new(ErrorKind::Busy, format!("Another Forge is using this installation (lock {})", path.display()))
+    ForgeError::new(ErrorKind::Busy, format!("Another Hourwood is using this installation (lock {})", path.display()))
         .with_path(path)
         .during(operation)
         .because(Reason::ForgeRunning)

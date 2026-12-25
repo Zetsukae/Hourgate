@@ -77,7 +77,7 @@ pub fn update(args: UpdateArgs, executable_package: impl Fn() -> Result<PathBuf,
         (Some(source), _) => source,
         (None, true) => executable_package()?,
         (None, false) => {
-            return Err("Choose the downloaded TriAevum ZIP (or use --update-target from a new package)".into())
+            return Err("Choose the downloaded Hourwood ZIP (or use --update-target from a new package)".into())
         }
     };
     let source = if source.is_dir() { UpdateSource::Folder(source) } else { UpdateSource::Archive(source) };

@@ -249,7 +249,7 @@ class PeImportTests(unittest.TestCase):
         fsr = {"runtime/amd_fidelityfx_vk.dll": ("optional_vulkan_runtime",
                                                  ["KERNEL32.dll", "MSVCP140.dll", "VCRUNTIME140.dll", "vulkan-1.dll"])}
         self.assertEqual(self.check(fsr), [])
-        other = {"runtime/triaevum_immerse.dll": ("separately_licensed_module", ["MSVCP140.dll"])}
+        other = {"runtime/triaevum_dlss.dll": ("separately_licensed_module", ["MSVCP140.dll"])}
         self.assertEqual(len(self.check(other)), 1)
 
 

@@ -1030,9 +1030,27 @@ AnalyzeVisualTransitionWithMatching(const Oot3dPicaVisualFrame& previous, const 
     stats.AmbiguousCurrentDraws = matching.AmbiguousCurrent;
     stats.UnmatchedPreviousDraws = matching.UnmatchedPrevious;
     stats.UnmatchedCurrentDraws = matching.UnmatchedCurrent;
-    const size_t maximumDrawCount = std::max(stats.PreviousDraws, stats.CurrentDraws);
+    // Coverage tells a cut from motion, so it asks about the scene. UI draws
+    // stay unpaired on purpose (see BuildVisualDrawMatching): counted here, a
+    // HUD alone keeps coverage below the limit and fast motion passes for a cut.
+    const auto isScene = [](const auto& draw) {
+        return draw.CompositionDomain != Oot3dPicaCompositionDomain::Ui;
+    };
+    const auto previousScene = static_cast<size_t>(
+        std::count_if(previous.Draws.begin(), previous.Draws.end(), isScene));
+    const auto currentScene = static_cast<size_t>(
+        std::count_if(current.Draws.begin(), current.Draws.end(), isScene));
+    const bool hasScene = previousScene != 0U && currentScene != 0U;
+    size_t coveredDraws = stats.MatchedDraws;
+    if (hasScene) {
+        coveredDraws = 0;
+        for (size_t index = 0; index < current.Draws.size(); ++index)
+            if (matching.PreviousByCurrent[index].has_value() && isScene(current.Draws[index])) ++coveredDraws;
+    }
+    const size_t maximumDrawCount = hasScene ? std::max(previousScene, currentScene)
+                                             : std::max(stats.PreviousDraws, stats.CurrentDraws);
     if (maximumDrawCount != 0U) {
-        stats.MatchedDrawCoverage = static_cast<double>(stats.MatchedDraws) / static_cast<double>(maximumDrawCount);
+        stats.MatchedDrawCoverage = static_cast<double>(coveredDraws) / static_cast<double>(maximumDrawCount);
     }
     std::vector<double> localTopTargetDeltas;
     auto& topTargetDeltas = topTargetScratch != nullptr ? *topTargetScratch : localTopTargetDeltas;

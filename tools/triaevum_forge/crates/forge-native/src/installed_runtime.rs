@@ -95,7 +95,7 @@ pub fn validate_installed_runtime_for(
     topscreen_ui: bool,
 ) -> Result<PathBuf> {
     if !eq_str(get(runtime, "status"), "ready") {
-        return Err(recovery("The active title has no ready playable runtime; run Forge again"));
+        return Err(recovery("The active title has no ready playable runtime; run Hourwood again"));
     }
     let platform = match runtime.get("target") {
         None => host_platform()?,
@@ -110,7 +110,7 @@ pub fn validate_installed_runtime_for(
     if platform != host_platform()? {
         return Err(ForgeError::new(
             ErrorKind::IncompatibleTarget,
-            "Installed runtime belongs to another platform; run this platform's Forge",
+            "Installed runtime belongs to another platform; run this platform's Hourwood",
         ));
     }
     let runtime_dir = executable.parent().unwrap_or(Path::new(""));
@@ -122,7 +122,7 @@ pub fn validate_installed_runtime_for(
     let plugin = resolve_reference(&plugin_value, title)?;
     for (path, key) in [(executable, "runtime_sha256"), (plugin.as_path(), "plugin_sha256")] {
         if !path.is_file() || !eq_str(get(runtime, key), &file_sha256(path)?) {
-            return Err(recovery(format!("Installed runtime identity mismatch: {}; run Forge again", path.display())));
+            return Err(recovery(format!("Installed runtime identity mismatch: {}; run Hourwood again", path.display())));
         }
     }
     let profile_value = match runtime.get("launch_profile") {
@@ -132,7 +132,7 @@ pub fn validate_installed_runtime_for(
     let profile = resolve_reference(profile_value, title)?;
     let expected_hash = get(runtime, "launch_profile_sha256");
     if truthy(expected_hash) && !eq_str(expected_hash, &file_sha256(&profile)?) {
-        return Err(recovery("The launch profile changed after activation; run Forge again"));
+        return Err(recovery("The launch profile changed after activation; run Hourwood again"));
     }
     let payload = load_json_object(&profile)?;
     let arguments: Vec<String> = match payload.get("arguments") {
@@ -212,11 +212,11 @@ pub fn validate_installed_runtime_for(
             _ => false,
         };
         if !intact {
-            return Err(recovery(format!("Installed {label} changed or are missing; run Forge again")));
+            return Err(recovery(format!("Installed {label} changed or are missing; run Hourwood again")));
         }
     }
     if runtime.contains_key("title_romfs_layer") != runtime.contains_key("title_message_edits") {
-        return Err(recovery("Installed MM layer/message pair is incomplete; run Forge again"));
+        return Err(recovery("Installed MM layer/message pair is incomplete; run Hourwood again"));
     }
     if let Some(resource) = runtime.get("title_romfs_layer") {
         let layer = resolve_reference(resource_path(resource, "title_romfs_layer")?, title)?;
@@ -229,7 +229,7 @@ pub fn validate_installed_runtime_for(
                 .is_some_and(|hash| eq_str(hash, &file_sha256(&receipt).unwrap_or_default()))
             && forge_assets::mm3d_ui::verify_layer(&layer, &forge_base::CancelToken::new()).is_ok();
         if !valid {
-            return Err(recovery("Prepared title UI changed or is missing; run Forge again"));
+            return Err(recovery("Prepared title UI changed or is missing; run Hourwood again"));
         }
     }
     if let Some(resource) = runtime.get("ui_texture_pack") {
@@ -245,7 +245,7 @@ pub fn validate_installed_runtime_for(
             _ => false,
         };
         if !intact {
-            return Err(recovery("Installed HD UI textures changed or are missing; run Forge again"));
+            return Err(recovery("Installed HD UI textures changed or are missing; run Hourwood again"));
         }
     }
     if let Some(resource) = runtime.get("renderer_cache") {

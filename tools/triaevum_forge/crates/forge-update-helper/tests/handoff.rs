@@ -121,7 +121,7 @@ fn the_real_helper_updates_after_forge_exits() {
         .env(STAGING, &staging)
         .status()
         .unwrap();
-    assert!(status.success(), "the Forge role could not hand off: {status:?}");
+    assert!(status.success(), "the Hourwood role could not hand off: {status:?}");
     // The helper runs on after Forge exited; its result marks the end.
     let result_path = update_journal::result_path(&activation);
     let started = Instant::now();

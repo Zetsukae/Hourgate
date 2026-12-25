@@ -10,51 +10,33 @@ pub fn text(msg: &Msg) -> Option<String> {
     use Msg::*;
     #[allow(unreachable_patterns)]
     let fixed = match *msg {
-        WindowTitle => return Some(format!("TriAevum Forge \u{2014} {}", super::TITLE_NAME)),
-        DialogTitle => "TriAevum Forge",
+        WindowTitle => return Some(format!("{}", super::TITLE_NAME)),
+        DialogTitle => "Hourwood",
         NavHome => "Start",
-        NavEnhancements => "Verbesserungen",
-        NavData => "Daten & Sicherungen",
-        NavDiagnostics => "Diagnose",
+        NavEnhancements => "Grafik & Mods",
+        NavData => "Spielstände",
+        NavDiagnostics => "Hilfe",
         NavAbout => "Info",
-        Checking => "Die lokale Installation wird geprüft...",
-        PickRom => "Wähle dein entschlüsseltes ROM (.3ds oder .cci)",
-        RomLabel => "Entschlüsseltes ROM",
+        Checking => "Die Spieldateien werden geprüft...",
+        PickRom => "Richte dein Spiel ein",
+        RomLabel => "Deine Spieldatei",
         Browse => "Durchsuchen...",
-        UseExtracted => "Extrahierte Daten verwenden...",
-        WhatForgeNeeds => "Was Forge braucht",
-        Subtitle => {
-            "Wähle das Abbild deiner eigenen entschlüsselten Nintendo 3DS-Spielkarte. Forge akzeptiert .3ds- und \
-             .cci-ROMs, extrahiert die benötigten nativen Daten und verarbeitet keine Verschlüsselungsschlüssel. Du \
-             kannst auch einen Ordner mit dekomprimierten code.bin, exheader.bin und romfs.bin auswählen."
-        }
-        PrivateData { path } => return Some(format!("Erzeugte private Daten: {path}")),
-        PreparingHeading => "Das Spiel wird vorbereitet",
+        UseExtracted => "Stattdessen einen Ordner mit entpackten Dateien verwenden...",
+        WhatForgeNeeds => "Welche Datei brauche ich?",
+        Subtitle => "Eine Kopie des Nintendo-3DS-Spiels von deinem eigenen Modul, als .3ds- oder .cci-Datei. Sie muss entschlüsselt sein: Hourwood kann das nicht für dich tun. Das Spiel selbst wird nie mitgeliefert oder heruntergeladen. Hast du das Spiel schon entpackt, kannst du auch den Ordner mit code.bin, exheader.bin und romfs.bin wählen.",
+        PreparingHeading => "Das Spiel wird eingerichtet",
         PreparingElapsed { minutes, seconds } => return Some(format!("Verstrichen: {minutes}:{seconds:02}")),
         ProgressCount { done, total } => return Some(format!("{done} von {total}")),
-        PreparingElsewhere => "Eine andere Forge-Instanz bereitet diese Installation vor",
-        PreparingElsewhereBody => "Warte, bis sie fertig ist, und prüfe die Installation dann erneut.",
-        ReadyHeading { revision, language } => return Some(format!("Bereit zum Spielen: {revision}, {language}")),
-        ReadyHeadingNoLanguage { revision } => return Some(format!("Bereit zum Spielen: {revision}")),
-        ReadyBody => "Deine Spielstände und Einstellungen bleiben in deinem Datenordner.",
-        PrepareAgain => "Erneut aus einem ROM vorbereiten",
-        UpdateHeading { installed, present } => {
-            return Some(format!("Ein neues TriAevum-Paket ist da ({installed} -> {present})."))
-        }
-        UpdateHeadingVersion { present } => {
-            return Some(format!("Ein neues TriAevum-Paket ist da (Version {present})."))
-        }
-        UpdateHeadingPlain => "Ein neues TriAevum-Paket ist da.",
-        UpdateBody => {
-            "„Aktualisieren“ installiert das neue Paket für dein vorbereitetes Spiel. Dein ROM wird nicht benötigt; \
-             deine Spielstände und Einstellungen bleiben erhalten."
-        }
-        RepairBody => {
-            "„Reparieren“ baut Fehlendes aus den Spieldaten neu auf, die aus deinem ROM aufbewahrt wurden. Deine \
-             Spielstände und Einstellungen bleiben erhalten."
-        }
-        NeedsGameInputHeading => "Zum Reparieren dieser Installation werden deine Spieldateien erneut benötigt",
-        NeedsGameInputBody => "Du kannst weiterhin spielen. Wähle dein ROM erneut aus, dann „Reparieren“.",
+        PreparingElsewhere => "Das Spiel wird in einem anderen Fenster eingerichtet",
+        PreparingElsewhereBody => "Warte, bis es fertig ist, dann „Erneut prüfen“.",
+        PrepareAgain => "Erneut aus deiner Spieldatei einrichten",
+        UpdateHeading { installed, present } => return Some(format!("Eine neue Version von Hourwood ist da ({installed} auf {present})")),
+        UpdateHeadingVersion { present } => return Some(format!("Eine neue Version von Hourwood ist da ({present})")),
+        UpdateHeadingPlain => "Eine neue Version von Hourwood ist da",
+        UpdateBody => "Mit „Aktualisieren“ verwendest du sie. Deine Spieldatei brauchst du nicht; Spielstände und Einstellungen bleiben erhalten.",
+        RepairBody => "„Reparieren“ stellt wieder her, was fehlt. Spielstände und Einstellungen bleiben erhalten.",
+        NeedsGameInputHeading => "Deine Spieldatei wird noch einmal gebraucht",
+        NeedsGameInputBody => "Einige Dateien des Spiels fehlen. Wähle unten deine Spieldatei, dann „Reparieren“.",
         Updating => "Die Aktualisierung wird installiert...",
         Repairing => "Die Installation wird repariert...",
         Updated { version, kept } => {
@@ -98,16 +80,16 @@ pub fn text(msg: &Msg) -> Option<String> {
             ))
         }
         ButtonInstallOlder => "Ältere Version installieren",
-        ButtonUpdateFromZip => "Mit heruntergeladener ZIP-Datei aktualisieren...",
-        PickUpdateZipTitle => "Heruntergeladene TriAevum-ZIP-Datei auswählen",
+        ButtonUpdateFromZip => "Aus einer heruntergeladenen .zip aktualisieren...",
+        PickUpdateZipTitle => "Heruntergeladene Hourwood-ZIP-Datei auswählen",
         CheckingUpdatePackage => "Aktualisierungspaket wird geprüft...",
         ZipPreviewHeading { version } => return Some(format!("Auf {version} aktualisieren?")),
-        ZipPreviewBody { installed, version } => return Some(format!("Die TriAevum-Programmdateien dieser Installation werden ersetzt ({installed} wird zu {version}). Spielstände, Einstellungen, Speicherstände, Mods und Downloads bleiben erhalten. Forge schließt sich während der Aktualisierung und öffnet sich danach wieder.")),
-        ZipSigned { key } => return Some(format!("Vom TriAevum-Herausgeber signiert (Schlüssel {key}).")),
-        ZipUnsigned => "Achtung: Dieses Paket ist nicht vom TriAevum-Herausgeber signiert. Es wird nur angenommen, weil die Entwickler-Ausnahme aktiv ist.",
+        ZipPreviewBody { installed, version } => return Some(format!("Die Hourwood-Programmdateien dieser Installation werden ersetzt ({installed} wird zu {version}). Spielstände, Einstellungen, Speicherstände, Mods und Downloads bleiben erhalten. Hourwood schließt sich während der Aktualisierung und öffnet sich danach wieder.")),
+        ZipSigned { key } => return Some(format!("Vom Hourwood-Herausgeber signiert (Schlüssel {key}).")),
+        ZipUnsigned => "Achtung: Dieses Paket ist nicht vom Hourwood-Herausgeber signiert. Es wird nur angenommen, weil die Entwickler-Ausnahme aktiv ist.",
         ZipLocallyModified { list } => return Some(format!("Diese Paketdateien wurden auf diesem Computer geändert und werden ersetzt: {list}")),
         ButtonUpdateNow => "Aktualisieren",
-        UpdateHandingOff => "Aktualisierung läuft: Forge schließt sich jetzt und öffnet sich wieder, wenn die Aktualisierung fertig ist.",
+        UpdateHandingOff => "Aktualisierung läuft: Hourwood schließt sich jetzt und öffnet sich wieder, wenn die Aktualisierung fertig ist.",
         UpdateRolledBack { error } => return Some(format!("Die Aktualisierung wurde nicht abgeschlossen, daher wurde die vorherige Version wiederhergestellt. Spielstände und Einstellungen sind erhalten geblieben.\n\n{error}")),
         UpdateRefused { error } => return Some(format!("Die Aktualisierung hat nicht begonnen; nichts wurde geändert.\n\n{error}")),
         UpdateRecoveryNeeded { error } => return Some(format!("Die unterbrochene Aktualisierung konnte nicht automatisch rückgängig gemacht werden. Wähle „Reparieren“, um es erneut zu versuchen; „Spielen“ bleibt bis dahin gesperrt.\n\n{error}")),
@@ -116,48 +98,65 @@ pub fn text(msg: &Msg) -> Option<String> {
         ShowDetails => "Details anzeigen",
         HideDetails => "Details ausblenden",
         Dismiss => "Schließen",
-        HomeHdDownload { megabytes } => {
-            return Some(format!(
-                "HD-Oberflächentexturen ({megabytes} MB) werden mit der Vorbereitung heruntergeladen. Du kannst das \
-                 unter „Verbesserungen“ ändern."
-            ))
-        }
-        HomeHdReady => "HD-Oberflächentexturen sind gespeichert und werden mit der Vorbereitung angewendet.",
-        HomeHdOff => "HD-Oberflächentexturen sind aus: Das Spiel verwendet seine nativen Texturen.",
-        ButtonPrepare => "Vorbereiten",
+        HomeHdDownload { megabytes } => return Some(format!("Schärfere Menüs und Symbole werden mit heruntergeladen ({megabytes} MB). Unter „Grafik & Mods“ kannst du das ausschalten.")),
+        HomeHdReady => "Schärfere Menüs und Symbole sind dabei.",
+        HomeHdOff => "Schärfere Menüs und Symbole sind aus. Unter „Grafik & Mods“ kannst du sie einschalten.",
+        ButtonPrepare => "Einrichten",
         ButtonPlay => "Spielen",
+        ButtonCheckGame => "Spiel prüfen",
+        ReadyTitle => "Bereit zum Spielen",
+        SetupIntro => "Das machst du nur einmal.",
+        SetupStepFile => "1. Wähle deine Spieldatei",
+        SetupFileHint => "Eine .3ds- oder .cci-Datei von deinem eigenen Modul.",
+        SetupStepStart => "3. Drücke „Einrichten“",
+        PreparingHint => "Das geschieht nur einmal und kann einige Minuten dauern. Lass dieses Fenster bitte offen.",
+        BackUpHint => "Packt deine Spielstände und Einstellungen in eine .zip-Datei.",
+        RestoreHint => "Spielt eine Sicherung wieder ein. Du siehst vorher, was sich ändert.",
+        ClearCacheHint => "Wenn das Bild flackert oder falsch aussieht.",
+        RebuildHint => "Wenn das Spiel nicht startet. Dauert einige Minuten; Spielstände bleiben.",
+        RemoveGameHint => "Schafft Speicherplatz. Deine Spielstände bleiben.",
+        UninstallHint => "Zeigt, was du löschen musst, um Hourwood zu entfernen.",
+        CheckHint => "Sucht nach fehlenden oder beschädigten Spieldateien.",
+        ReportSaveHint => "Eine .zip für deine Frage. Ohne Spielstände und ohne Spieldateien.",
+        ReportCopyHint => "Dieselben Angaben als Text, zum Einfügen in eine Nachricht.",
+        TechnicalDetails => "Technische Details",
+        MoreAbout => "Mitwirkende und manueller Download",
+        Advanced => "Für Experten",
+        HdSummary => "Herzen, Tasten, Menüs und Karten in hoher Auflösung.",
+        ModSummary => "Detailliertere Modelle für Link und seine Gegenstände.",
+        StatusPressButton { button } => return Some(format!("Drücke „{button}“, um fortzufahren.")),
         ButtonUpdate => "Aktualisieren",
         ButtonRepair => "Reparieren",
         ButtonCancel => "Abbrechen",
-        ButtonCheckInstallation => "Installation prüfen",
-        ButtonChooseRom => "ROM wählen...",
-        ButtonCopyDiagnostics => "Diagnose kopieren",
-        ButtonViewDiagnostics => "Diagnose anzeigen",
-        ButtonSupportedRevisions => "Unterstützte Revisionen",
-        ButtonDataPage => "Daten & Sicherungen",
+        ButtonCheckInstallation => "Erneut prüfen",
+        ButtonChooseRom => "Spieldatei wählen...",
+        ButtonCopyDiagnostics => "Bericht kopieren",
+        ButtonViewDiagnostics => "Hilfe öffnen",
+        ButtonSupportedRevisions => "Unterstützte Versionen",
+        ButtonDataPage => "Spielstände",
         ButtonRetry => "Erneut versuchen",
         ButtonContinue => "Weiter",
         ButtonOk => "OK",
         ButtonYes => "Ja",
         ButtonNo => "Nein",
+        WindowMinimize => "Minimieren",
+        WindowClose => "Schließen",
         ButtonOpenFolder => "Ordner öffnen",
-        StatusSelectRom => "Wähle dein ROM, um zu beginnen.",
-        StatusChooseLanguage => "ROM erkannt: Wähle die Spielsprache, dann „Vorbereiten“.",
+        StatusSelectRom => "Wähle zuerst deine Spieldatei.",
+        StatusChooseLanguage => "Wähle die Sprache, dann „Einrichten“.",
         StatusReady => "Bereit zum Spielen.",
-        StatusActionNeeded => "Handlung nötig: siehe „Start“.",
-        StatusCancelled => "Vorbereitung abgebrochen. Was vorher installiert war, bleibt nutzbar.",
-        StatusPreparingElsewhere => "Eine andere Forge-Instanz bereitet diese Installation vor.",
-        LanguageSaved => "Spielsprache gespeichert. Gilt ab dem nächsten vollständigen Spielstart.",
-        NoLanguages => "Wähle dein ROM: Die Spielsprachen, die es bietet, erscheinen hier.",
+        StatusActionNeeded => "Etwas braucht deine Aufmerksamkeit: siehe Start.",
+        StatusCancelled => "Einrichtung abgebrochen. Was vorher da war, funktioniert weiter.",
+        StatusPreparingElsewhere => "Das Spiel wird in einem anderen Fenster eingerichtet.",
+        LanguageSaved => "Sprache gespeichert. Sie gilt beim nächsten Spielstart.",
+        NoLanguages => "Die Sprachen deines Spiels erscheinen hier, sobald du die Datei gewählt hast.",
         GameLanguage => "Spielsprache",
-        Recognizing => "Das ROM wird erkannt...",
-        RomNotRecognized => "ROM nicht erkannt",
-        ChooseLanguage => "Wähle die Spielsprache:",
-        LanguageForInstall => {
-            "„Vorbereiten“ richtet das Spiel in dieser Sprache ein. Du kannst sie später hier oder im Spiel ändern."
-        }
-        LanguageInstalled => "Änderungen gelten ab dem nächsten vollständigen Spielstart.",
-        RomRecognized { label } => return Some(format!("ROM erkannt: {label}")),
+        Recognizing => "Deine Spieldatei wird gelesen...",
+        RomNotRecognized => "Diese Datei funktioniert nicht",
+        ChooseLanguage => "2. Wähle die Spielsprache",
+        LanguageForInstall => "Du kannst sie später hier oder im Spiel ändern.",
+        LanguageInstalled => "Eine Änderung gilt beim nächsten Spielstart.",
+        RomRecognized { label } => return Some(format!("Spiel gefunden: {label}")),
         LanguagesUnreadable { error } => {
             return Some(format!("Die Spielsprachen werden während der Installation gelesen. {error}"))
         }
@@ -168,55 +167,55 @@ pub fn text(msg: &Msg) -> Option<String> {
         Starting => "Die Vorbereitung des Spiels wird gestartet...",
         DownloadingHdFirst => "Die HD-Texturen werden vor der Vorbereitung des Spiels heruntergeladen...",
         DownloadingModFirst => "Die aktivierte Mod wird vor der Vorbereitung des Spiels heruntergeladen...",
-        ReadyDialog => return Some(format!("Das Spiel ist bereit. Du kannst TriAevum \u{2014} {} jetzt starten.", super::TITLE_NAME)),
-        CloseWhileBusy => "Die Vorbereitung des Spiels läuft noch. Forge schließen?",
-        ConfirmCancel => "Vorbereitung beenden? Was vorher installiert war, bleibt nutzbar.",
-        EnhancementsBody => "Wähle die gewünschten Verbesserungen und drücke dann „Änderungen anwenden“. Ohne sie verwendet das Spiel seine nativen Inhalte.",
-        HdHeading => "HD-Oberflächentexturen (empfohlen)",
+        ReadyDialog => return Some(format!("Das Spiel ist bereit. Du kannst {} jetzt starten.", super::TITLE_NAME)),
+        CloseWhileBusy => "Das Spiel wird noch eingerichtet. Trotzdem schließen?",
+        ConfirmCancel => "Einrichtung abbrechen? Was vorher da war, funktioniert weiter.",
+        EnhancementsBody => "Hake an, was du möchtest, dann „Änderungen anwenden“. Das Spiel läuft auch ohne.",
+        HdHeading => "Schärfere Menüs und Symbole (empfohlen)",
         HdDescription { title, version, author, credits, license } => {
             return Some(format!(
                 "{title} {version} von {author} (Credits: {credits}): HD-Texturen für das HUD, die Menüs und \
-                 TopScreen, in der Spielsprache, die du hier oder im Spiel wählst. Lizenz: {license}; TriAevum liefert \
-                 sie nicht mit. Forge lädt das Originalarchiv des Autors von GameBanana herunter, prüft es und \
+                 TopScreen, in der Spielsprache, die du hier oder im Spiel wählst. Lizenz: {license}; Hourwood liefert \
+                 sie nicht mit. Hourwood lädt das Originalarchiv des Autors von GameBanana herunter, prüft es und \
                  bewahrt es in deinem privaten Datenordner auf. Falls der Download nicht funktioniert, lade die \
                  ZIP-Datei von der Mod-Seite herunter und wähle sie hier aus. Danke an RLG (M-1) für SingleScreen, \
-                 die Mod, auf der TopScreen von TriAevum basiert; ihre HD-Schrift ist in TriAevum enthalten."
+                 die Mod, auf der TopScreen von Hourwood basiert."
             ))
         }
-        HdDownload => "HD-Texturen herunterladen",
+        HdDownload => "Jetzt herunterladen",
         SelectZip => ".zip auswählen...",
         SelectFolder => "Extrahierten Ordner wählen...",
         ModPage => "Mod-Seite",
         License => "Lizenz",
-        HdAutoDownload => "HD-Oberflächenpaket verwenden (wird mit „Vorbereiten“ oder „Änderungen anwenden“ heruntergeladen, wenn es noch nicht gespeichert ist)",
-        NotAvailable => "Für die unterstützten Spielrevisionen dieses Pakets nicht verfügbar.",
+        HdAutoDownload => "Schärfere Menüs und Symbole verwenden",
+        NotAvailable => "Für diese Version des Spiels nicht verfügbar.",
         CheckingStored => "Die gespeicherten Dateien werden geprüft...",
         HdCheckFailed { error } => return Some(format!("Die HD-Texturen können nicht geprüft werden: {error}")),
-        HdReady => "HD-Texturen bereit. Sie werden mit „Änderungen anwenden“ und bei der nächsten Vorbereitung angewendet.",
-        HdArchive => "Archiv der HD-Texturen gespeichert. Es wird mit „Änderungen anwenden“ und bei der nächsten Vorbereitung vorbereitet und angewendet.",
-        HdMissingAuto { megabytes } => return Some(format!("Noch nicht gespeichert: Die HD-Texturen ({megabytes} MB) werden heruntergeladen, wenn du das Spiel vorbereitest oder Änderungen anwendest. Ohne sie verwendet das Spiel die nativen Texturen.")),
-        HdMissing => "Nicht installiert: Das Spiel verwendet die nativen Texturen.",
+        HdReady => "Heruntergeladen und bereit.",
+        HdArchive => "Heruntergeladen und bereit.",
+        HdMissingAuto { megabytes } => return Some(format!("Noch nicht heruntergeladen ({megabytes} MB). Das geschieht mit „Einrichten“ oder „Änderungen anwenden“.")),
+        HdMissing => "Aus: Das Spiel zeigt seine ursprünglichen Menüs und Symbole.",
         ModHeading => "Optionale Mods",
         ModDescription { title, version, author, testing, tools, license } => {
             return Some(format!(
                 "{title} {version} von {author}: detailliertere Modelle für Link und seine Gegenstände. Tests: \
-                 {testing}. Werkzeuge: {tools}. Lizenz: {license}; TriAevum liefert sie nicht mit. Forge lädt das \
+                 {testing}. Werkzeuge: {tools}. Lizenz: {license}; Hourwood liefert sie nicht mit. Hourwood lädt das \
                  Originalarchiv des Autors von GameBanana herunter, prüft es und wendet es nur auf deine lokalen \
                  Spieldaten an. Falls der Download nicht funktioniert, lade das Archiv von der Mod-Seite herunter und \
                  wähle es hier aus."
             ))
         }
         ModCheckbox { title } => return Some(format!("{title} verwenden")),
-        ModDownload => "Mod herunterladen",
+        ModDownload => "Jetzt herunterladen",
         SelectRar => ".rar auswählen...",
         ModSettingsUnreadable { error } => {
             return Some(format!("Die Mod-Einstellungen können nicht gelesen werden: {error}"))
         }
         ModCheckFailed { error } => return Some(format!("Die Mod-Dateien können nicht geprüft werden: {error}")),
-        ModMissingEnabled => "Nicht heruntergeladen. Er wird heruntergeladen, wenn du Änderungen anwendest oder das Spiel vorbereitest.",
-        ModOff => "Aus: Das Spiel verwendet seine nativen Modelle.",
-        ModOn => "An: wird mit „Änderungen anwenden“ und bei der nächsten Vorbereitung angewendet.",
-        ModOffKept => "Aus: Das Spiel verwendet seine nativen Modelle. Das heruntergeladene Archiv bleibt erhalten.",
+        ModMissingEnabled => "Noch nicht heruntergeladen. Das geschieht mit „Einrichten“ oder „Änderungen anwenden“.",
+        ModOff => "Aus: Das Spiel verwendet seine ursprünglichen Modelle.",
+        ModOn => "Heruntergeladen und bereit.",
+        ModOffKept => "Aus: Das Spiel verwendet seine ursprünglichen Modelle. Der Download bleibt erhalten.",
         ApplyModChange => " Drücke „Änderungen anwenden“, um sie anzuwenden.",
         HdDownloadFailed { error } => return Some(format!("Download der HD-Texturen fehlgeschlagen: {error} Das Spiel wird mit den nativen Texturen vorbereitet. Lade die ZIP-Datei von der Mod-Seite herunter, wähle sie mit „.zip auswählen...“ aus und wende dann die Änderungen an.")),
         ModDownloadFailed { error } => {
@@ -246,7 +245,7 @@ pub fn text(msg: &Msg) -> Option<String> {
         ModReadyReinstall { title } => return Some(format!("{title} ist bereit. Drücke „Änderungen anwenden“, um es zu verwenden.")),
         HdArchiveApplied => "HD-Texturarchiv bereit. Es wird von dieser Installation angewendet.",
         DownloadsFolderNote => {
-            "Forge bewahrt in diesem Ordner die heruntergeladenen Archive auf und eine geprüfte Kopie jedes \
+            "Hourwood bewahrt in diesem Ordner die heruntergeladenen Archive auf und eine geprüfte Kopie jedes \
              Archivs, das du auswählst. Ohne Netzwerk lade das Archiv auf einem beliebigen Gerät von der Mod-Seite \
              herunter und wähle es mit den Schaltflächen oben aus."
         }
@@ -256,7 +255,7 @@ pub fn text(msg: &Msg) -> Option<String> {
         RevisionsUnreadable { error } => {
             return Some(format!("Die unterstützten Spielrevisionen können nicht gelesen werden: {error}"))
         }
-        PickRomTitle => "Entschlüsseltes .3ds- oder .cci-ROM auswählen",
+        PickRomTitle => "Wähle deine Spieldatei (.3ds oder .cci)",
         FilterRom => "Nintendo 3DS-ROM",
         Filter3ds => "3DS-Abbild",
         FilterCci => "CCI-Abbild",
@@ -267,13 +266,10 @@ pub fn text(msg: &Msg) -> Option<String> {
         FilterTexturePack => "Texturpaket-Archiv",
         PickFolder { title } => return Some(format!("Extrahierten Ordner von {title} auswählen")),
         FilterModArchive => "Mod-Archiv",
-        DataBody => {
-            "Wo TriAevum deine Dateien aufbewahrt, was eine Sicherung enthält und was du gefahrlos aufräumen kannst. \
-             Behalte den Datenordner, wenn du TriAevum verschiebst oder aktualisierst."
-        }
+        DataBody => "Sichere deine Spielstände oder stelle sie wieder her.",
         DataFolder => "Datenordner",
-        ForgeLog => "Forge-Protokoll",
-        DataYourFiles => "Deine Dateien",
+        ForgeLog => "Hourwood-Protokoll",
+        DataYourFiles => "Wo deine Dateien liegen",
         DataEntryLabel { name } => {
             return Some(
                 match name {
@@ -296,15 +292,15 @@ pub fn text(msg: &Msg) -> Option<String> {
                     "texture_dump" => "Ausgelesene Texturen",
                     "mods" => "Mods",
                     "downloads" => "Downloads",
-                    "sources" => "Aus deinem ROM aufbewahrte Spieldaten",
-                    "titles" => "Vorbereitetes Spiel",
-                    "cache" => "Vorbereitete Caches",
-                    "shader_seeds" => "Daten der Grafikvorbereitung",
+                    "sources" => "Kopie deiner Spieldatei",
+                    "titles" => "Das Spiel",
+                    "cache" => "Lade-Cache",
+                    "shader_seeds" => "Grafik-Cache der Einrichtung",
                     "interior_sun" => "Daten der Innenraumbeleuchtung",
                     "renderer_cache" => "Renderer-Cache",
                     "translator_cache" => "Übersetzer-Cache",
                     "game_logs" => "Spielprotokolle",
-                    "forge_logs" => "Forge-Protokolle",
+                    "forge_logs" => "Hourwood-Protokolle",
                     "crash_dumps" => "Absturzberichte",
                     "android_diagnostics" => "Startberichte",
                     "texture_load_legacy" => "Texturpaket im Azahar-Ordner",
@@ -340,14 +336,14 @@ pub fn text(msg: &Msg) -> Option<String> {
                          eine Sicherung sie nur, wenn du das auswählst."
                     }
                     "generated" => {
-                        "Von Forge aus deinem ROM erstellt. Wird nie gesichert: Forge erstellt es erneut aus deinem \
+                        "Von Hourwood aus deinem ROM erstellt. Wird nie gesichert: Hourwood erstellt es erneut aus deinem \
                          ROM, und es darf nicht weitergegeben werden."
                     }
                     "logs" => {
                         "Protokolle und Absturzberichte zur Fehlersuche. Werden nie gesichert; „Diagnose“ verwendet \
                          sie."
                     }
-                    _ => "Dateien, die TriAevum verwendet.",
+                    _ => "Dateien, die Hourwood verwendet.",
                 }
                 .to_string(),
             )
@@ -361,18 +357,18 @@ pub fn text(msg: &Msg) -> Option<String> {
         DataBackupExclude => "Wird nicht gesichert",
         ButtonWhatIsThis => "Was ist das?",
         ButtonHideHelp => "Hilfe ausblenden",
-        DataActionsHeading => "Sichern, wiederherstellen und aufräumen",
-        ButtonBackUp => "Dateien sichern...",
+        DataActionsHeading => "Wenn etwas nicht klappt",
+        ButtonBackUp => "Sichern...",
         ButtonRestore => "Wiederherstellen...",
-        ButtonClearCache => "Renderer-Cache leeren",
-        ButtonRebuild => "Ressourcen neu erstellen",
-        ButtonRemoveGame => "Vorbereitetes Spiel entfernen...",
-        ButtonUninstallHelp => "Hilfe zur Deinstallation",
+        ButtonClearCache => "Grafik-Cache leeren",
+        ButtonRebuild => "Spiel neu aufbauen",
+        ButtonRemoveGame => "Spiel entfernen...",
+        ButtonUninstallHelp => "Deinstallieren",
         ButtonChooseBackupFile => "Speicherort wählen...",
         ButtonConfirmRestore => "Diese Dateien wiederherstellen",
         ButtonConfirmClear => "Cache leeren",
         ButtonConfirmRebuild => "Jetzt neu erstellen",
-        ButtonConfirmRemove => "Vorbereitetes Spiel entfernen",
+        ButtonConfirmRemove => "Spiel entfernen",
         ButtonRecover => "Dateien zurückholen",
         BackupPanelBody { files, size } => {
             return Some(format!(
@@ -381,12 +377,9 @@ pub fn text(msg: &Msg) -> Option<String> {
             ))
         }
         BackupOptionalHeading => "Zusätzlich aufnehmen (standardmäßig nicht ausgewählt):",
-        BackupExcludedNote => {
-            "Nie enthalten: die aus deinem ROM erstellten Spieldaten, Caches, Protokolle, Absturzberichte und \
-             Installationseinträge. Forge erstellt sie erneut, oder sie werden nicht benötigt."
-        }
+        BackupExcludedNote => "Nicht enthalten: das Spiel selbst, Caches und Protokolle. Hourwood legt sie bei Bedarf neu an.",
         BackupDone { path, size } => return Some(format!("Sicherung gespeichert ({size}): {path}")),
-        FilterBackup => "TriAevum-Sicherung",
+        FilterBackup => "Hourwood-Sicherung",
         SaveBackupTitle => "Sicherung speichern",
         OpenBackupTitle => "Sicherung zum Wiederherstellen wählen",
         RestoreHeading { created, platform } => {
@@ -422,46 +415,23 @@ pub fn text(msg: &Msg) -> Option<String> {
         RestoreSkipped { labels } => return Some(format!("Hier nicht wiederhergestellt: {labels}")),
         RestoreSnapshotNote { path } => {
             return Some(format!(
-                "Bevor sich etwas ändert, kopiert Forge jede Datei, die ersetzt oder entfernt wird, in einen \
-                 Wiederherstellungsordner in {path}. Wird die Wiederherstellung unterbrochen, legt Forge deine \
+                "Bevor sich etwas ändert, kopiert Hourwood jede Datei, die ersetzt oder entfernt wird, in einen \
+                 Wiederherstellungsordner in {path}. Wird die Wiederherstellung unterbrochen, legt Hourwood deine \
                  vorherigen Dateien zurück, bevor du spielen kannst."
             ))
         }
         RestoreDone { path } => {
             return Some(format!("Wiederhergestellt. Die ersetzten Dateien werden aufbewahrt in {path}"))
         }
-        ClearCacheBody { size } => {
-            return Some(format!(
-                "Damit wird der Renderer-Cache ({size}) gelöscht. Das Spiel erstellt ihn neu; der nächste Start kann \
-                 länger dauern."
-            ))
-        }
-        ClearCacheEmpty => "Es gibt keinen Renderer-Cache zum Leeren.",
-        ClearCacheDone => "Der Renderer-Cache wurde geleert.",
-        RemoveGameBody { size } => {
-            return Some(format!(
-                "Damit werden die Spieldaten gelöscht, die Forge aus deinem ROM erzeugt hat ({size}). Deine \
-                 Spielstände und Einstellungen bleiben. Für eine erneute Installation brauchst du dein ROM."
-            ))
-        }
-        RemoveGameKeep => {
-            "Deine Mods und Downloads bleiben ebenfalls. Wir empfehlen, sie zu behalten: Eine neue Installation lädt \
-             sie dann nicht erneut herunter."
-        }
-        RemoveGameDone => {
-            "Das vorbereitete Spiel wurde entfernt. Wähle dein ROM unter „Start“, um es erneut zu installieren."
-        }
-        RebuildBody { size } => {
-            return Some(format!(
-                "Forge bereitet das Spiel erneut aus den aufbewahrten ROM-Daten ({size}) vor und installiert es. \
-                 Deine Spielstände und Einstellungen bleiben. Das kann mehrere Minuten dauern."
-            ))
-        }
-        RebuildNoSource => {
-            "Die von Forge aufbewahrten ROM-Daten fehlen. Wähle dein ROM unter „Start“, um das Spiel erneut \
-             vorzubereiten."
-        }
-        RebuildDone => "Das vorbereitete Spiel wurde neu erstellt.",
+        ClearCacheBody { size } => return Some(format!("Das löscht den Grafik-Cache ({size}). Das Spiel legt ihn neu an; der nächste Start kann länger dauern.")),
+        ClearCacheEmpty => "Es gibt keinen Grafik-Cache zu leeren.",
+        ClearCacheDone => "Der Grafik-Cache wurde geleert.",
+        RemoveGameBody { size } => return Some(format!("Das löscht das Spiel von diesem Computer ({size}). Spielstände und Einstellungen bleiben. Um wieder zu spielen, brauchst du deine Spieldatei.")),
+        RemoveGameKeep => "Auch deine Mods und Downloads bleiben, du musst sie nicht neu laden.",
+        RemoveGameDone => "Das Spiel wurde entfernt. Wähle unter Start deine Spieldatei, um es wieder einzurichten.",
+        RebuildBody { size } => return Some(format!("Das richtet das Spiel aus den Dateien auf diesem Computer neu ein ({size}). Spielstände und Einstellungen bleiben. Es kann einige Minuten dauern.")),
+        RebuildNoSource => "Die nötigen Dateien fehlen. Wähle unter Start deine Spieldatei, um das Spiel neu einzurichten.",
+        RebuildDone => "Das Spiel wurde neu aufgebaut.",
         UninstallWindows { path } => {
             return Some(format!(
                 "Sichere zuerst deine Dateien und lösche dann diesen Ordner: {path}. Sonst wurde nichts auf diesem \
@@ -485,7 +455,7 @@ pub fn text(msg: &Msg) -> Option<String> {
         }
         UninstallMacApp { path } => {
             return Some(format!(
-                "Sichere zuerst deine Dateien. Lege dann TriAevum.app in den Papierkorb und lösche, wenn du deine \n                 Spielstände nicht mehr brauchst, diesen Ordner: {path}"
+                "Sichere zuerst deine Dateien. Lege dann Hourwood.app in den Papierkorb und lösche, wenn du deine \n                 Spielstände nicht mehr brauchst, diesen Ordner: {path}"
             ))
         }
         UninstallAndroid { path } => {
@@ -494,9 +464,9 @@ pub fn text(msg: &Msg) -> Option<String> {
                  einschließlich {path}."
             ))
         }
-        UninstallExternal => "Diese Ordner gehören dir und liegen außerhalb der Installation; Forge löscht sie nie:",
+        UninstallExternal => "Diese Ordner gehören dir und liegen außerhalb der Installation; Hourwood löscht sie nie:",
         UninstallKeep => {
-            "Wenn du eventuell erneut installierst, behalte deine Mods und Downloads: Forge lädt sie dann nicht \
+            "Wenn du eventuell erneut installierst, behalte deine Mods und Downloads: Hourwood lädt sie dann nicht \
              erneut herunter."
         }
         PlatformName { code } => {
@@ -512,8 +482,8 @@ pub fn text(msg: &Msg) -> Option<String> {
                 .to_string(),
             )
         }
-        DataGameRunning => "TriAevum läuft. Schließe das Spiel, um zu sichern, wiederherzustellen oder aufzuräumen.",
-        DataForgeRunning => "Eine andere Forge-Instanz arbeitet an dieser Installation. Warte, bis sie fertig ist.",
+        DataGameRunning => "Hourwood läuft. Schließe das Spiel, um zu sichern, wiederherzustellen oder aufzuräumen.",
+        DataForgeRunning => "Ein anderes Fenster arbeitet gerade am Spiel. Warte, bis es fertig ist.",
         DataRecoveryPending => {
             "Eine Wiederherstellung wurde unterbrochen. „Dateien zurückholen“ legt deine vorherigen Dateien zurück; \
              „Spielen“ bleibt bis dahin gesperrt."
@@ -525,22 +495,19 @@ pub fn text(msg: &Msg) -> Option<String> {
         DataBackingUp => "Deine Dateien werden gesichert...",
         DataCheckingBackup => "Die Sicherung wird geprüft...",
         DataRestoring => "Deine Dateien werden wiederhergestellt...",
-        DataClearingCache => "Der Renderer-Cache wird geleert...",
-        DataRemovingGame => "Das vorbereitete Spiel wird entfernt...",
-        DataRebuilding => "Das vorbereitete Spiel wird neu erstellt...",
+        DataClearingCache => "Der Grafik-Cache wird geleert...",
+        DataRemovingGame => "Das Spiel wird entfernt...",
+        DataRebuilding => "Das Spiel wird neu aufgebaut...",
         DataRecovering => "Die unterbrochene Wiederherstellung wird rückgängig gemacht...",
-        DiagnosticsBody => {
-            "Was Forge über diese Installation weiß. Kopiere es in einen Fehlerbericht; Benutzernamen in Pfaden werden \
-             entfernt."
-        }
-        StateLabel { state } => return Some(format!("Installationszustand: {state}")),
+        DiagnosticsBody => "Etwas funktioniert nicht? Versuche es in dieser Reihenfolge.",
+        StateLabel { state } => return Some(format!("Das Spiel jetzt: {state}")),
         Copied => "In die Zwischenablage kopiert.",
         LastGameRun { started, seconds, meaning } => {
             return Some(format!("Letzter Spielstart: gestartet {started}, Laufzeit {seconds} s, {meaning}."))
         }
         GameRunning => "Das Spiel läuft.",
-        NoGameRun => "Diese Forge-Instanz hat noch keinen Spielstart aufgezeichnet.",
-        CollectingDiagnostics => "Die Diagnose wird gesammelt...",
+        NoGameRun => "Das Spiel wurde von hier noch nicht gestartet.",
+        CollectingDiagnostics => "Der Bericht wird vorbereitet...",
         DiagnosticsFailed { error } => return Some(format!("Die Diagnose konnte nicht gesammelt werden: {error}")),
         GameLogFolder => "Spielprotokoll",
         BundleContents => {
@@ -548,52 +515,41 @@ pub fn text(msg: &Msg) -> Option<String> {
              Installationsordner. Sie enthält nie Spielstände, Speicherstände, Spieldaten oder Absturzabbilder."
         }
         BundleOmitted { name, reason } => return Some(format!("Ausgelassen: {name} ({reason})")),
-        ButtonSaveBundle => "Support-Paket speichern...",
+        ButtonSaveBundle => "Bericht speichern...",
         SaveBundleTitle => "Support-Paket speichern",
         FilterZip => "ZIP-Archiv",
         BundleSaved { path } => return Some(format!("Support-Paket gespeichert: {path}")),
         BundleFailed { error } => return Some(format!("Das Support-Paket konnte nicht gespeichert werden: {error}")),
         SteamDeckHeading => "Steam Deck und Controller",
         SteamDeckBody => {
-            "Forge funktioniert ohne Maus: Tab und Umschalt+Tab wechseln zwischen den Bedienelementen, Eingabe \
+            "Hourwood funktioniert ohne Maus: Tab und Umschalt+Tab wechseln zwischen den Bedienelementen, Eingabe \
              aktiviert das hervorgehobene und Esc schließt einen Dialog. Bereite das Spiel auf dem Steam Deck im \
              Desktop-Modus vor und füge das AppImage dann als Nicht-Steam-Spiel zu Steam hinzu (ohne Proton). \
              Wähle in seinen Controller-Einstellungen die Steam-Input-Vorlage „Gamepad with Mouse Trackpad“ \
              (Gamepad mit Trackpad als Maus): Sticks und Tasten bleiben für das Spiel ein Gamepad, und das rechte \
-             Trackpad bewegt den Zeiger und klickt, sodass Forge auch im Spielmodus bedienbar ist."
+             Trackpad bewegt den Zeiger und klickt, sodass Hourwood auch im Spielmodus bedienbar ist."
         }
         Version { version } => return Some(format!("Version {version}")),
-        AboutBody => {
-            return Some(format!(
-                "TriAevum Forge bereitet TriAevum \u{2014} {} aus deinem eigenen entschlüsselten ROM vor. Es \
-             ist freie Software unter der GNU General Public License, Version 3 oder neuer, und enthält keine \
-             Spieldaten.",
-                super::TITLE_NAME
-            ))
-        }
-        SupportedRevisions => "Unterstützte Spielrevisionen",
+        AboutBody => return Some(format!("{} führt deine eigene Kopie des Spiels auf deinem Computer aus. Es ist freie Software (GNU General Public License, Version 3 oder neuer) und enthält keine Spieldateien.", super::TITLE_NAME)),
+        AboutCredits => "Hourwood ist eine veränderte Fassung von TriAevum von coccofresco und Mitwirkenden; das meiste, was das Spiel zum Laufen bringt, ist ihre Arbeit. Die Oberfläche, die Kamera, die Steuerung, dieser Launcher und viele Korrekturen stammen von Hourwood. Danke an RLG (M-1), dessen SingleScreen den Weg zu einem Bildschirm gezeigt hat, und an chubbycubby für die HD-Bilder der Oberfläche, die du hinzufügen kannst.",
+        SupportedRevisions => "Unterstützte Spiele",
         NoSupportedRevisions => "Dieses Paket führt keine unterstützten Spielrevisionen auf.",
         ProjectPage => "Projektseite",
         UserGuide => "Benutzerhandbuch",
-        ForgeLanguage => "Forge-Sprache",
-        ForgeLanguageNote => {
-            "Die Sprachen deines Spiels. Noch nicht übersetzte Texte werden auf Englisch angezeigt. Deine Auswahl \
-             wird gespeichert."
-        }
-        StateDownloaded { version } => return Some(format!("Heruntergeladen: Version {version}")),
-        StateNotDownloaded => "Nicht heruntergeladen",
+        ForgeLanguage => "Sprache dieses Launchers",
+        ForgeLanguageNote => "Die Sprache des Spiels wählst du unter Start.",
         StateOn => "Deine Wahl: an",
         StateOff => "Deine Wahl: aus",
-        StateApplied => "Angewendet: Das installierte Spiel verwendet es",
-        StateNotApplied => "Angewendet: nein",
-        StateApplyPending => "Noch nicht angewendet: Drücke „Änderungen anwenden“",
-        StateAppliedLater => "Wird angewendet, wenn du das Spiel vorbereitest",
+        StateApplied => "Wird in deinem Spiel verwendet.",
+        StateNotApplied => "Wird in deinem Spiel nicht verwendet.",
+        StateApplyPending => "Dein Spiel hat diese Änderung noch nicht: „Änderungen anwenden“ drücken.",
+        StateAppliedLater => "Wird verwendet, sobald das Spiel eingerichtet ist.",
         HdPreferenceNotSaved { error } => return Some(format!("Die Wahl der HD-Oberfläche konnte nicht gespeichert werden: {error}")),
         TexturesHeading => "Dein Texturpaket",
-        TexturesDescription => "Dein eigenes Azahar- oder Citra-Texturpaket (Dateien tex1_... .png). Forge kopiert es in den Ordner unten und prüft es; das Spiel zeichnet es über dem HD-Oberflächenpaket und seinen eigenen Texturen. Importiere einen Ordner oder eine .zip-Datei, mit oder ohne den Titelordner des Spiels.",
+        TexturesDescription => "Dein eigenes Azahar- oder Citra-Texturpaket, als Ordner oder .zip. Es wird kopiert, das Original bleibt unverändert.",
         TexturesImported { files } => return Some(format!("Importiert: {files} Dateien")),
         TexturesNone => "Importiert: noch kein Texturpaket",
-        TexturesLoadCheckbox => "Eigene Texturen laden",
+        TexturesLoadCheckbox => "Mein Texturpaket verwenden",
         TexturesApplied => "Angewendet: Das Spiel lädt es beim Start",
         TexturesShadowedSettings => "Nicht geladen: F1 > Materials > Texture packs nennt einen anderen Ordner (unten).",
         TexturesShadowedEnvironment => "Nicht geladen: Die Umgebungsvariable OOT3D_AZAHAR_LOAD_DIRECTORY nennt einen anderen Ordner (unten).",
@@ -614,9 +570,9 @@ pub fn text(msg: &Msg) -> Option<String> {
         ButtonPlaceIt => "Ablegen",
         PickTexturesFolder => "Ordner deines Texturpakets auswählen",
         PickTexturesZip => "Dein Texturpaket auswählen (.zip)",
-        CustomRomfsHeading => "Eigener RomFS-Ordner (nicht unterstützt)",
+        CustomRomfsHeading => "Spieldateien ersetzen (Experten)",
         CustomRomfsWarning => "Nicht unterstützt: kann das Spiel beschädigen; nicht vom Support abgedeckt.",
-        CustomRomfsDescription => "Für eigene Experimente: Dateien in diesem Ordner ersetzen die Dateien des Spiels mit demselben RomFS-Pfad, zum Beispiel actor/zelda_link_boy_new.zar. Ersetzt werden nur Dateien, die das Spiel hat; höchstens 4096 Dateien mit je bis zu 64 MB, 1 GB insgesamt. Eine optionale triaevum-custom-romfs.json kann die Sammlung benennen. Forge verpackt oder teilt diese Dateien nie.",
+        CustomRomfsDescription => "Für eigene Experimente: Dateien in diesem Ordner ersetzen die Dateien des Spiels mit demselben RomFS-Pfad, zum Beispiel actor/zelda_link_boy_new.zar. Ersetzt werden nur Dateien, die das Spiel hat; höchstens 4096 Dateien mit je bis zu 64 MB, 1 GB insgesamt. Eine optionale triaevum-custom-romfs.json kann die Sammlung benennen. Hourwood verpackt oder teilt diese Dateien nie.",
         CustomRomfsFiles { files } => return Some(format!("Im Ordner: {files} Dateien")),
         CustomRomfsNamed { name, files } => return Some(format!("Im Ordner: {name}, {files} Dateien")),
         CustomRomfsEmpty => "Im Ordner: noch nichts",
@@ -627,13 +583,11 @@ pub fn text(msg: &Msg) -> Option<String> {
         ButtonTurnOn => "Einschalten",
         CustomRomfsApplied { files } => return Some(format!("Angewendet: {files} Dateien ersetzen die des Spiels")),
         ApplyHeading => "Änderungen anwenden",
-        ApplyBody => "Forge wendet deine Auswahl aus den von deinem ROM aufbewahrten Spieldaten an, ohne erneut nach dem ROM zu fragen. Nur wenn diese Daten fehlen oder beschädigt sind, fragt es nach deinem ROM.",
-        ApplyPending => "Einige Einstellungen sind noch nicht angewendet.",
-        ApplyCurrent => "Das installierte Spiel verwendet deine aktuelle Auswahl.",
-        ApplyNotInstalled => "Deine Auswahl wird angewendet, wenn du das Spiel unter „Start“ vorbereitest.",
+        ApplyPending => "Du hast etwas geändert. Mit „Änderungen anwenden“ kommt es ins Spiel.",
+        ApplyCurrent => "Dein Spiel verwendet diese Auswahl bereits.",
+        ApplyNotInstalled => "Richte zuerst das Spiel unter Start ein. Dann gilt deine Auswahl.",
         ButtonApplyChanges => "Änderungen anwenden",
-        HudLayoutPolicyKeep => "HUD-Anordnung: Deine bleibt erhalten.",
-        HudLayoutPolicyAsk => "HUD-Anordnung: Deine weicht vom Standardprofil ab; „Änderungen anwenden“ fragt zuerst („Meins behalten“ ist die Vorgabe).",
+        HudLayoutPolicyAsk => "Du hast Elemente auf dem Spielbildschirm verschoben. Bevor sich daran etwas ändert, wirst du gefragt.",
         ApplyingEnhancements => "Deine Auswahl an Verbesserungen wird angewendet...",
         ApplyChanged { list } => return Some(format!("Durch das Anwenden geändert: {list}")),
         EnhancementsLoading => "Der Stand der Verbesserungen wird gelesen...",
@@ -642,13 +596,13 @@ pub fn text(msg: &Msg) -> Option<String> {
         SettingNotSaved { error } => return Some(format!("Die Einstellung konnte nicht gespeichert werden: {error}")),
         SavingSetting => "Die Einstellung wird gespeichert...",
         DataInactive => "Nicht in Gebrauch",
-        DataOldProfileNote => "Einige Dateien liegen noch dort, wo eine ältere Version sie abgelegt hat. Führe „Aktualisieren“ oder „Reparieren“ unter „Start“ aus (oder „Änderungen anwenden“ unter „Verbesserungen“), um die neuen Ordner zu verwenden; ohne das werden keine Dateien verschoben.",
+        DataOldProfileNote => "Einige Dateien liegen noch in den Ordnern einer älteren Version. Mit „Aktualisieren“ oder „Reparieren“ unter Start oder „Änderungen anwenden“ unter „Grafik & Mods“ verwendest du die neuen Ordner.",
         EnhancementsApplied { kept } => {
             let kept = if kept { "Deine Spielstände und Einstellungen wurden beibehalten." } else { "Deine Spielstände wurden beibehalten." };
             return Some(format!("Verbesserungen angewendet. {kept}"));
         }
         ForgeLanguageNotSaved { error } => {
-            return Some(format!("Die Forge-Sprache konnte nicht gespeichert werden: {error}"))
+            return Some(format!("Die Hourwood-Sprache konnte nicht gespeichert werden: {error}"))
         }
         Size { value, power } => {
             let unit = match power {
@@ -662,7 +616,7 @@ pub fn text(msg: &Msg) -> Option<String> {
         }
         GuiFailed { error } => {
             return Some(format!(
-                "Die Oberfläche von TriAevum Forge ist fehlgeschlagen: {error}\n\nDas Befehlszeilenwerkzeug \
+                "Die Oberfläche von Hourwood ist fehlgeschlagen: {error}\n\nDas Befehlszeilenwerkzeug \
                  triaevum-forge kann Spiele weiterhin vorbereiten."
             ))
         }

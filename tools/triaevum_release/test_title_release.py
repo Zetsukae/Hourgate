@@ -56,10 +56,9 @@ class TitleReleaseTests(unittest.TestCase):
         mm3d = json.loads(json.dumps(layout["files"]))
         compose_title_layout(mm3d, "mm3d")
         paths = {item["path"]: item for item in mm3d}
-        # Only the SingleScreen 3.1 HD font stays: the MM3D Forge builds the HD message font from it.
+        # Only the message letters stay: the MM3D Forge builds the HD message font from it.
         self.assertEqual([p for p in paths if p.startswith("resources/topscreen/")],
-                         ["resources/topscreen/singlescreen-3.1/ltn16.qbf"])
-        self.assertIn("LICENSES/SingleScreen-3.0.md", paths)
+                         ["resources/topscreen/hourwood/ltn16.qbf"])
         for gone in ("LICENSES/OoT3D-Vanilla-UI-HUD.md",
                      "LICENSES/Vanilla-Plus-Link-Remodel.md", "docs/releases/v0.8.0-beta.2.md", "docs/USER_GUIDE.md"):
             self.assertNotIn(gone, paths)
@@ -68,7 +67,6 @@ class TitleReleaseTests(unittest.TestCase):
                       "docs/MOONFALL_CURSE.md", "docs/releases/v0.5.0-alpha.1.md"):
             self.assertIn(added, paths)
             self.assertTrue((ROOT / paths[added]["source"]).is_file(), added)
-        self.assertIn("LICENSES/iMMERSE-MXAO.md", paths)
         self.assertTrue((ROOT / "titles/mm3d/releases/README.md").read_text(encoding="utf-8")
                         .startswith("# Moonfall Curse\n"))
 

@@ -164,7 +164,7 @@ pub fn verify(manifest: &[u8], signature: Option<&[u8]>, trust: &Trust) -> Resul
         return unverified(
             Reason::UnsignedPackage,
             "unsigned",
-            "This package has no publisher signature, so Forge cannot tell who made it".into(),
+            "This package has no publisher signature, so Hourwood cannot tell who made it".into(),
         );
     };
     let document: Map<String, Value> = match serde_json::from_slice(signature) {
@@ -186,7 +186,7 @@ pub fn verify(manifest: &[u8], signature: Option<&[u8]>, trust: &Trust) -> Resul
         return unverified(
             Reason::InvalidSignature,
             "unknown_key",
-            format!("This package is signed with a key this Forge does not trust ({})", field("key_id")),
+            format!("This package is signed with a key this Hourwood does not trust ({})", field("key_id")),
         );
     };
     let mut message = DOMAIN.to_vec();

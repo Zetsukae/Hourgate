@@ -144,7 +144,7 @@ fn windows_portable_resolves_beside_the_executable_and_in_data() {
     write(&data.join("savedata/crashes/one.dmp"), b"dump");
     write(&data.join("config/TriAevum.json"), b"{}");
     write(&data.join("config/environments/kokiri.json"), b"{}");
-    write(&data.join("config/TriAevum.json.launching"), b"TriAevum launch in progress\n");
+    write(&data.join("config/TriAevum.json.launching"), b"Hourwood launch in progress\n");
     write(&package.join("savestates/state-1.oot3dsav"), b"state");
     write(&data.join("imgui.ini"), b"[Window]");
     write(&package.join("logs/oot3d_native_game.log"), b"log");
@@ -181,7 +181,7 @@ fn windows_portable_resolves_beside_the_executable_and_in_data() {
         Origin::Legacy,
         Backup::Optional,
     );
-    assert!(!entry(&inventory, "texture_load").managed, "the Azahar folder is the user's, not Forge's");
+    assert!(!entry(&inventory, "texture_load").managed, "the Azahar folder is the user's, not Hourwood's");
     assert!(entry(&inventory, "save_data").managed);
 
     // Crash dumps nest in the save data and stay out of its backup.
@@ -280,7 +280,7 @@ fn appimage_activates_in_xdg_data_with_explicit_external_choices() {
     assert!(inventory.entry("crash_dumps").is_none(), "only Windows product builds write crash dumps");
     assert!(inventory.entry("title_plugins").is_some());
     assert_entry(&inventory, "save_states", &external_states, Origin::Explicit, Backup::Include);
-    assert!(!entry(&inventory, "save_states").managed, "an external folder is never Forge's to move");
+    assert!(!entry(&inventory, "save_states").managed, "an external folder is never Hourwood's to move");
     let unused = entry(&inventory, "save_states_default");
     assert_eq!(unused.resolved_path, data.join("savestates"));
     assert_eq!((unused.active, unused.backup, unused.files), (false, Backup::Optional, 1));

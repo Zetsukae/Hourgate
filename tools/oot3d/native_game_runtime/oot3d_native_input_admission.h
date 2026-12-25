@@ -59,6 +59,10 @@ class NativeInputAdmissionController final {
     // The counts are the refresh frames observed (admitted, paced) since the
     // previous call and how many of them were late.
     void ObserveRefreshFrames(uint64_t observed, uint64_t late) noexcept;
+    // Without a presentation deadline (uncapped) no frame can be late, so auto
+    // would admit for ever and keep guest and presentation in series. Auto
+    // overlaps them instead while presentation is not paced.
+    void SetPaced(bool paced) noexcept { mPaced = paced; }
     // The decision for the host frame about to start; counts it.
     [[nodiscard]] bool BeginFrame() noexcept;
 
@@ -72,6 +76,7 @@ class NativeInputAdmissionController final {
 
     NativeInputAdmissionMode mMode;
     NativeInputAdmissionTuning mTuning;
+    bool mPaced = true;
     bool mOverlapping = false;
     bool mProbing = false;
     uint32_t mConfirmRemaining = 0;

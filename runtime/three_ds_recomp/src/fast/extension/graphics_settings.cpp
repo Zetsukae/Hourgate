@@ -336,6 +336,11 @@ GraphicsSettings GraphicsSettingsService::KeepHostOwnedSettings(
     return value;
 }
 
+AmbientOcclusionMode AmbientOcclusionWithoutMxao(const GraphicsCapabilities& capabilities) {
+    return capabilities.Has(GraphicsCapability::FidelityFxCacao) ? AmbientOcclusionMode::Cacao
+                                                                 : AmbientOcclusionMode::Gtao;
+}
+
 GraphicsSettingsValidation GraphicsSettingsService::Validate(
     GraphicsSettings value, const GraphicsCapabilities& capabilities) {
     GraphicsSettingsValidation result;
@@ -1011,7 +1016,7 @@ GraphicsSettingsValidation GraphicsSettingsService::Validate(
     }
     if (value.Effects.AmbientOcclusion == AmbientOcclusionMode::Mxao &&
         !capabilities.Has(GraphicsCapability::ImmerseMxao)) {
-        value.Effects.AmbientOcclusion = AmbientOcclusionMode::Off;
+        value.Effects.AmbientOcclusion = AmbientOcclusionWithoutMxao(capabilities);
         Correct(result.Issues, "Graphics.Effects.AO.Mode",
                 capabilities.Get(GraphicsCapability::ImmerseMxao).Reason);
     }

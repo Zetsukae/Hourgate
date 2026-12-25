@@ -31,7 +31,7 @@ import scene_lights, water_textures
 (out / "scene_lights.json").write_bytes(scene_lights.build_catalog(romfs)[0])
 if romfs.is_file():
     from tools.oot3d.decomp_support.scripts.prepare_qbf_font_pack import prepare_font_pack
-    prepare_font_pack(font=repository / "runtime/triaevum_resources/topscreen/singlescreen-3.1/ltn16.qbf",
+    prepare_font_pack(font=repository / "runtime/triaevum_resources/topscreen/hourwood/ltn16.qbf",
                       romfs=romfs, output=out / "font_coverage.zip")
 "#;
 
@@ -79,7 +79,7 @@ fn real_romfs_catalogs_match_python() {
     outputs.push(("scene_lights.json", scene_lights::build_catalog(&romfs, None, &cancel).unwrap().0));
     println!("rust scene lights: {:.1}s", started.elapsed().as_secs_f64());
     if romfs.is_file() {
-        let font = repository().join("runtime/triaevum_resources/topscreen/singlescreen-3.1/ltn16.qbf");
+        let font = repository().join("runtime/triaevum_resources/topscreen/hourwood/ltn16.qbf");
         let zip = directory.path().join("rust_font_coverage.zip");
         font_pack::prepare_font_pack(&font, &romfs, &zip).unwrap();
         outputs.push(("font_coverage.zip", std::fs::read(zip).unwrap()));

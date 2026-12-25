@@ -55,14 +55,14 @@ names and types only where that correspondence is confirmed.
   "hud_scale": 0.9,
   "minimap_visible": true,
   "n64_camera_zoom": false,
-  "free_camera_enabled": false,
+  "free_camera_enabled": true,
   "free_camera_speed": 6,
   "free_camera_invert_x": false,
   "free_camera_invert_y": false
 }
 ```
 
-`free_camera_enabled` defaults to `false`; in that mode TopScreen never owns
+`free_camera_enabled` defaults to `true` on desktop; when `false` TopScreen never owns
 `Camera_Update`, so mouse motion cannot alter the native OOT3D camera.
 `hud_scale` accepts the exact 1.2 lattice `0.60..1.25` in `0.05` steps.
 `free_camera_speed` accepts `2`, `3`, `4`, `6`, `8`, `12`, or `16`.

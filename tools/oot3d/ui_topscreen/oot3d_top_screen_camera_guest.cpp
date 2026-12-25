@@ -283,7 +283,9 @@ bool PrepareTopScreenFreeCameraCollision(
   TopScreenCameraVec3 position;
   TopScreenCameraVec3 currentAt;
   TopScreenCameraVec3 currentEye;
+  float floorHeight = 0.0F;
   if (!memory.Read32(player + 0x7CU, &floorPoly) ||
+      !ReadFloat(memory, player + 0x84U, &floorHeight) ||
       !memory.Read32(player + 0x1710U, &flags1) ||
       !memory.Read32(kSaveContext + 4U, &linkAge) ||
       !memory.Read8(kSaveContext + 0xEU, &masterQuest) ||
@@ -304,7 +306,8 @@ bool PrepareTopScreenFreeCameraCollision(
       {position, currentAt, currentEye, linkAge != 0U,
        (flags1 & 0x2000U) != 0U, masterQuest != 0U,
        runtime->RightStickX, runtime->RightStickY,
-       runtime->RelativeInput});
+       runtime->RelativeInput, floorHeight,
+       (flags1 & 0x4000U) != 0U});
   const auto atAddress = runtime->ScratchAddress + kAtScratchOffset;
   const auto eyeAddress = runtime->ScratchAddress + kEyeScratchOffset;
   if (!WriteVec3(memory, atAddress, orbit.At) ||
@@ -371,30 +374,183 @@ bool ApplyTopScreenFreeCameraFloorCheck(
   return true;
 }
 
-bool CommitTopScreenFreeCameraCollision(
+bool PrepareTopScreenFreeCameraSightCheck(
     NativeA32Memory &memory, TopScreenFreeCameraGuestRuntime *runtime,
     std::string *error) {
   if (runtime == nullptr ||
       runtime->Phase != TopScreenCameraGuestPhase::FloorCheck) {
+    SetError(error, "TopScreen camera sight check phase mismatch");
+    return false;
+  }
+  TopScreenCameraVec3 intendedEye;
+  TopScreenCameraVec3 currentEye;
+  if (!ReadVec3(memory, runtime->ScratchAddress + kEyeScratchOffset,
+                &intendedEye) ||
+      !ReadVec3(memory, runtime->CameraAddress + 0x8CU, &currentEye) ||
+      !WriteVec3(memory, runtime->ScratchAddress + kTopScreenCameraShownEyeOffset,
+                 InterpolateTopScreenFreeCameraPosition(currentEye, intendedEye,
+                                                        0.3F))) return false;
+  runtime->Phase = TopScreenCameraGuestPhase::SightCheck;
+  return true;
+}
+
+bool PrepareTopScreenFreeCameraWallCheck(
+    NativeA32Memory &memory, TopScreenFreeCameraGuestRuntime *runtime,
+    float *margin, std::string *error) {
+  if (runtime == nullptr || margin == nullptr ||
+      runtime->Phase != TopScreenCameraGuestPhase::SightCheck) {
+    SetError(error, "TopScreen camera wall check phase mismatch");
+    return false;
+  }
+  // BgCheck_EntitySphVsWall3 stack arguments: outPoly, bgId, actor. The
+  // previous position equals the next one: only the sphere is tested, the
+  // line was tested by the sight check.
+  const auto scratch = runtime->ScratchAddress;
+  const auto view = runtime->GlobalContextAddress + 0x198U;
+  TopScreenCameraVec3 eye;
+  float fov = 0.0F;
+  float nearPlane = 0.0F;
+  if (!ReadVec3(memory, scratch + kTopScreenCameraShownEyeOffset, &eye) ||
+      !WriteVec3(memory, scratch + kTopScreenCameraWallPreviousOffset, eye) ||
+      !memory.Write32(scratch, scratch + kFloorPolyScratchOffset) ||
+      !memory.Write32(scratch + 4U, scratch + kFloorBgIdScratchOffset) ||
+      !memory.Write32(scratch + 8U, 0U) ||
+      !ReadFloat(memory, view, &fov) ||
+      !ReadFloat(memory, view + 4U, &nearPlane)) {
+    SetError(error, "cannot stage TopScreen camera wall check arguments");
+    return false;
+  }
+  *margin = ResolveTopScreenFreeCameraWallMargin(nearPlane, fov, 16.0F / 9.0F);
+  runtime->Margin = *margin;
+  runtime->Phase = TopScreenCameraGuestPhase::WallCheck;
+  return true;
+}
+
+bool PrepareTopScreenFreeCameraWallSightCheck(
+    NativeA32Memory &memory, TopScreenFreeCameraGuestRuntime *runtime,
+    std::string *error) {
+  if (runtime == nullptr ||
+      runtime->Phase != TopScreenCameraGuestPhase::WallCheck) {
+    SetError(error, "TopScreen camera wall sight check phase mismatch");
+    return false;
+  }
+  const auto shown = runtime->ScratchAddress + kTopScreenCameraShownEyeOffset;
+  TopScreenCameraVec3 at;
+  TopScreenCameraVec3 eye;
+  if (!ReadVec3(memory, runtime->ScratchAddress + kAtScratchOffset, &at) ||
+      !ReadVec3(memory, shown, &eye) ||
+      !WriteVec3(memory, shown, RaiseTopScreenFreeCameraOverPlayer(at, eye)))
+    return false;
+  runtime->Phase = TopScreenCameraGuestPhase::WallSightCheck;
+  return true;
+}
+
+namespace {
+// BgCheck_EntityLineTest1 from the shown eye straight up or down.
+bool StageClearanceLine(NativeA32Memory &memory,
+                        const TopScreenFreeCameraGuestRuntime &runtime,
+                        float height, bool floor) {
+  const auto scratch = runtime.ScratchAddress;
+  TopScreenCameraVec3 end;
+  if (!ReadVec3(memory, scratch + kTopScreenCameraShownEyeOffset, &end))
+    return false;
+  end.Y += height;
+  return WriteVec3(memory, scratch + kTopScreenCameraWallPreviousOffset, end) &&
+         memory.Write32(scratch, scratch + kFloorPolyScratchOffset) &&
+         memory.Write32(scratch + 4U, 0U) &&
+         memory.Write32(scratch + 8U, floor ? 1U : 0U) &&
+         memory.Write32(scratch + 0xCU, floor ? 0U : 1U) &&
+         memory.Write32(scratch + 0x10U, 1U) &&
+         memory.Write32(scratch + 0x14U, scratch + kFloorBgIdScratchOffset) &&
+         memory.Write32(scratch + kFloorPolyScratchOffset, 0U);
+}
+
+bool ReadClearanceHit(NativeA32Memory &memory,
+                      const TopScreenFreeCameraGuestRuntime &runtime, bool hit,
+                      TopScreenCameraSurface *surface) {
+  *surface = {};
+  std::uint32_t poly = 0U;
+  if (!hit) return true;
+  if (!memory.Read32(runtime.ScratchAddress + kFloorPolyScratchOffset, &poly))
+    return false;
+  if (poly == 0U) return true;
+  TopScreenCameraVec3 point;
+  std::int16_t normal = 0;
+  if (!ReadVec3(memory, runtime.ScratchAddress + kFloorResultScratchOffset,
+                &point) ||
+      !ReadSigned16(memory, poly + 0xCU, &normal)) return false;
+  *surface = {true, point.Y, static_cast<float>(normal) / 32767.0F};
+  return true;
+}
+} // namespace
+
+bool PrepareTopScreenFreeCameraFloorClearance(
+    NativeA32Memory &memory, TopScreenFreeCameraGuestRuntime *runtime,
+    std::string *error) {
+  // Twice the margin: the most a slope can ask for.
+  if (runtime == nullptr ||
+      runtime->Phase != TopScreenCameraGuestPhase::WallSightCheck ||
+      !StageClearanceLine(memory, *runtime, -2.0F * runtime->Margin, true)) {
+    SetError(error, "cannot stage TopScreen camera floor clearance");
+    return false;
+  }
+  runtime->Phase = TopScreenCameraGuestPhase::FloorClearance;
+  return true;
+}
+
+bool PrepareTopScreenFreeCameraCeilingClearance(
+    NativeA32Memory &memory, TopScreenFreeCameraGuestRuntime *runtime,
+    bool floorHit, std::string *error) {
+  // The floor may raise the eye by twice the margin before the ceiling counts.
+  if (runtime == nullptr ||
+      runtime->Phase != TopScreenCameraGuestPhase::FloorClearance ||
+      !ReadClearanceHit(memory, *runtime, floorHit, &runtime->FloorBelow) ||
+      !StageClearanceLine(memory, *runtime, 4.0F * runtime->Margin, false)) {
+    SetError(error, "cannot stage TopScreen camera ceiling clearance");
+    return false;
+  }
+  runtime->Phase = TopScreenCameraGuestPhase::CeilingClearance;
+  return true;
+}
+
+bool ApplyTopScreenFreeCameraClearance(
+    NativeA32Memory &memory, TopScreenFreeCameraGuestRuntime *runtime,
+    bool ceilingHit, std::string *error) {
+  TopScreenCameraSurface ceiling;
+  TopScreenCameraVec3 eye;
+  if (runtime == nullptr ||
+      runtime->Phase != TopScreenCameraGuestPhase::CeilingClearance ||
+      !ReadClearanceHit(memory, *runtime, ceilingHit, &ceiling)) {
+    SetError(error, "cannot apply TopScreen camera clearance");
+    return false;
+  }
+  const auto shown = runtime->ScratchAddress + kTopScreenCameraShownEyeOffset;
+  if (!ReadVec3(memory, shown, &eye)) return false;
+  eye.Y = ResolveTopScreenFreeCameraHeight(eye.Y, runtime->Margin,
+                                           runtime->FloorBelow, ceiling);
+  return WriteVec3(memory, shown, eye);
+}
+
+bool CommitTopScreenFreeCameraCollision(
+    NativeA32Memory &memory, TopScreenFreeCameraGuestRuntime *runtime,
+    std::string *error) {
+  if (runtime == nullptr ||
+      runtime->Phase != TopScreenCameraGuestPhase::CeilingClearance) {
     SetError(error, "TopScreen camera collision commit phase mismatch");
     return false;
   }
   TopScreenCameraVec3 intendedAt;
-  TopScreenCameraVec3 intendedEye;
   TopScreenCameraVec3 currentAt;
-  TopScreenCameraVec3 currentEye;
+  TopScreenCameraVec3 eye;
   const auto camera = runtime->CameraAddress;
   const auto global = runtime->GlobalContextAddress;
   if (!ReadVec3(memory, runtime->ScratchAddress + kAtScratchOffset,
                 &intendedAt) ||
-      !ReadVec3(memory, runtime->ScratchAddress + kEyeScratchOffset,
-                &intendedEye) ||
-      !ReadVec3(memory, camera + 0x80U, &currentAt) ||
-      !ReadVec3(memory, camera + 0x8CU, &currentEye)) return false;
+      !ReadVec3(memory, runtime->ScratchAddress + kTopScreenCameraShownEyeOffset,
+                &eye) ||
+      !ReadVec3(memory, camera + 0x80U, &currentAt)) return false;
   const auto at = InterpolateTopScreenFreeCameraPosition(
       currentAt, intendedAt, 0.3F);
-  const auto eye = InterpolateTopScreenFreeCameraPosition(
-      currentEye, intendedEye, 0.3F);
   if (!WriteVec3(memory, camera + 0x80U, at) ||
       !WriteVec3(memory, camera + 0x8CU, eye) ||
       !WriteVec3(memory, camera + 0xA4U, eye) ||

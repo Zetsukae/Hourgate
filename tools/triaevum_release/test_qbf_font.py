@@ -10,7 +10,7 @@ from tools.oot3d.decomp_support.scripts.qbf_font import parse_qbf, pair_font_cov
 from tools.oot3d.decomp_support.scripts.prepare_qbf_font_pack import NATIVE_FONTS, prepare_font_pack
 
 REPOSITORY = Path(__file__).resolve().parents[2]
-SHIPPED_FONT = REPOSITORY / "runtime/triaevum_resources/topscreen/singlescreen-3.1/ltn16.qbf"
+SHIPPED_FONT = REPOSITORY / "runtime/triaevum_resources/topscreen/hourwood/ltn16.qbf"
 
 
 def font_bytes(size=16, records=((32, 0, b"\x06\x04\0\0"), (42, 1, b"\x05\x06\0\0"))):
@@ -112,7 +112,7 @@ class QbfFontTests(unittest.TestCase):
 
     def test_shipped_font_is_the_hd_latin_font(self):
         shipped = parse_qbf(SHIPPED_FONT.read_bytes())
-        self.assertEqual(shipped.sha256, "8b83e081f721c6e1842b0a9cd90b71a3fb2849674d2b1040f3dc5c3221594169")
+        self.assertEqual(shipped.sha256, "6a6d7a523108f1732f4d8bfd02386d59372c93558993331e5e07a9939b64d216")
         self.assertGreater(shipped.height, 16)
 
     def test_invalid_import_does_not_replace_existing_output(self):

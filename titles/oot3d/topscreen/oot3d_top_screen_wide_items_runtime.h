@@ -17,6 +17,8 @@ struct TopScreenWidePageState {
   bool ItemsActive = false;
   bool DungeonMapActive = false;
   bool SystemActive = false;
+  bool MapActive = false; // the world map or a dungeon's
+  bool OnlyMap() const noexcept { return MapActive && !ItemsActive && !SystemActive; }
   bool Wide() const noexcept { return ItemsActive || DungeonMapActive || SystemActive; }
 };
 
@@ -160,6 +162,14 @@ public:
   const TopScreenItemsShortcutDrawState &ShortcutDraw() const noexcept { return mShortcutDraw; }
   void Reset() noexcept;
 
+  // The modern controls show the map alone, over the whole picture: how much
+  // wider that is than the native screen (1 and up), 0 for the native page.
+  void SetMapExtension(float extension) noexcept { mMapExtension = extension; }
+  float MapExtension() const noexcept { return mMapExtension; }
+  // Counts the map pages the game has drawn alone.
+  std::uint64_t MapPages() const noexcept { return mMapPages; }
+  // How many times wider a dungeon's map page is drawn than its rows ask for.
+  float DungeonMapStretch() const noexcept { return mMapExtension < 1.1F ? mMapExtension : 1.1F; }
   bool PageWide() const noexcept { return mPageWide; }
   std::uint64_t WidePages() const noexcept { return mWidePages; }
   std::uint64_t WideItemsDraws() const noexcept { return mWideItemsDraws; }
@@ -266,6 +276,8 @@ private:
 
   NativeA32Memory &mMemory;
   bool mPageWide = false;
+  float mMapExtension = 0.0F;
+  std::uint64_t mMapPages = 0;
   bool mItemsWide = false;
   bool mPageOnTop = false;
   Sequence mItems{};

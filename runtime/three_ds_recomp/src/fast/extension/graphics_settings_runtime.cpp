@@ -182,6 +182,10 @@ GraphicsSettingsRuntime::GraphicsSettingsRuntime() {
                    mode == "90") {
             initial.FrameRate = FrameRateMode::Interpolated3x;
             customized = true;
+        } else if (mode == "Interpolated4x" || mode == "4x" ||
+                   mode == "120") {
+            initial.FrameRate = FrameRateMode::Interpolated4x;
+            customized = true;
         } else if (mode == "Uncapped" || mode == "0") {
             initial.FrameRate = FrameRateMode::Uncapped;
             customized = true;
@@ -468,12 +472,12 @@ VersionedGraphicsSettings GraphicsSettingsRuntime::SnapshotForRendering() const 
         (globalIllumination.Mode == GlobalIlluminationMode::ScreenSpace &&
          !mCapabilities.Has(GraphicsCapability::ScreenSpaceGlobalIllumination)))
         globalIllumination.Mode = GlobalIlluminationMode::Off;
-    // Likewise an AO provider that is not available (MXAO without the
-    // separately installed iMMERSE module, CACAO without its SDK) renders Off;
-    // the preference stays saved for when it is.
+    // Likewise CACAO without its SDK renders Off. Settings saved with MXAO,
+    // which Hourwood does not contain, render the closest provider it has.
     auto& ambientOcclusion = result.Value.Effects.AmbientOcclusion;
-    if ((ambientOcclusion == AmbientOcclusionMode::Mxao && !mCapabilities.Has(GraphicsCapability::ImmerseMxao)) ||
-        (ambientOcclusion == AmbientOcclusionMode::Cacao && !mCapabilities.Has(GraphicsCapability::FidelityFxCacao)))
+    if (ambientOcclusion == AmbientOcclusionMode::Mxao && !mCapabilities.Has(GraphicsCapability::ImmerseMxao))
+        ambientOcclusion = AmbientOcclusionWithoutMxao(mCapabilities);
+    if ((ambientOcclusion == AmbientOcclusionMode::Cacao && !mCapabilities.Has(GraphicsCapability::FidelityFxCacao)))
         ambientOcclusion = AmbientOcclusionMode::Off;
     // Inactive directional/ambient edits must not invalidate histories.
     // Point-light groups remain independently controllable in per-pixel modes.

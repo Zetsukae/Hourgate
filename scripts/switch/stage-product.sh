@@ -18,7 +18,7 @@ shader=${repo_root}/runtime/three_ds_recomp/src/fast/shaders/opengl/default.shad
 topscreen_config=${repo_root}/config/topscreen_ui.switch.json
 controls_config=${repo_root}/config/oot3d_controls.switch.json
 topscreen_pack=${4:-${OOT3D_TOPSCREEN_PACK:-}}
-singlescreen_atlas=${repo_root}/runtime/triaevum_resources/topscreen/singlescreen-3.0/custom_ui01.ctxb
+singlescreen_atlas=${repo_root}/runtime/triaevum_resources/topscreen/hourwood/custom_ui01.ctxb
 
 for input in "${nro}" "${game_dir}/code.bin" "${game_dir}/exheader.bin" \
              "${game_dir}/romfs.bin" \

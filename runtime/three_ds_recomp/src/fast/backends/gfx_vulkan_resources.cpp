@@ -521,6 +521,58 @@ GfxRenderingAPIVulkan::BufferAllocation GfxRenderingAPIVulkan::CreateBuffer(
     return buffer;
 }
 
+GfxRenderingAPIVulkan::BufferAllocation GfxRenderingAPIVulkan::CreateSharedHostBuffer(
+    VkDeviceSize size, VkBufferUsageFlags usage) {
+    constexpr VkDeviceSize kBlockBytes = 16U << 20U;
+    constexpr VkMemoryPropertyFlags kProperties =
+        VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT;
+    if (size > kBlockBytes / 4U) return CreateBuffer(size, usage, kProperties, true);
+    BufferAllocation buffer{};
+    buffer.Size = size;
+    VkBufferCreateInfo bufferInfo{ VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO };
+    bufferInfo.size = size;
+    bufferInfo.usage = usage;
+    bufferInfo.sharingMode = VK_SHARING_MODE_EXCLUSIVE;
+    CheckVk(vkCreateBuffer(mDevice, &bufferInfo, nullptr, &buffer.Buffer), "vkCreateBuffer(shared)");
+    try {
+        VkMemoryRequirements requirements{};
+        vkGetBufferMemoryRequirements(mDevice, buffer.Buffer, &requirements);
+        const uint32_t memoryType = FindMemoryType(requirements.memoryTypeBits, kProperties);
+        const auto place = [&](SharedHostMemoryBlock& block) {
+            const auto offset = block.Ranges.Allocate(requirements.size, requirements.alignment);
+            if (!offset) return false;
+            buffer.Shared = &block;
+            buffer.SharedOffset = *offset;
+            return true;
+        };
+        bool placed = false;
+        for (const auto& block : mSharedHostMemory)
+            if (block->MemoryType == memoryType && (placed = place(*block))) break;
+        if (!placed) {
+            VkMemoryAllocateInfo allocation{ VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO };
+            allocation.allocationSize = kBlockBytes;
+            allocation.memoryTypeIndex = memoryType;
+            auto block = std::make_unique<SharedHostMemoryBlock>(SharedHostMemoryBlock{
+                VK_NULL_HANDLE, nullptr, memoryType, Renderer::MemoryRangeAllocator(kBlockBytes)});
+            CheckVk(vkAllocateMemory(mDevice, &allocation, nullptr, &block->Memory), "vkAllocateMemory(shared)");
+            void* mapped = nullptr;
+            const VkResult mapping = vkMapMemory(mDevice, block->Memory, 0, VK_WHOLE_SIZE, 0, &mapped);
+            if (mapping != VK_SUCCESS) vkFreeMemory(mDevice, block->Memory, nullptr);
+            CheckVk(mapping, "vkMapMemory(shared)");
+            block->Mapped = static_cast<uint8_t*>(mapped);
+            mSharedHostMemory.push_back(std::move(block));
+            if (!place(*mSharedHostMemory.back())) throw std::runtime_error("shared buffer does not fit its block");
+        }
+        CheckVk(vkBindBufferMemory(mDevice, buffer.Buffer, buffer.Shared->Memory, buffer.SharedOffset),
+                "vkBindBufferMemory(shared)");
+        buffer.Mapped = buffer.Shared->Mapped + buffer.SharedOffset;
+    } catch (...) {
+        DestroyBuffer(buffer);
+        throw;
+    }
+    return buffer;
+}
+
 void GfxRenderingAPIVulkan::DestroyBuffer(BufferAllocation& buffer) {
     if (mDevice == VK_NULL_HANDLE) {
         return;
@@ -528,7 +580,7 @@ void GfxRenderingAPIVulkan::DestroyBuffer(BufferAllocation& buffer) {
     if (buffer.Buffer != VK_NULL_HANDLE) {
         mNriInterop.ForgetBuffer(buffer.Buffer);
     }
-    if (buffer.Mapped != nullptr) {
+    if (buffer.Mapped != nullptr && buffer.Shared == nullptr) {
         vkUnmapMemory(mDevice, buffer.Memory);
     }
     if (buffer.Buffer != VK_NULL_HANDLE) {
@@ -536,6 +588,16 @@ void GfxRenderingAPIVulkan::DestroyBuffer(BufferAllocation& buffer) {
     }
     if (buffer.Memory != VK_NULL_HANDLE) {
         vkFreeMemory(mDevice, buffer.Memory, nullptr);
+    }
+    if (buffer.Shared != nullptr) {
+        buffer.Shared->Ranges.Release(buffer.SharedOffset);
+        // One empty block stays for the next scene.
+        const auto empty = [](const auto& block) { return block->Ranges.Empty(); };
+        if (std::count_if(mSharedHostMemory.begin(), mSharedHostMemory.end(), empty) > 1) {
+            const auto block = std::find_if(mSharedHostMemory.begin(), mSharedHostMemory.end(), empty);
+            vkFreeMemory(mDevice, (*block)->Memory, nullptr);
+            mSharedHostMemory.erase(block);
+        }
     }
     buffer = {};
 }
@@ -625,10 +687,15 @@ void GfxRenderingAPIVulkan::UploadTextureLevel(TextureRecord& texture, uint32_t 
                                                 const uint8_t* rgba32Buf, uint32_t width,
                                                 uint32_t height) {
     const VkDeviceSize byteCount = static_cast<VkDeviceSize>(width) * height * 4;
-    auto staging = CreateBuffer(byteCount, VK_BUFFER_USAGE_TRANSFER_SRC_BIT,
-                                VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT |
-                                    VK_MEMORY_PROPERTY_HOST_COHERENT_BIT,
-                                true);
+    constexpr VkDeviceSize kKeptStagingBytes = 16U << 20U;
+    BufferAllocation large;
+    auto& staging = byteCount > kKeptStagingBytes ? large : mImmediateUploadStaging;
+    if (staging.Size < byteCount) {
+        DestroyBuffer(staging);
+        staging = CreateBuffer(std::max(byteCount, std::min(byteCount * 2U, kKeptStagingBytes)),
+                               VK_BUFFER_USAGE_TRANSFER_SRC_BIT,
+                               VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT, true);
+    }
     std::memcpy(staging.Mapped, rgba32Buf, static_cast<size_t>(byteCount));
 
     VkCommandBuffer commandBuffer = BeginImmediateCommands();
@@ -671,8 +738,18 @@ void GfxRenderingAPIVulkan::UploadTextureLevel(TextureRecord& texture, uint32_t 
     vkCmdPipelineBarrier(commandBuffer, VK_PIPELINE_STAGE_TRANSFER_BIT,
                          VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT, 0, 0, nullptr, 0, nullptr, 1,
                          &toShaderRead);
+    if (firstUpload && texture.MipLevels > 1U) {
+        // The levels not uploaded yet are part of the sampled view.
+        VkImageMemoryBarrier rest = toShaderRead;
+        rest.oldLayout = VK_IMAGE_LAYOUT_UNDEFINED;
+        rest.srcAccessMask = 0;
+        rest.subresourceRange.baseMipLevel = 1;
+        rest.subresourceRange.levelCount = texture.MipLevels - 1U;
+        vkCmdPipelineBarrier(commandBuffer, VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT, VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT,
+                             0, 0, nullptr, 0, nullptr, 1, &rest);
+    }
     EndImmediateCommands(commandBuffer);
-    DestroyBuffer(staging);
+    DestroyBuffer(large);
     if (level == texture.UploadedMipLevels) {
         ++texture.UploadedMipLevels;
     }
@@ -715,11 +792,6 @@ void GfxRenderingAPIVulkan::CreateTextureImage(TextureRecord& texture,
             "vkBindImageMemory(texture)");
 
     UploadTextureLevel(texture, 0, rgba32Buf, width, height);
-    if (texture.MipLevels > 1) {
-        TransitionImageLayout(texture.Image, 1, texture.MipLevels - 1,
-                              VK_IMAGE_LAYOUT_UNDEFINED,
-                              VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
-    }
     VkImageViewCreateInfo viewInfo{ VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO };
     viewInfo.image = texture.Image;
     viewInfo.viewType = VK_IMAGE_VIEW_TYPE_2D;

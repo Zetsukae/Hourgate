@@ -126,6 +126,11 @@ class GfxRenderingAPI : public ::Fast::Renderer3ds::PicaRenderBackend {
     virtual uint32_t NewTexture() = 0;
     virtual void SelectTexture(int tile, uint32_t textureId) = 0;
     virtual void UploadTexture(const uint8_t* rgba32Buf, uint32_t width, uint32_t height) = 0;
+    // Replaces the texels of an uploaded texture of the same size within the
+    // active frame, without waiting for the device. False when it cannot.
+    virtual bool StreamTexture(uint32_t, const uint8_t*, uint32_t, uint32_t) {
+        return false;
+    }
     virtual void SetSamplerParameters(int sampler, bool linear_filter, uint32_t cms, uint32_t cmt) = 0;
     virtual bool UploadTextureMipLevel(uint32_t level, const uint8_t* rgba32Buf,
                                        uint32_t width, uint32_t height) {

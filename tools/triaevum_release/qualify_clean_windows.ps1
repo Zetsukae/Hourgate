@@ -17,7 +17,7 @@ foreach ($source in @($packagePath)) {
         throw 'Output must be outside the input directories.'
     }
 }
-foreach ($file in @('TriAevumForge.exe', 'runtime/TriAevum.exe', 'docs/release-manifest.json', 'recipes/precompiled-titles.json')) {
+foreach ($file in @('HourwoodLauncher.exe', 'runtime/TriAevum.exe', 'docs/release-manifest.json', 'recipes/precompiled-titles.json')) {
     if (-not (Test-Path -LiteralPath (Join-Path $packagePath $file) -PathType Leaf)) {
         throw "Missing public package file: $file"
     }
@@ -78,7 +78,7 @@ try {
     # Installation also catalogues water and scene lights and prebuilds the
     # interior sun (seconds with the release's tables), and prepares the
     # device's pipelines (about 3 minutes cold on the 12-thread reference PC).
-    Invoke-RecordedProcess 'forge' (Join-Path $installation 'TriAevumForge.exe') @(
+    Invoke-RecordedProcess 'forge' (Join-Path $installation 'HourwoodLauncher.exe') @(
         '--install-worker', '--rom', $romPath, '--data-root', $data, '--owner-pid', "$PID") 3600
     $events = @(Get-Content -LiteralPath (Join-Path $outputPath 'forge.stdout.log') |
         Where-Object { $_ -match '^\s*\{"forge_worker_event":' } |
@@ -99,8 +99,8 @@ try {
     # the reference PC) before frame 600 can be captured.
     # The OoT3D product's installed name (titles/oot3d/product.json); Forge
     # names the launch profile after it.
-    Invoke-RecordedProcess 'runtime' (Join-Path $installation 'Echoes_of_Time.exe') @(
-        '--launch-profile', (Join-Path $installation 'data/Echoes_of_Time.launch.json'),
+    Invoke-RecordedProcess 'runtime' (Join-Path $installation 'Hourwood.exe') @(
+        '--launch-profile', (Join-Path $installation 'data/Hourwood.launch.json'),
         '--frames', '1200', '--max-seconds', '120', '--benchmark-warmup-frames', '60',
         '--output', $statePath, '--screenshot', $capturePath, '--screenshot-start-frame', '600') 240
     $state = Get-Content -LiteralPath $statePath -Raw | ConvertFrom-Json

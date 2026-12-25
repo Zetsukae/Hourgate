@@ -11,10 +11,10 @@ if (-not [Environment]::Is64BitProcess) {
 $root = (Resolve-Path -LiteralPath $Installation).Path
 # The installed game executable takes the product name (titles/<title>/product.json);
 # an installation made before the product names still has TriAevum.exe.
-$game = @('Echoes_of_Time.exe', 'Moonfall_Curse.exe', 'TriAevum.exe') |
+$game = @('Hourwood.exe', 'Moonfall_Curse.exe', 'TriAevum.exe') |
     Where-Object { Test-Path -LiteralPath (Join-Path $root $_) } | Select-Object -First 1
 if (-not $game) {
-    throw 'Installation must be the folder containing the game (Echoes_of_Time.exe, Moonfall_Curse.exe or TriAevum.exe).'
+    throw 'Installation must be the folder containing the game (Hourwood.exe, Moonfall_Curse.exe or TriAevum.exe).'
 }
 Add-Type @"
 using System;

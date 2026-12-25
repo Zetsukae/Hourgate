@@ -175,7 +175,7 @@ bool CopyVerified(const fs::path &source, const fs::path &destination, uint64_t 
 
 void WriteReadme(const fs::path &legacy, const fs::path &managed, const std::vector<fs::path> &conflicts) {
     std::ofstream readme(legacy / kSavestateMovedReadme, std::ios::binary | std::ios::trunc);
-    readme << "TriAevum now keeps save states in the installation's data folder:\n"
+    readme << "Hourwood now keeps save states in the installation's data folder:\n"
            << "  " << Utf8(managed) << "\n\n"
            << "The save states in this folder were copied there and checked. These files\n"
            << "were left here as they were, so you can delete this folder once you have\n"

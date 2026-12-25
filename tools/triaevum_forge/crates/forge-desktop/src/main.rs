@@ -27,6 +27,7 @@ mod recognition;
 mod smoke;
 mod texts;
 mod theme;
+mod title_bar;
 mod window;
 
 use std::process::ExitCode;
@@ -42,10 +43,10 @@ fn main() -> ExitCode {
         Some(_) => {
             // The command line interface is the separate triaevum-forge tool.
             eprintln!(
-                "Usage: TriAevumForge [--play [--forge] | --update-target FOLDER | --gui-smoke --output PATH \
+                "Usage: HourwoodLauncher [--play [--forge] | --update-target FOLDER | --gui-smoke --output PATH \
                  [--work-area WxH]]"
             );
-            eprintln!("Forge commands are run with triaevum-forge.");
+            eprintln!("Hourwood commands are run with triaevum-forge.");
             2
         }
     };
@@ -56,7 +57,7 @@ fn main() -> ExitCode {
 /// this executable's package as the update.
 fn update_target(arguments: &[String]) -> i32 {
     let [target] = arguments else {
-        eprintln!("Usage: TriAevumForge --update-target <folder of the installation to update>");
+        eprintln!("Usage: HourwoodLauncher --update-target <folder of the installation to update>");
         return 2;
     };
     let installation = match installation::Installation::at(std::path::Path::new(target)) {

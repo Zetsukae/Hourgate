@@ -110,7 +110,7 @@ namespace {
 std::string OutdatedVulkanReason(const VulkanAdapterCandidate& candidate) {
     return "the graphics driver of " + candidate.Name + " supports Vulkan " +
            std::to_string(candidate.ApiMajor) + "." + std::to_string(candidate.ApiMinor) +
-           "; TriAevum needs Vulkan 1.2 or newer: update the graphics driver from the GPU maker's site";
+           "; Hourwood needs Vulkan 1.2 or newer: update the graphics driver from the GPU maker's site";
 }
 
 bool PresentationCapable(const VulkanAdapterCandidate& candidate) {

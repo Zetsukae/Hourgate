@@ -1,5 +1,9 @@
 # License scope
 
+Hourwood is a modified version of TriAevum (https://github.com/coccofresco/TriAevum),
+changed from December 2026 on. "TriAevum" below also covers these changes, which are
+under the same GPL-3.0-or-later.
+
 TriAevum is a mixed-provenance work. This file describes scope; it is not a
 license for Nintendo software, third-party mods or any other material whose
 copyright is owned by somebody else.
@@ -30,13 +34,8 @@ No permission is granted here for:
   proprietary material;
 - generated or translated title modules and decompiled title source;
 - patches, textures or payloads from the TopScreen mod or another mod unless
-  their respective author has granted redistribution permission. The two
-  SingleScreen 3.0 files in `runtime/triaevum_resources/topscreen/singlescreen-3.0/`
-  and the SingleScreen 3.1 HD font in
-  `runtime/triaevum_resources/topscreen/singlescreen-3.1/` remain the author's;
-  see `LICENSES/SingleScreen-3.0.md`;
-- the iMMERSE module, `runtime/three_ds_recomp/src/fast/immerse/` (MXAO by
-  Pascal Gilcher); see [the exception below](#exception-the-immerse-module);
+  their respective author has granted redistribution permission. None is
+  included;
 - the DLSS module, `runtime/three_ds_recomp/src/fast/dlss/`, and NVIDIA's DLSS
   SDK components it is built and distributed with; see
   [the exception below](#exception-the-dlss-module);
@@ -48,31 +47,6 @@ title modules and their corresponding translated source in the package. This
 does not grant original-game rights or relicense them under TriAevum's GPL.
 ROMs, extracted assets, keys, unapproved mod payloads and SDKs remain excluded.
 Local ROM-derived Forge output is private user data, not runtime-licensed data.
-
-## Exception: the iMMERSE module
-
-The directory `runtime/three_ds_recomp/src/fast/immerse/` is excluded from the
-GPL grant above. It ports MXAO from Pascal Gilcher's iMMERSE, and:
-
-- all rights in it remain with its original author, Pascal Gilcher;
-- it stays under the original iMMERSE licence, reproduced unchanged in that
-  directory as `LICENSE-iMMERSE.txt`, including the changes that integrate it
-  into TriAevum;
-- TriAevum integrates it under the author's explicit permission, granted
-  exclusively to the TriAevum project. The permission does not pass to
-  recipients, forks or other projects.
-
-The directory's `LICENSE.md` states these terms and the boundary. The module
-is built as a separate shared library (`triaevum_immerse.dll`,
-`libtriaevum_immerse.so`) that contains only the module and links nothing of
-TriAevum; packages ship it beside the runtime as a separately licensed
-component. TriAevum's GPL code reaches it only through the module interface
-`runtime/three_ds_recomp/module_interface/triaevum/immerse_module.h`, which the
-maintainer licenses under MIT so that the module may implement it. The GPL
-runtime is complete without the library: building with
-`THREE_DS_RECOMP_ENABLE_IMMERSE=OFF`, or leaving the library out, gives every
-feature except MXAO. Anyone else distributing TriAevum must do so and omit the
-directory, unless the author has given them permission.
 
 ## Exception: the DLSS module
 

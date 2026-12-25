@@ -4,6 +4,7 @@
 
 #include <cstdint>
 #include <filesystem>
+#include <map>
 #include <nlohmann/json.hpp>
 #include <string>
 #include <vector>
@@ -29,6 +30,20 @@ nlohmann::json GameLanguageDocument(const std::vector<GameLanguage> &languages,
 // most specific first: the native menu folders (rom:/menu/<folder>/, Europe
 // before North America) and the pack's per-language family folder.
 std::vector<std::string> UiTexturePackLanguageFolders(uint8_t systemLanguage);
+
+// The named files of rom:/menu/<folder>/, from the first of `folders` that
+// holds each (any other language's otherwise). Missing ones are left out.
+std::map<std::string, std::vector<uint8_t>>
+ReadGameMenuFiles(const std::filesystem::path &romfs, uint64_t offset,
+                  uint64_t size, const std::vector<std::string> &folders,
+                  const std::vector<std::string> &names);
+
+// One file of the game by its directory's name and its own; empty when the
+// image has none.
+std::vector<uint8_t> ReadGameFile(const std::filesystem::path &romfs,
+                                  uint64_t offset, uint64_t size,
+                                  const std::string &directory,
+                                  const std::string &name);
 
 class GameLanguageSettings {
 public:

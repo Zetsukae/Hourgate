@@ -1,7 +1,7 @@
 [Desktop Entry]
 Type=Application
-Name=TriAevum — Echoes of Time
-Comment=Prepare your personal ROM with Forge and play TriAevum
+Name=Hourwood
+Comment=Prepare your personal ROM and play Hourwood
 Exec=triaevum
 Icon=io.github.coccofresco.TriAevum
 Terminal=false

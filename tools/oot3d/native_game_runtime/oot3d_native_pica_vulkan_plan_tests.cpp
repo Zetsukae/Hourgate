@@ -1284,6 +1284,27 @@ int main() {
             "native PICA structural discontinuity was interpolated or did not "
             "reset history");
     {
+        // HUD pieces stay unpaired. They must not make motion look like a cut.
+        auto before = *previousFrame, after = *currentFrame;
+        before.Draws[0].CompositionDomain = Oot3dNativeGame::Oot3dPicaCompositionDomain::Scene;
+        after.Draws[0].CompositionDomain = Oot3dNativeGame::Oot3dPicaCompositionDomain::Scene;
+        for (int piece = 0; piece < 3; ++piece) {
+            after.Draws.push_back(after.Draws[0]);
+            after.Draws.back().CompositionDomain = Oot3dNativeGame::Oot3dPicaCompositionDomain::Ui;
+        }
+        auto withHud = Oot3dNativeGame::AnalyzeOot3dPicaVisualTransition(before, after);
+        Require(withHud.UnmatchedCurrentDraws == 3U && withHud.MatchedDrawCoverage == 1.0,
+                "unpaired HUD draws lowered the scene's coverage");
+        withHud.MedianNormalizedContinuousDelta = 1.2;
+        Oot3dNativeGame::Oot3dPicaVisualContinuityTracker hudContinuity;
+        Require(hudContinuity.Accept(withHud), "fast motion under a HUD was taken for a cut");
+        // The same pieces in the scene do count.
+        for (size_t piece = 1; piece < after.Draws.size(); ++piece)
+            after.Draws[piece].CompositionDomain = Oot3dNativeGame::Oot3dPicaCompositionDomain::Scene;
+        Require(Oot3dNativeGame::AnalyzeOot3dPicaVisualTransition(before, after).MatchedDrawCoverage == 0.25,
+                "new scene draws no longer lower the coverage");
+    }
+    {
         auto before = *previousFrame, after = *previousFrame;
         before.Draws[0].Composition.Layer = Oot3dNativeGame::Oot3dPicaCompositionLayer::OpaqueWorld;
         auto program = std::make_shared<Oot3dNativeGame::Oot3dPicaTemporalVertexProgram>();

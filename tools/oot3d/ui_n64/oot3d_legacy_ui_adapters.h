@@ -24,6 +24,9 @@ class Fast3dUiRenderBackend final
     std::uint32_t CreateUiTexture(std::span<const std::uint8_t> rgba8,
                                   std::uint16_t width, std::uint16_t height,
                                   std::string* error = nullptr) override;
+    bool UpdateUiTexture(std::uint32_t textureId,
+                         std::span<const std::uint8_t> rgba8,
+                         std::uint16_t width, std::uint16_t height) override;
     void DeleteUiTexture(std::uint32_t textureId) noexcept override;
     bool DrawUiTriangles(
         std::span<const Oot3d::Renderer::UiOverlayVertex> vertices,

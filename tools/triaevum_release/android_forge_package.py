@@ -50,7 +50,7 @@ TITLE_BUILD_TARGET = "ports/android/native"
 DATA_ROLES = frozenset({
     "revision_recipe", "input_copy_adapter", "title_neutral_resource", "default_environment_profile",
     "precomputed_interior_sun", "precomputed_scene_lights", "portable_pipeline_recipes",
-    "portable_shader_corpus", "portable_shader_qualification", "topscreen_singlescreen_asset",
+    "portable_shader_corpus", "portable_shader_qualification", "topscreen_interface_asset",
     "restoration_layout_recipe", "restoration_patch", "restoration_original_member",
 })
 # Desktop binaries, notices, documents and corresponding source stay out of the
@@ -130,8 +130,8 @@ def package_title(data: dict, title: str | None) -> str:
 
 def forbidden_data(data: dict, policy: dict | None = None) -> list[str]:
     """Reference data that looks like game content. A file the release manifest
-    lists under a role the release policy pins by SHA-256 (the licensed
-    SingleScreen 3.0 topscreen assets, topscreen_singlescreen_asset) is release
+    lists under a role the release policy pins by SHA-256 (the
+    interface assets, topscreen_interface_asset) is release
     data whatever its extension; anything else is still judged by its name."""
     pinned = (policy or {}).get("pinned_role_sha256", {})
     hits = []

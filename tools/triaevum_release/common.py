@@ -69,7 +69,7 @@ def atomic_write_bytes(path: Path, payload: bytes) -> None:
 
 
 # The package's release manifest: in docs/ in the Windows package (its root
-# holds only TriAevumForge.exe, README.md and LICENSE), in the root elsewhere.
+# holds only HourwoodLauncher.exe, README.md and LICENSE), in the root elsewhere.
 RELEASE_MANIFEST_PATHS = ("release-manifest.json", "docs/release-manifest.json")
 
 

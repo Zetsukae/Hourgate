@@ -252,44 +252,12 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
-## iMMERSE (Pascal Gilcher)
+## iMMERSE (Pascal Gilcher), not included
 
-The optional MXAO ambient-occlusion provider is the iMMERSE module,
-`runtime/three_ds_recomp/src/fast/immerse/`. It is ported from
-`Shaders/MartysMods_MXAO.fx` of [iMMERSE](https://github.com/martymcmodding/iMMERSE)
-at revision `f57d3afa1ebe5d1fd6152d4f6fb9a2e75bd1d1cb`, by Pascal Gilcher
-([Marty's Mods](https://martysmods.com)). Its changes are listed in the headers of
-its files and in its `README.md`.
-
-iMMERSE is not under an open-source license: "Copyright (c) Pascal Gilcher. All
-rights reserved." Its original license is reproduced unchanged in the module as
-`LICENSE-iMMERSE.txt` and remains the license of the module, including the changes
-that integrate it. Its terms forbid public redistribution, public modified versions,
-use of its parts in another project and monetization unless the author gives
-explicit permission, and require clear credit of the project, its author and the
-parts used.
-
-All rights remain with the author. TriAevum integrates and modifies MXAO under the
-author's explicit permission, granted exclusively to the TriAevum project; the
-maintainer reports it for MXAO, LAUNCHPAD and SOLARIS (2026-09-30), and only MXAO
-is integrated. The permission does not extend to recipients, forks or other
-projects. The module's `LICENSE.md` records this exception and its boundary to
-TriAevum's GPL code, and `LICENSE_SCOPE.md` excludes the module from the GPL grant.
-
-This material is not an original TriAevum contribution. It is compiled only with
-`THREE_DS_RECOMP_ENABLE_IMMERSE`, into its own shared library
-(`triaevum_immerse.dll`, `libtriaevum_immerse.so`) that contains nothing of
-TriAevum and is loaded by the runtime through the MIT module interface
-`runtime/three_ds_recomp/module_interface/triaevum/immerse_module.h`; without
-the library TriAevum runs without MXAO. Binary packages that include the
-library ship it beside the runtime as a separately licensed component, with
-the module's `LICENSE.md` and the original license under `LICENSES/`.
-
-The permission, as the maintainer reports it on 2026-10-12, expressly allows
-the distribution and modification of MXAO for the exclusive use of this
-repository of the TriAevum project, on the condition that all rights in it,
-and the license for any further use, remain the author's
-(`docs/TRIAEVUM_RELEASE_APPROVAL_RECORD.md`).
+TriAevum integrates MXAO from [iMMERSE](https://github.com/martymcmodding/iMMERSE)
+by Pascal Gilcher under a permission given to TriAevum alone. Hourwood has
+removed the module, its shaders and its library. Only TriAevum's own loader and
+its MIT module interface remain, and nothing is loaded through them.
 
 ## TopScreen single-screen modifications
 
@@ -306,16 +274,11 @@ behavior observed in the TopScreen modifications for OoT3D (2.1.1, then
 SingleScreen 3.0). Their IPS patches and injected ARM payloads are not
 redistributed and never applied.
 
-SingleScreen 3.0 is integrated into TriAevum with its author's permission: the
-package ships its low-resolution UI atlas `custom_ui01.ctxb` and its Link
-animations `zelda_link_ext.zar`, unchanged, from the official archive
-`singlescreen_30_25aeb.zip` (SHA-256
-`5668640fec8dc2b47b4516fd0b871c4d7d90ca1c2203acc2a22adb59aaab5993`;
-SingleScreen 3.1's `singlescreen_31_989c3.zip` carries them unchanged), and
-SingleScreen 3.1's HD Latin font `ltn16.qbf`, unchanged. They remain the
-author's; see `LICENSES/SingleScreen-3.0.md`. The HD UI atlas (by chubbycubby)
-is not distributed; Forge takes it from chubbycubby's HD UI texture pack when
-the user obtains it (see below). TopScreen 2.1.1 is no longer used.
+TriAevum ships three SingleScreen files with their author's permission. Hourwood
+does not: its button sheet and message letters are its own drawings
+(`LICENSES/Hourwood-artwork.md`), and the added Link animations are left out.
+The HD UI atlas (by chubbycubby) is not distributed; the launcher takes it from
+chubbycubby's HD UI texture pack when the user obtains it (see below).
 
 The reverse-engineering method and implementation boundaries are documented in
 `docs/OOT3D_TOPSCREEN_MOD_SEMANTIC_PORT.md` and
@@ -420,25 +383,23 @@ marked in place and listed in `docs/TRIAEVUM_WINDROID_FORK_EVALUATION.md`. No
 Android platform code, overlay, media, gameplay convenience or title artifact
 was taken.
 
-## Fira Sans Condensed (in-game menu font)
+## Alegreya Sans (menu font)
 
-The in-game settings menu (Esc / R3) is drawn by TriAevum's own UI renderer
-from glyph atlases baked from
-[Fira Sans Condensed](https://github.com/mozilla/Fira) Regular and Bold,
-copyright (c) 2012-2015 The Mozilla Foundation and Telefonica S.A., under the
-SIL Open Font License, Version 1.1. The font files, the license and the atlas
-generator are in `tools/oot3d/ui_menu/font`; the baked atlases
+The menus are drawn by TriAevum's own UI renderer from glyph atlases baked from
+[Alegreya Sans](https://github.com/huertatipografica/Alegreya-Sans) Medium and
+Bold, copyright 2013 The Alegreya Sans Project Authors, under the SIL Open Font
+License, Version 1.1. The font files, the license and the atlas generator are in
+`tools/oot3d/ui_menu/font`; the baked atlases
 (`tools/oot3d/ui_menu/oot3d_menu_font_atlas_data.cpp`) are compiled into the
-runtime, so the license is also kept at `LICENSES/FiraSans-OFL.txt` for binary
-distributions. The reserved font name "Fira Sans" is not used for any derived
-font. The menu's layout follows Dusklight's settings menu (CC0-1.0, see the
-controller section above) as a design reference; no Dusklight code or assets
-are included.
+runtime, so the license is also kept at `LICENSES/AlegreyaSans-OFL.txt` for
+binary distributions. The settings menu's layout follows Dusklight's settings
+menu (CC0-1.0, see the controller section above) as a design reference; no
+Dusklight code or assets are included.
 
 ## Forge and runtime binary dependencies
 
 From beta 1.3 the Forge is written in Rust (`tools/triaevum_forge`,
-GPL-3.0-or-later): `TriAevumForge` (window and launcher), `forge/triaevum-forge`
+GPL-3.0-or-later): `HourwoodLauncher` (window and launcher), `forge/triaevum-forge`
 (command line) on Windows and Linux, and `libtriaevum_forge.so` in the Android
 application. They statically link the Rust crates pinned by
 `tools/triaevum_forge/Cargo.lock` and the Rust standard library (MIT OR
@@ -449,7 +410,7 @@ license texts are listed in `LICENSES/Rust-Forge-crates.md`, generated with
 the operating system's certificate store (`rustls-platform-verifier`); no CA
 bundle is shipped. The Rust Forge embeds no Python runtime.
 
-Packages before beta 1.3 shipped a PyInstaller Forge: Windows `TriAevumForge.exe`
+Packages before beta 1.3 shipped a PyInstaller Forge: Windows `HourwoodLauncher.exe`
 embedded CPython 3.13 and the initial Linux Forge build CPython 3.12, both with
 Capstone 5.0.7 and the PyInstaller 6.16.0 bootloader, whose license texts
 (including PyInstaller's bootloader exception) those packages distributed under

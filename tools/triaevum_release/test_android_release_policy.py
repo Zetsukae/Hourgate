@@ -38,7 +38,7 @@ def elf(align=0x4000, machine=183, debug=False) -> bytes:
 
 BADGING = {
     "oot3d": "package: name='org.triaevum.echoesoftime' versionCode='800202' versionName='0.8.0-beta.2'\n"
-             "application-label:'Echoes of Time'\n",
+             "application-label:'Hourwood'\n",
     "mm3d": "package: name='org.triaevum.moonfallcurse' versionCode='500101' versionName='0.5.0-alpha.1'\n"
             "application-label:'Moonfall Curse'\n",
 }
@@ -79,7 +79,7 @@ class FactsTests(unittest.TestCase):
     def test_both_titles(self):
         eot, mc = android_facts("oot3d"), android_facts("mm3d")
         self.assertEqual((eot["application_id"], eot["label"], eot["flavor"], eot["version_code"]),
-                         ("org.triaevum.echoesoftime", "Echoes of Time", "eot", 800202))
+                         ("org.triaevum.echoesoftime", "Hourwood", "eot", 800202))
         self.assertEqual((mc["application_id"], mc["label"], mc["flavor"], mc["version_code"]),
                          ("org.triaevum.moonfallcurse", "Moonfall Curse", "mc", 500101))
         self.assertNotEqual(eot["application_id"], mc["application_id"])
@@ -143,10 +143,10 @@ class AuditTests(unittest.TestCase):
     def test_policy_pinned_topscreen_asset_in_forge_package(self):
         import hashlib
         real = (Path(__file__).resolve().parents[2]
-                / "runtime/triaevum_resources/topscreen/singlescreen-3.0/zelda_link_ext.zar").read_bytes()
-        relative = "resources/topscreen/singlescreen-3.0/zelda_link_ext.zar"
+                / "runtime/triaevum_resources/topscreen/hourwood/ltn16.qbf").read_bytes()
+        relative = "resources/topscreen/hourwood/pinned.zar"
         name = FORGE_INVENTORY.rsplit("/", 1)[0] + "/" + relative
-        record = {"path": relative, "role": "topscreen_singlescreen_asset",
+        record = {"path": relative, "role": "topscreen_interface_asset",
                   "sha256": hashlib.sha256(real).hexdigest(), "bytes": len(real)}
         self.assertEqual(self.audit(apk(self.root / "z.apk", extra={name: real},
                                         inventory={"files": [record]})), [])
@@ -228,7 +228,7 @@ class AuditTests(unittest.TestCase):
         self.assertRejected(self.audit(apk(self.root / "b.apk", "mm3d", extra={
             "assets/forge-package/titles/oot3d/recipe.json": b"{}"}), "mm3d"), "belongs to oot3d")
         self.assertRejected(self.audit(apk(self.root / "c.apk", "mm3d", catalog={
-            "title": "mm3d", "product": "Echoes of Time", "runtime": {"path": ANDROID.runtime}}), "mm3d"),
+            "title": "mm3d", "product": "Hourwood", "runtime": {"path": ANDROID.runtime}}), "mm3d"),
             "names oot3d")
         self.assertRejected(self.audit(apk(self.root / "d.apk", catalog={
             "title": "oot3d", "runtime": {"path": "lib/arm64-v8a/libother.so"}})), "Forge catalog runtime")

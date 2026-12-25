@@ -217,7 +217,7 @@ fn archive_members(path: &Path) -> Result<Members> {
         match &prefix {
             None => prefix = Some(top.to_string()),
             Some(existing) if existing != top => {
-                return Err(package_error("The ZIP file must hold exactly one TriAevum package folder"));
+                return Err(package_error("The ZIP file must hold exactly one Hourwood package folder"));
             }
             Some(_) => {}
         }
@@ -245,7 +245,7 @@ fn read_new_manifest(members: &Members, trust: &Trust) -> Result<(ReleaseManifes
         .iter()
         .rev()
         .find(|relative| members.contains(relative))
-        .ok_or_else(|| package_error("The package has no release manifest; it is not a TriAevum release"))?;
+        .ok_or_else(|| package_error("The package has no release manifest; it is not a Hourwood release"))?;
     let bytes = members.read_small(relative, MAX_MANIFEST_BYTES)?;
     let signature_relative = crate::package_inventory::signature_relative(relative);
     let signature = members
@@ -469,7 +469,7 @@ pub fn plan(request: &UpdateRequest, options: &PlanOptions) -> Result<Planned> {
         | InstallationState::NeedsGameInput { .. }
         | InstallationState::Incompatible { .. } => {}
         InstallationState::Preparing => {
-            return Err(update_error(ErrorKind::Busy, "Another Forge is preparing this installation")
+            return Err(update_error(ErrorKind::Busy, "Another Hourwood is preparing this installation")
                 .because(Reason::ForgeRunning));
         }
         _ => {
@@ -615,7 +615,7 @@ impl Commands {
         validate.extend(common);
         let relaunch = plan.request.relaunch.then(|| Program {
             program: activation
-                .join(crate::layout::host_platform().map(|platform| platform.forge).unwrap_or("TriAevumForge.exe")),
+                .join(crate::layout::host_platform().map(|platform| platform.forge).unwrap_or("HourwoodLauncher.exe")),
             arguments: vec!["--update-result".into(), crate::update_journal::result_path(activation).into()],
         });
         Self {

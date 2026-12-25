@@ -105,7 +105,7 @@ class LinuxElfTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
             (root / "forge").mkdir()
-            for name in ("TriAevum", "TriAevumForge", "forge/triaevum-forge"):
+            for name in ("TriAevum", "HourwoodLauncher", "forge/triaevum-forge"):
                 (root / name).write_bytes(b"\x7fELFfixture")
             # Rust std links libgcc_s for unwinding: the payload must provide it.
             missing = {"libgcc_s.so.1"}

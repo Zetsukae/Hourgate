@@ -219,6 +219,28 @@ bool ReadTopScreenChildLink(const NativeA32Memory &memory, bool *childLink,
   return true;
 }
 
+bool ChangeTopScreenEquipment(NativeA32Process &process, std::uint32_t playState, std::uint32_t player, std::uint8_t type,
+                              std::uint8_t value, std::uint8_t buttonItem, std::uint32_t directCallReturnAddress,
+                              std::string *error) {
+  auto &memory = process.Memory();
+  std::uint32_t flags = 0U;
+  if (!memory.IsWritable(player + 0x172CU, sizeof(std::uint32_t)) || !memory.IsWritable(player + 0x1714U, sizeof(std::uint32_t)) ||
+      !memory.IsWritable(kSaveContext + 0x80U, sizeof(std::uint8_t)) || !memory.Read32(player + 0x1714U, &flags)) {
+    SetError(error, "cannot preflight a gear change");
+    return false;
+  }
+  oot3d::ui::ChangeEquipmentRequest request;
+  request.equipment_type = static_cast<decltype(request.equipment_type)>(type);
+  request.value = value;
+  const std::array<std::uint32_t, 2> refresh{playState, player};
+  const std::array<std::uint32_t, 2> sound{player, kEquipmentChangeSfx};
+  return InvokeChangeEquipment(process, request, directCallReturnAddress, error) &&
+         (buttonItem == 0xFFU || memory.Write8(kSaveContext + 0x80U, buttonItem)) && memory.Write32(player + 0x172CU, 0U) &&
+         process.InvokeFunction(kPlayerSetEquipmentData, refresh, directCallReturnAddress, error) &&
+         process.InvokeFunction(kPlayerPlaySfx, sound, directCallReturnAddress, error) &&
+         memory.Write32(player + 0x1714U, flags | 8U);
+}
+
 bool ConsumeTopScreenGameplayActions(
     NativeA32Process &process, const TopScreenDpadActionState &actions,
     bool ordinaryItemActivated, std::uint32_t directCallReturnAddress,

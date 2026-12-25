@@ -60,7 +60,7 @@ pub const OOT3D: ForgeTitle = ForgeTitle {
     embedded_recipes: "tools/triaevum_release/supported_revisions.json",
     data_namespace: "TriAevum",
     package_identity: "io.github.coccofresco.TriAevum",
-    forge_product: "TriAevum Forge",
+    forge_product: "Hourwood Hourwood",
     // EUR (tools/triaevum_release/supported_revisions.json).
     code_sha256: &["16a6b0aa4c4784680220a6f780f7f8a73cfb205557aa9f9f0e705179e0613220"],
     offline_interior_sun: true,
@@ -119,7 +119,7 @@ pub fn foreign_title(active: &ForgeTitle, code_sha256: &str) -> Option<ForgeTitl
 /// The diagnostic for a dump of another title.
 pub fn foreign_title_message(active: &ForgeTitle, foreign: &ForgeTitle) -> String {
     format!(
-        "this is a dump of {} ({}); this {} prepares only {} ({}). Use the Forge for {}.",
+        "this is a dump of {} ({}); this {} prepares only {} ({}). Use the Hourwood for {}.",
         foreign.display_name, foreign.id, active.forge_product, active.display_name, active.id, foreign.display_name
     )
 }
@@ -135,7 +135,7 @@ pub fn runtime_title_error(active: &ForgeTitle, titles: Option<&serde_json::Valu
     };
     (!carries).then(|| {
         format!(
-            "This TriAevum runtime does not contain {} ({}); {} needs a runtime built with that title.",
+            "This Hourwood runtime does not contain {} ({}); {} needs a runtime built with that title.",
             active.display_name, active.id, active.forge_product
         )
     })

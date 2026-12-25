@@ -175,7 +175,7 @@ def build(
         "--clean",
         f"--{bundle_mode}",
         "--name",
-        "TriAevumForge",
+        "HourwoodLauncher",
         "--distpath",
         str(output),
         "--workpath",
@@ -200,9 +200,9 @@ def build(
         command.extend(("--add-data", f"{source}{separator}{destination}"))
     command.append(str(REPO_ROOT / "tools/triaevum_release/forge_entry.py"))
     subprocess.run(command, cwd=REPO_ROOT, check=True)
-    executable_root = output / "TriAevumForge" if bundle_mode == "onedir" else output
+    executable_root = output / "HourwoodLauncher" if bundle_mode == "onedir" else output
     executable = executable_root / (
-        "TriAevumForge.exe" if sys.platform == "win32" else "TriAevumForge"
+        "HourwoodLauncher.exe" if sys.platform == "win32" else "HourwoodLauncher"
     )
     completed = subprocess.run(
         [str(executable), "doctor", "--inventory"],

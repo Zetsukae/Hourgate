@@ -78,7 +78,7 @@ pub fn validate_product_info_for(
         || !eq_str(get(info, "runtime"), "oot3d_native_game")
         || !py_eq(get(info, "whole_aot_plugin_abi"), &json!(2))
     {
-        return Err(preflight("This is not the playable TriAevum ABI-v2 runtime"));
+        return Err(preflight("This is not the playable Hourwood ABI-v2 runtime"));
     }
     let capabilities = match info.get("capabilities") {
         None => Some(Map::new()),
@@ -89,7 +89,7 @@ pub fn validate_product_info_for(
         ["nri", "f1", "topscreen"].iter().all(|name| capabilities.get(*name) == Some(&Value::Bool(true)))
     });
     if !supported {
-        return Err(preflight("TriAevum is missing NRI, F1 or TopScreen support"));
+        return Err(preflight("Hourwood is missing NRI, F1 or TopScreen support"));
     }
     if let Some(message) = forge_catalog::title::runtime_title_error(&forge_catalog::title::ACTIVE, info.get("titles")) {
         return Err(preflight(&message));

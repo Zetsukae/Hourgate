@@ -45,9 +45,15 @@ bool NriPicaTextureImageOwner::Create(
         format == VK_FORMAT_UNDEFINED)
         return false;
     NriOwnedTexture2D owned;
-    if (!mInterop->CreateOwnedTexture2D(
-            width, height, format, owned, mipLevels, createStorageView))
-        return false;
+    NriOwnedTexture2DDesc desc;
+    desc.Width = width;
+    desc.Height = height;
+    desc.Format = format;
+    desc.Usage = VK_IMAGE_USAGE_SAMPLED_BIT;
+    if (createStorageView) desc.Usage |= VK_IMAGE_USAGE_STORAGE_BIT;
+    desc.MipLevels = mipLevels;
+    desc.SharedMemory = true;
+    if (!mInterop->CreateOwnedTexture2D(desc, owned)) return false;
     texture.Image = owned.Image;
     texture.View = owned.SampledView;
     texture.StorageView = owned.StorageView;

@@ -49,28 +49,28 @@ fn safe_relative(path: &str) -> bool {
 /// `release-signature.json` and the files the inventory names).
 pub fn verify_package(package_root: &Path, trust: &Trust, cancel: &CancelToken) -> Result<Value> {
     let inventory = read_bounded(&package_root.join(INVENTORY), MAX_INVENTORY_BYTES)?
-        .ok_or_else(|| ForgeError::invalid("The Forge package has no inventory"))?;
+        .ok_or_else(|| ForgeError::invalid("The Hourwood package has no inventory"))?;
     let signature = read_bounded(&package_root.join(SIGNATURE), MAX_SIGNATURE_BYTES)?;
     let authenticity = verify(&inventory, signature.as_deref(), trust)?;
     let document: Value = serde_json::from_slice(&inventory)
-        .map_err(|error| ForgeError::invalid(format!("The Forge package inventory is not JSON: {error}")))?;
+        .map_err(|error| ForgeError::invalid(format!("The Hourwood package inventory is not JSON: {error}")))?;
     if document.get("format").and_then(Value::as_str) != Some(INVENTORY_FORMAT) {
-        return Err(ForgeError::invalid("The Forge package inventory has an unsupported format"));
+        return Err(ForgeError::invalid("The Hourwood package inventory has an unsupported format"));
     }
     let files = document
         .get("files")
         .and_then(Value::as_array)
-        .ok_or_else(|| ForgeError::invalid("The Forge package inventory has no file list"))?;
+        .ok_or_else(|| ForgeError::invalid("The Hourwood package inventory has no file list"))?;
     for record in files {
         let path = record.get("path").and_then(Value::as_str).unwrap_or_default();
         let digest = record.get("sha256").and_then(Value::as_str).unwrap_or_default();
         let bytes = record.get("bytes").and_then(Value::as_u64);
         if !safe_relative(path) {
-            return Err(ForgeError::invalid(format!("The Forge package names an unsafe path: {path:?}")));
+            return Err(ForgeError::invalid(format!("The Hourwood package names an unsafe path: {path:?}")));
         }
         let (size, actual) = sha256_file(&package_root.join(path), cancel)?;
         if Some(size) != bytes || hex(&actual) != digest {
-            return Err(ForgeError::invalid(format!("Forge package file {path} does not match its signed inventory")));
+            return Err(ForgeError::invalid(format!("Hourwood package file {path} does not match its signed inventory")));
         }
     }
     let key = match &authenticity {

@@ -140,7 +140,7 @@ bool GraphicsSettingsPanel::DrawAmbientOcclusionSettings(GraphicsSettings& setti
                          capabilities.Has(GraphicsCapability::SampledDepth) &&
                          capabilities.Has(GraphicsCapability::NormalGuide) &&
                          capabilities.Has(GraphicsCapability::ValidViewMetadata);
-    const char* const aoModes[] = {"Off", "Multiscale GTAO", "FidelityFX CACAO", "iMMERSE MXAO"};
+    const char* const aoModes[] = {"Off", "Multiscale GTAO", "FidelityFX CACAO"};
     changed |= SettingsUi::ValidatedCombo<AmbientOcclusionMode>(
         "Ambient occlusion", settings, capabilities, aoModes,
         [](auto& value, auto mode) { value.Effects.AmbientOcclusion = mode; },
@@ -217,9 +217,7 @@ bool GraphicsSettingsPanel::DrawAmbientOcclusionSettings(GraphicsSettings& setti
     }
     if (!capabilities.Has(GraphicsCapability::FidelityFxCacao))
         ImGui::TextWrapped("CACAO unavailable: %s", capabilities.Get(GraphicsCapability::FidelityFxCacao).Reason.c_str());
-    if (!capabilities.Has(GraphicsCapability::ImmerseMxao))
-        ImGui::TextWrapped("MXAO unavailable: %s", capabilities.Get(GraphicsCapability::ImmerseMxao).Reason.c_str());
-    DrawMxaoCredits();
+    if (capabilities.Has(GraphicsCapability::ImmerseMxao)) DrawMxaoCredits();
     return changed;
 }
 } // namespace Fast::Extension

@@ -15,7 +15,7 @@ class CleanWindowsHarnessTests(unittest.TestCase):
             package.mkdir()
             rom = root / "title.cci"
             rom.write_bytes(b"fixture")
-            for name in ("TriAevum.exe", "TriAevumForge.exe", "release-manifest.json"):
+            for name in ("TriAevum.exe", "HourwoodLauncher.exe", "release-manifest.json"):
                 (package / name).write_bytes(b"fixture")
             existing = root / "existing"
             existing.mkdir()

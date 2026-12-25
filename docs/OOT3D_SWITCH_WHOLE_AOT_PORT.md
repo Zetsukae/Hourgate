@@ -106,7 +106,7 @@ small `resources.o2r` containing the OpenGL shader required during renderer
 initialization. When `OOT3D_TOPSCREEN_PACK` (or the optional fourth staging
 argument) is absent, staging builds an O3TU v2 pack from the SingleScreen 3.0
 UI atlas the repository ships (`runtime/triaevum_resources/topscreen/
-singlescreen-3.0/custom_ui01.ctxb`); no archive is needed. TopScreen 2.1.1 is
+hourwood/custom_ui01.ctxb`); no archive is needed. TopScreen 2.1.1 is
 retired and nothing of it is staged. An existing O3TU v2 pack can still be
 passed as the fourth staging argument or through `OOT3D_TOPSCREEN_PACK`.
 For example:

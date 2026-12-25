@@ -878,6 +878,10 @@ TopScreenPauseTargetPlan ResolveTopScreenPauseCompositionTargetCommand(
 // 2.1.1 0x005D32A4: widened Items, dungeon Map and System use the full
 // 400-wide viewport; World Map and ordinary pages stay centred. The System
 // compositor sets its viewport explicitly while retaining native targets.
+// The map alone (modern controls) draws over the whole target. Its height is
+// a little more than the screen's 400: no native viewport has it, so the
+// renderer knows the page's draws by it.
+inline constexpr std::uint32_t kTopScreenMapViewportHeight = 402U;
 void WidenTopScreenPauseTargetForPage(TopScreenPauseTargetPlan &plan,
                                       bool widePage) noexcept;
 

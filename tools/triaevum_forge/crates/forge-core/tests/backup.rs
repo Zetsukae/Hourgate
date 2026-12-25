@@ -156,7 +156,7 @@ fn populate_windows(site: &Site) {
     let last = package.join("savestates").join("state-1.oot3dsav");
     write_json(&data.join("config/savestates.json"), &json!({"Directory": "", "LastState": text(&last)}));
     write(&data.join("config/environments/kokiri.json"), b"{\"sun\": 1}");
-    write(&data.join("config/TriAevum.json.launching"), b"TriAevum launch in progress\n");
+    write(&data.join("config/TriAevum.json.launching"), b"Hourwood launch in progress\n");
     write(&data.join("imgui.ini"), b"[Window][F1]");
     write(&package.join("logs/oot3d_native_game.log"), b"game log");
     write(&data.join("logs/forge.log"), b"forge log");

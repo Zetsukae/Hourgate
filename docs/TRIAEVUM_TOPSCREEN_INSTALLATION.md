@@ -12,38 +12,30 @@ low-resolution graphics, so installing needs nothing beyond the ROM. TopScreen
 1. Select the supported decrypted `.3ds` or `.cci` ROM in Forge as before.
 2. Forge verifies the precompiled module and the original game data.
 3. Forge installs the SingleScreen 3.0 UI atlas and Link animations and the
-   SingleScreen 3.1 HD font shipped in the package. No download, no archive,
+   message letters shipped in the package. No download, no archive,
    no network access; only the optional HD UI texture pack is downloaded, on
    the user's request.
 4. The launch profile receives the installed pack and the game is ready.
 
 ## What ships, what does not
 
-Shipped, unchanged, from the official `singlescreen_30_25aeb.zip` (28,883,512
-bytes, SHA-256 `5668640fec8dc2b47b4516fd0b871c4d7d90ca1c2203acc2a22adb59aaab5993`),
-in `resources/topscreen/singlescreen-3.0/` (repository:
-`runtime/triaevum_resources/topscreen/singlescreen-3.0/`):
+Hourwood ships its own drawings in `resources/topscreen/hourwood/` (repository:
+`runtime/triaevum_resources/topscreen/hourwood/`):
 
 | File | Bytes | SHA-256 | Use |
 |---|---|---|---|
-| `custom_ui01.ctxb` | 131,144 | `20290e417c56973cd19daa1f61a6c3963f075d61776db3d996954ee3296d07d8` | 3.0 UI atlas (profile texture `oot3d/topscreen/3.0/ui_atlas`) |
-| `zelda_link_ext.zar` | 186,404 | `06d60e05c493e86677497eb935b49951d613249c43f896816ae898bb8b005902` | Roll Dash and landing animations |
+| `custom_ui01.ctxb` | 524,360 | `5936746a308455ebddf46c6332536d304e458d438c1bd3e6029e6f1053c8a8af` | Button sheet (profile texture `oot3d/topscreen/3.0/ui_atlas`) |
+| `ui_atlas.png` | 299,011 | `24e16ae6c1c19f9facc9fc20dfe5b839136da445ecd741ce27a70ad05c90af4f` | The same sheet at four times its size, used without an HD UI pack |
+| `ltn16.qbf` | 409,160 | `6a6d7a523108f1732f4d8bfd02386d59372c93558993331e5e07a9939b64d216` | Message letters, EUR `message/eu` and USA `message/us` |
 
-SingleScreen 3.1 (`singlescreen_31_989c3.zip`, 28,384,023 bytes, SHA-256
-`f91485999a6b8e89b8d574064dc03c1c20704f2c718e93c5187251b6ef69dbcb`), the
-release GameBanana now offers, carries both files unchanged. TriAevum also
-ships its HD Latin font, unchanged, in `resources/topscreen/singlescreen-3.1/`
-(repository: `runtime/triaevum_resources/topscreen/singlescreen-3.1/`):
-
-| File | Bytes | SHA-256 | Use |
-|---|---|---|---|
-| `ltn16.qbf` | 427,592 | `8b83e081f721c6e1842b0a9cd90b71a3fb2849674d2b1040f3dc5c3221594169` | HD Latin font, EUR `message/eu` and USA `message/us` (the archive's two copies are identical) |
-
-The files are identical in the archive's EUR, USA and JPN folders. Their notice
-is `LICENSES/SingleScreen-3.0.md`; the release audit accepts them only at these
-paths with these hashes (`topscreen_singlescreen_asset` role).
+They are drawn by `tools/oot3d/ui_topscreen/draw_button_sheet.py` and
+`tools/oot3d/decomp_support/scripts/build_message_font.py`; their notice is
+`LICENSES/Hourwood-artwork.md`. The release audit accepts them only at these paths
+with these hashes (`topscreen_interface_asset` role).
 
 Not shipped:
+- every file of SingleScreen, among them its Link animations: TriAevum had its
+  author's permission, Hourwood does not;
 - the archive's IPS patch, ExHeader and ARM payload: TriAevum reimplements the
   behavior as typed host code and never applies them;
 - its `sys8.qbf`, which is not an A4 coverage font;

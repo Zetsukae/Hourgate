@@ -507,12 +507,12 @@ def topscreen_cases():
         CASES.append({"kind": "font_pack", "name": label, "font": rel(hd), "romfs": rel(image), **case})
     shipped = REPOSITORY / "runtime/triaevum_resources/topscreen"
     root = OUTPUT / "fixtures/package"
-    for directory, name in (("singlescreen-3.0", "custom_ui01.ctxb"), ("singlescreen-3.0", "zelda_link_ext.zar"),
-                            ("singlescreen-3.1", "ltn16.qbf")):
+    for directory, name in (("hourwood", "custom_ui01.ctxb"), ("hourwood", "ui_atlas.png"),
+                            ("hourwood", "ltn16.qbf")):
         target = root / "resources/topscreen" / directory / name
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(shipped / directory / name, target)
-    atlas = root / "resources/topscreen/singlescreen-3.0/custom_ui01.ctxb"
+    atlas = root / "resources/topscreen/hourwood/custom_ui01.ctxb"
     CASES.append({"kind": "o3tu", "atlas": rel(atlas),
                   "expected": rel(write("expected/o3tu/shipped.o3tu", build_texture_pack(singlescreen_ui_atlas=atlas.read_bytes())))})
     header = bytearray(0x48)
@@ -524,7 +524,7 @@ def topscreen_cases():
     # A native 16x16 font of the shipped HD font's first 40 characters, each
     # its own glyph (the shipped 64x64 font gives density 4).
     from tools.oot3d.decomp_support.scripts.qbf_font import parse_qbf
-    shipped_font = parse_qbf((root / "resources/topscreen/singlescreen-3.1/ltn16.qbf").read_bytes())
+    shipped_font = parse_qbf((root / "resources/topscreen/hourwood/ltn16.qbf").read_bytes())
     characters = [(entry.code, index, bytes([index, 1, 2, 3])) for index, entry in enumerate(shipped_font.characters[:40])]
     native_for_shipped = fonts.font_bytes(16, characters)
     png = (b"\x89PNG\r\n\x1a\n" + struct.pack(">I", 13) + b"IHDR" + struct.pack(">IIBBBBB", 1024, 512, 8, 6, 0, 0, 0)

@@ -117,7 +117,7 @@ fn zip_error(error: zip::result::ZipError) -> ForgeError {
         | zip::result::ZipError::CompressionMethodNotSupported(_)
         | zip::result::ZipError::InvalidPassword) => ForgeError::new(
             ErrorKind::UnsupportedFormat,
-            format!("The archive uses a ZIP feature this Forge cannot read ({unsupported}). Extract it with any tool and import the folder."),
+            format!("The archive uses a ZIP feature this Hourwood cannot read ({unsupported}). Extract it with any tool and import the folder."),
         ),
         other => refuse(format!("The texture pack is not a valid ZIP file: {other}")),
     }

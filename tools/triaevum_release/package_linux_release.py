@@ -82,7 +82,6 @@ plugin_rel = plugin_rel[:-4] + ".so"
 binaries = {
     LINUX.runtime: (a.runtime / LINUX.runtime, "runtime_executable"),
     LINUX.title_module: (a.runtime / LINUX.title_module, "runtime_library"),
-    "libtriaevum_immerse.so": (a.runtime / "libtriaevum_immerse.so", "separately_licensed_module"),
     "libtriaevum_dlss.so": (a.runtime / "libtriaevum_dlss.so", "separately_licensed_module"),
     "libnvidia-ngx-dlss.so.310.7.0": (a.runtime / "libnvidia-ngx-dlss.so.310.7.0", "separately_licensed_module"),
     LINUX.native_module: (a.runtime / "oot3d_game_module.so", "forge_runtime_module"),

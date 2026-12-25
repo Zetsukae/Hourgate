@@ -55,7 +55,7 @@ pub(super) fn start(name: &str, request: &Map<String, Value>) -> Result<Job> {
         "ui_pack_status" => Kind::Status,
         "ui_pack_download" => Kind::Download,
         "ui_pack_import" => Kind::Import,
-        other => return Err(ForgeError::invalid(format!("Unknown Forge job: {other}"))),
+        other => return Err(ForgeError::invalid(format!("Unknown Hourwood job: {other}"))),
     };
     let package_root = package_root(request)?;
     let android = android_job(request)?;
@@ -175,7 +175,7 @@ fn download(
     _: &EventSink,
     _: &CancelToken,
 ) -> Result<()> {
-    Err(ForgeError::new(crate::ErrorKind::UnsupportedFormat, "This Forge build cannot download.")
+    Err(ForgeError::new(crate::ErrorKind::UnsupportedFormat, "This Hourwood build cannot download.")
         .during(Operation::OptionalDownload))
 }
 

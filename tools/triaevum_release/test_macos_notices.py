@@ -13,8 +13,7 @@ ROOT = Path(__file__).resolve().parents[2]
 
 class MacOSNoticesTests(unittest.TestCase):
     def test_reference_licenses_resolve_from_verified_source_and_omit_unshipped_sdk(self):
-        names = ("GPL-2.0-or-later.txt", "iMMERSE-LICENSE.txt", "iMMERSE-MXAO.md",
-                 "libultraship-MIT.txt", "nihstro-BSD-3-Clause.txt")
+        names = ("GPL-2.0-or-later.txt", "libultraship-MIT.txt", "nihstro-BSD-3-Clause.txt")
         files = {"LICENSES/" + name: (ROOT / "LICENSES" / name).read_bytes() for name in names}
         selected = {name: ("license", Path("unused-reference-copy"))
                     for name in (*files, *EXCLUDED_REFERENCE_LICENSES)}

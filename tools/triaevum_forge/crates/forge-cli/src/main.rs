@@ -37,7 +37,7 @@ const PYTHON_RESULT: Options = Options { style: Style::Pretty, sort_keys: false,
 const PYTHON_LINE: Options = Options { style: Style::Spaced, sort_keys: false, ensure_ascii: true };
 
 #[derive(Parser)]
-#[command(name = "triaevum-forge", about = "TriAevum Forge")]
+#[command(name = "triaevum-forge", about = "Hourwood Hourwood")]
 struct Cli {
     #[command(subcommand)]
     command: Command,
@@ -487,7 +487,7 @@ fn package_root(explicit: Option<PathBuf>) -> Result<PathBuf, String> {
     if let Some(root) = explicit {
         return Ok(root);
     }
-    let executable = std::env::current_exe().map_err(|error| format!("Cannot locate the Forge executable: {error}"))?;
+    let executable = std::env::current_exe().map_err(|error| format!("Cannot locate the Hourwood executable: {error}"))?;
     // Packages ship this tool in forge/: its package is the folder above.
     Ok(forge_core::layout::package_root_of(&executable))
 }

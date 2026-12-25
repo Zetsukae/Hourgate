@@ -20,7 +20,7 @@
       "name": "gpu",
       "dir": "<GPU test build tree>",
       "build_command": ["cmd.exe", "/c", "<script that runs ninja -C the GPU test tree>", "-j", "4"],
-      "targets": ["build_fragment_artifacts", "build_pass_artifacts", "build_immerse_pass_artifacts", "build_vertex_artifacts"],
+      "targets": ["build_fragment_artifacts", "build_pass_artifacts", "build_vertex_artifacts"],
       "test_jobs": 1
     },
     {
@@ -39,7 +39,6 @@
     {"name": "uber", "command": ["<GPU test build tree>/build_fragment_artifacts.exe", "--uber", "--check"]},
     {"name": "casters", "command": ["<GPU test build tree>/build_fragment_artifacts.exe", "--casters", "--check"]},
     {"name": "pass", "command": ["<GPU test build tree>/build_pass_artifacts.exe", "--check"]},
-    {"name": "immerse", "command": ["<GPU test build tree>/build_immerse_pass_artifacts.exe", "--check"]},
     {"name": "vertex", "command": ["<GPU test build tree>/build_vertex_artifacts.exe", "--check",
                                    "<private extracted title>/romfs/CmbVShader.shbin",
                                    "<private extracted title>/romfs/profile.shbin"]},

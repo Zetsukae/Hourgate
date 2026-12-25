@@ -108,7 +108,7 @@ fn every_recipe_both_platforms_cold_warm_and_relocation() {
             .collect();
         let original = json!({"target": platform.target, "titles": titles});
         let (catalog, items) = fixture.bind(&original, &fixture.pack).unwrap();
-        let package = fixture.root.join("relocated Forge");
+        let package = fixture.root.join("relocated Hourwood");
         for item in &items {
             let destination = package.join(item["path"].as_str().unwrap());
             std::fs::create_dir_all(destination.parent().unwrap()).unwrap();

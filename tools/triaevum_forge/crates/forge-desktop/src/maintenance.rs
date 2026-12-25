@@ -415,7 +415,7 @@ pub fn show(app: &mut ForgeApp, context: &egui::Context) {
             }
         };
         ui.heading(heading);
-        ui.add_space(6.0);
+        crate::theme::rule(ui);
         let height = (context.content_rect().height() * 0.6).max(80.0);
         egui::ScrollArea::vertical().max_height(height).show(ui, |ui| {
             ui.add(Label::new(body).wrap());
@@ -424,7 +424,7 @@ pub fn show(app: &mut ForgeApp, context: &egui::Context) {
         ui.horizontal_wrapped(|ui| {
             for (index, (label, choice)) in choices.into_iter().enumerate() {
                 let text = if index == 0 { RichText::new(label).strong() } else { RichText::new(label) };
-                let response = ui.add(Button::new(text));
+                let response = crate::theme::plate(ui, true, false, Button::new(text));
                 if index == 0 && focus {
                     response.request_focus();
                 }
@@ -528,7 +528,7 @@ mod tests {
         assert!(preview.contains("(key 0123456789abcdef)"), "{preview}");
         assert!(preview.ends_with("changed on this computer and are replaced: docs/shared.md"), "{preview}");
         let unsigned = json!({"version": "0.8.1", "authenticity": {"status": "unsigned_developer_override"}});
-        assert!(preview_text(&unsigned, &texts).contains("not signed by the TriAevum publisher"));
+        assert!(preview_text(&unsigned, &texts).contains("not signed by the Hourwood publisher"));
 
         let updated = json!({"status": "updated", "version": "0.8.1", "config_changes": []});
         assert_eq!(
@@ -541,7 +541,7 @@ mod tests {
         assert_eq!(kind, DialogKind::Error);
         assert!(message.starts_with("The update did not finish, so the previous version was restored."));
         assert!(message.ends_with("could not bind your prepared game"));
-        let refused = json!({"status": "refused", "error": "Close TriAevum before updating"});
+        let refused = json!({"status": "refused", "error": "Close Hourwood before updating"});
         assert!(result_message(&refused, &texts).1.starts_with("The update did not start; nothing was changed."));
         let Event::MaintenanceDone { message, .. } = outcome(
             Kind::RecoverUpdate,

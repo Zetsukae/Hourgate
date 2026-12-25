@@ -123,6 +123,10 @@ struct TopScreenFreeCameraOrbitInput {
   std::int16_t RightStickX = 0;
   std::int16_t RightStickY = 0;
   bool RelativeInput = false;
+  // The height of the ground under the player.
+  float FloorHeight = -32000.0F;
+  // Pulling themselves up a ledge.
+  bool Climbing = false;
 };
 
 struct TopScreenFreeCameraOrbit {
@@ -133,6 +137,26 @@ struct TopScreenFreeCameraOrbit {
 TopScreenFreeCameraOrbit BuildTopScreenFreeCameraOrbit(
     TopScreenFreeCameraState &state,
     const TopScreenFreeCameraOrbitInput &input) noexcept;
+// How far the eye stays from walls: the distance from the eye to a corner of
+// the near plane, so that no part of the picture starts behind a wall.
+float ResolveTopScreenFreeCameraWallMargin(float nearPlane, float fovDegrees,
+                                           float aspect) noexcept;
+// The height that keeps the eye `margin` away from the floor below it and the
+// ceiling above it, each given by its height at the eye and its normal's Y;
+// between two that are too close it stays halfway.
+struct TopScreenCameraSurface {
+  bool Found = false;
+  float Height = 0.0F;
+  float NormalY = 1.0F;
+};
+float ResolveTopScreenFreeCameraHeight(float eye, float margin,
+                                       const TopScreenCameraSurface &floor,
+                                       const TopScreenCameraSurface &ceiling) noexcept;
+// A wall behind the camera can leave no room between it and Link: the eye then
+// rises over Link instead of ending up inside the model.
+TopScreenCameraVec3
+RaiseTopScreenFreeCameraOverPlayer(const TopScreenCameraVec3 &at,
+                                   TopScreenCameraVec3 eye) noexcept;
 TopScreenCameraVec3
 InterpolateTopScreenFreeCameraPosition(const TopScreenCameraVec3 &current,
                                        const TopScreenCameraVec3 &target,

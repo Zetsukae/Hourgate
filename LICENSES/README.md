@@ -29,10 +29,10 @@ their imported source.
 | LLVM 22 Forge tools (`llc`, `lld-link`) | Apache-2.0 WITH LLVM-exception | `LICENSES/shaderc-Apache-2.0.txt` plus `LICENSES/LLVM-exception.txt` |
 | LLVM libc++, libc++abi and libunwind (`libc++.dll`, `libunwind.dll`; statically linked libunwind and compiler-rt) of the llvm-mingw Windows build | Apache-2.0 WITH LLVM-exception | `LICENSES/LLVM-Apache-2.0-WITH-LLVM-exception.txt` (the llvm-mingw toolchain's `LICENSE.TXT`) |
 | mingw-w64 runtime (startup code statically linked into the executables and libraries of the llvm-mingw Windows build) | ZPL-2.1 and public domain, with notices | `LICENSES/mingw-w64.txt` (`COPYING.MinGW-w64-runtime.txt`) |
-| Fira Sans Condensed (in-game menu font atlases, compiled into the runtime) | SIL OFL 1.1 | `LICENSES/FiraSans-OFL.txt` and `tools/oot3d/ui_menu/font/OFL.txt` |
+| Alegreya Sans (in-game menu font atlases, compiled into the runtime) | SIL OFL 1.1 | `LICENSES/AlegreyaSans-OFL.txt` and `tools/oot3d/ui_menu/font/OFL.txt` |
 | mm3d-dekui (Moonfall Curse only: the single-screen interface, its options and fixes, ported into the title code) | GPL-2.0 as distributed upstream | `LICENSES/mm3d-dekui.md` and `LICENSES/GPL-2.0-or-later.txt` |
 | Project Restoration (Moonfall Curse only: HD HUD layout recipe, BPS patches and the Restoration-original layout members; the game members are rebuilt from the user's dump at install) | GPL-2.0-or-later; Nintendo material in the layouts is not covered and is not shipped | `LICENSES/Project-Restoration.md` and `LICENSES/GPL-2.0-or-later.txt` |
-| TriAevum artwork (game and Forge icons, Forge background; compiled into the executables, installed as launcher icons) | Supplied by the project owner; no rights in Nintendo trademarks | `LICENSES/TriAevum-artwork.md` and `tools/triaevum_release/branding/README.md` |
+| Hourwood artwork (emblem, launcher icon and background, button sheet, message letters; compiled into the executables or installed with them) | GPL-3.0-or-later; the letters are Alegreya Sans, SIL OFL 1.1 | `LICENSES/Hourwood-artwork.md` and `tools/triaevum_release/branding/README.md` |
 
 The public packager must include the root `LICENSE` and copy applicable donor
 texts into its own `LICENSES` directory. This index does not replace any

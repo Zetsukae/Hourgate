@@ -23,7 +23,7 @@ struct TextureRowBindings {
 };
 
 inline constexpr const char* kCustomTexturesHelp =
-    "Loads your own texture pack from the custom texture folder. Forge > Enhancements imports a pack; "
+    "Loads your own texture pack from the custom texture folder. Hourwood > Enhancements imports a pack; "
     "the folders are in F1 > Materials > Texture packs.";
 
 // The Textures heading and its "Custom textures" toggle, appended to `tab`.

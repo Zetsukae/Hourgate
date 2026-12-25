@@ -35,6 +35,10 @@ class UiRenderBackend {
     virtual uint32_t CreateUiTexture(std::span<const uint8_t> rgba8,
                                      uint16_t width, uint16_t height,
                                      std::string* error = nullptr) = 0;
+    // New texels for a texture of the same size, in the frame's own order and
+    // without waiting for the device. Before PrepareUiOverlay. False when the
+    // backend cannot; the texture is then as before.
+    virtual bool UpdateUiTexture(uint32_t, std::span<const uint8_t>, uint16_t, uint16_t) { return false; }
     virtual void DeleteUiTexture(uint32_t textureId) noexcept = 0;
     virtual bool DrawUiTriangles(std::span<const UiOverlayVertex> vertices,
                                  uint32_t textureId,

@@ -23,7 +23,7 @@ def linux_files():
              if record[0] in common and not name.startswith("LICENSES/Microsoft-")}
     files.update({
         "TriAevum": ("runtime_executable", b"ELF runtime fixture"),
-        "TriAevumForge": ("forge_executable", b"ELF forge fixture"),
+        "HourwoodLauncher": ("forge_executable", b"ELF forge fixture"),
         "forge/oot3d_game_module.so": ("forge_runtime_module", b"ELF module fixture"),
         "triaevum_title_aot.so": ("runtime_library", b"ELF bootstrap fixture"),
         "_internal/base_library.zip": ("forge_frozen_resource", b"Python library fixture"),

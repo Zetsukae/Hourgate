@@ -54,6 +54,9 @@ struct UiTexturePixels {
     // Valid pixels standing in for a final payload that is still being
     // prepared (a custom texture decoding); the texture is resolved again.
     bool provisional = false;
+    // Not 0: a picture that goes on changing. It is resolved for every frame
+    // that draws it, and uploaded when this number is a new one.
+    std::uint64_t live_version = 0;
 };
 
 // Backend-independent boundary for textures whose authoritative payload lives
@@ -153,8 +156,12 @@ class N64UiFast3dRenderer {
     std::unordered_set<std::string> prepared_keys_;
     std::unordered_set<std::string> provisional_keys_;
     std::uint64_t prepared_revision_ = 0;
+    std::unordered_map<std::string, std::uint64_t> live_versions_;
     // Rendering side: prepared payloads not consumed yet.
     std::unordered_map<std::string, PreparedUiTexture> staged_textures_;
+    // The next picture of resident live textures.
+    std::unordered_map<std::string, UiTexturePixels> live_updates_;
+    void UpdateLiveTextures();
     N64UiRendererStats stats_;
 };
 

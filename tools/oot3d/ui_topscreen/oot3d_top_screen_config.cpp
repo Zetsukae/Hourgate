@@ -200,6 +200,7 @@ bool DecodeTopScreenUiConfig(const nlohmann::json &document,
 
   constexpr std::array<std::string_view, 40> kAllowedFields{
       "schema",
+      "modern_controls",
       "hud_layout",
       "hud_scale",
       "hud_margin_x",
@@ -407,9 +408,13 @@ bool DecodeTopScreenUiConfig(const nlohmann::json &document,
       !ReadBoolean(document, "roll_dash", &parsed.RollDash, error) ||
       !ReadBoolean(document, "aiming_reticle", &parsed.AimingReticle,
                    error) ||
-      !ReadBoolean(document, "rain_3d", &parsed.Rain3d, error)) {
+      !ReadBoolean(document, "rain_3d", &parsed.Rain3d, error) ||
+      !ReadBoolean(document, "modern_controls", &parsed.ModernControls,
+                   error)) {
     return false;
   }
+  if (!document.contains("modern_controls") && parsed.ModernControls)
+    parsed.FreeCameraEnabled = true;
   if (!ReadInteger(document, "rain_3d_density_percent",
                    kTopScreenRainDensityMinimum, kTopScreenRainDensityMaximum,
                    &integer, error))
@@ -624,6 +629,19 @@ bool ParseTopScreenFreeCameraSmoothing(
   return true;
 }
 
+TopScreenUiConfig ResolveTopScreenPlayConfig(TopScreenUiConfig config) noexcept {
+  config.ModernControls = config.ModernControls && !config.TouchLayout;
+  if (config.ModernControls) {
+    // The old pages are only opened for the map: B goes back to the game.
+    config.ExitItemsToSaveScreen = false;
+    if (config.ChildDpad == kTopScreenChildDpadDefaults)
+      config.ChildDpad = kTopScreenModernChildDpad;
+    if (config.AdultDpad == kTopScreenAdultDpadDefaults)
+      config.AdultDpad = kTopScreenModernAdultDpad;
+  }
+  return config;
+}
+
 bool ParseTopScreenUiConfigText(std::string_view text,
                                 TopScreenUiConfig *config,
                                 std::string *error) {
@@ -688,6 +706,7 @@ bool SerializeTopScreenUiConfigText(const TopScreenUiConfig &config,
         TopScreenDpadActionName(config.AdultDpad[1]),
         TopScreenDpadActionName(config.AdultDpad[2]),
         TopScreenDpadActionName(config.AdultDpad[3])}},
+      {"modern_controls", config.ModernControls},
       {"free_camera_enabled", config.FreeCameraEnabled},
       {"free_camera_speed_level", config.FreeCameraSpeedLevel},
       {"free_camera_smoothing",

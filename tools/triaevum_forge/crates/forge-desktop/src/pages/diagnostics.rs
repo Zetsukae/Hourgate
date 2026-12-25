@@ -104,13 +104,30 @@ fn size_text(texts: &Texts, bytes: u64) -> String {
 
 pub fn show(app: &mut ForgeApp, ui: &mut egui::Ui, record: &mut Recorder, actions: &mut Vec<Action>) {
     record.add(ui, "diagnostics_body", "label", Label::new(app.t(Msg::DiagnosticsBody)).wrap());
+    ui.add_space(8.0);
+    let ready = matches!(&app.diagnostics, Some(Ok(_)));
+    let check = Button::new(app.t(Msg::ButtonCheckGame));
+    if super::choice(ui, record, ("diagnostics_check", "diagnostics_hint"), (app.idle(), false), check, app.t(Msg::CheckHint)) {
+        actions.push(Action::CheckInstallation);
+    }
+    let save = Button::new(app.t(Msg::ButtonSaveBundle));
+    if super::choice(ui, record, ("diagnostics_save_bundle", "diagnostics_hint"), (ready, false), save, app.t(Msg::ReportSaveHint)) {
+        actions.push(Action::SaveBundle);
+    }
+    let copy = Button::new(app.t(Msg::ButtonCopyDiagnostics));
+    if super::choice(ui, record, ("diagnostics_copy", "diagnostics_hint"), (true, false), copy, app.t(Msg::ReportCopyHint)) {
+        actions.push(Action::CopyDiagnostics);
+    }
+    if app.copied {
+        record.add(ui, "diagnostics_copied", "label", Label::new(app.t(Msg::Copied)));
+    }
     ui.horizontal_wrapped(|ui| {
         let guide = app.t(Msg::UserGuide);
         record.links(ui, [("diagnostics_user_guide", &guide, super::about::USER_GUIDE_URL)]);
     });
-    ui.add_space(8.0);
-    let state = app.state.as_ref().map_or("checking", InstallationState::code);
-    record.add(ui, "diagnostics_state", "label", Label::new(app.t(Msg::StateLabel { state })).wrap());
+    ui.add_space(10.0);
+    let state = app.home_card().heading;
+    record.add(ui, "diagnostics_state", "label", Label::new(app.t(Msg::StateLabel { state: &state })).wrap());
     let view = match &app.diagnostics {
         Some(Ok(view)) => Some(view.as_ref().clone()),
         _ => None,
@@ -131,21 +148,6 @@ pub fn show(app: &mut ForgeApp, ui: &mut egui::Ui, record: &mut Recorder, action
         record.add(ui, "diagnostics_recovery", "label", Label::new(RichText::new(title).strong()).wrap());
         record.add(ui, "diagnostics_recovery_details", "label", Label::new(recovery.details.as_str()).wrap());
     }
-    ui.add_space(6.0);
-    ui.horizontal_wrapped(|ui| {
-        if record.button(ui, true, "diagnostics_copy", Button::new(app.t(Msg::ButtonCopyDiagnostics))) {
-            actions.push(Action::CopyDiagnostics);
-        }
-        if record.button(ui, view.is_some(), "diagnostics_save_bundle", Button::new(app.t(Msg::ButtonSaveBundle))) {
-            actions.push(Action::SaveBundle);
-        }
-        if record.button(ui, app.idle(), "diagnostics_check", Button::new(app.t(Msg::ButtonCheckInstallation))) {
-            actions.push(Action::CheckInstallation);
-        }
-    });
-    if app.copied {
-        record.add(ui, "diagnostics_copied", "label", Label::new(app.t(Msg::Copied)));
-    }
     match &app.diagnostics {
         Some(Err(error)) => {
             let text = app.t(Msg::DiagnosticsFailed { error });
@@ -162,6 +164,10 @@ pub fn show(app: &mut ForgeApp, ui: &mut egui::Ui, record: &mut Recorder, action
         let heading = RichText::new(app.t(Msg::SteamDeckHeading)).strong();
         record.add(ui, "steam_deck_heading", "label", Label::new(heading).wrap());
         record.add(ui, "steam_deck_body", "label", Label::new(app.t(Msg::SteamDeckBody)).wrap());
+    }
+    ui.add_space(8.0);
+    if !super::expander(app, ui, record, actions, "diagnostics_more", Msg::TechnicalDetails) {
+        return;
     }
     if let Some(view) = &view {
         ui.add_space(8.0);
@@ -215,7 +221,7 @@ mod tests {
             r"Exit code: 1 (the game stopped with an error)
 Last lines in C:\Users\Someone\TriAevum\logs",
         );
-        let collected = "TriAevum diagnostics, 2026-10-26T12:00:00Z\n".to_string() + &"x".repeat(40_000);
+        let collected = "Hourwood diagnostics, 2026-10-26T12:00:00Z\n".to_string() + &"x".repeat(40_000);
         let text = report(None, Some(&failure), &[], Some(&collected));
         assert!(text.starts_with("The game closed with an error\nExit code: 1"), "{}", &text[..80]);
         assert!(text.contains(r"C:\Users\<user>\TriAevum") && !text.contains("Someone"));
@@ -231,6 +237,6 @@ Last lines in C:\Users\Someone\TriAevum\logs",
         assert!(path.is_file());
         let view = DiagnosticsView::collect(&installation).unwrap();
         assert_eq!(view.members[0].0, "diagnostics.txt");
-        assert!(view.text.starts_with("TriAevum diagnostics, "));
+        assert!(view.text.starts_with("Hourwood diagnostics, "));
     }
 }

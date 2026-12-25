@@ -216,7 +216,7 @@ pub fn prepare(
     {
         return Err(invalid("MM preparation requires reviewed specs for all five EUR languages"));
     }
-    let font_path = package.join("resources/topscreen/singlescreen-3.1/ltn16.qbf");
+    let font_path = package.join("resources/topscreen/hourwood/ltn16.qbf");
     let hd_font = read(&font_path)?;
     if sha256_hex(&hd_font) != crate::topscreen::HD_FONT_IDENTITY.1 {
         return Err(invalid("Bundled HD font identity mismatch"));

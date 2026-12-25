@@ -1,3 +1,6 @@
+> This record belongs to TriAevum. The permissions in it (MXAO, SingleScreen) were
+> given to TriAevum alone; Hourwood does not include those files.
+
 # TriAevum release approval record
 
 > Distribution update (2026-09-05): [Precompiled release contract](TRIAEVUM_PRECOMPILED_RELEASE.md)

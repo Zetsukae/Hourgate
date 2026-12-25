@@ -192,7 +192,7 @@ pub fn appimage_stable_runtime(package: &Path, activation: &Path, platform: &Rel
     let target = directory.join(platform.runtime);
     let metadata = |path: &Path| std::fs::metadata(path).ok().map(|m| (m.len(), m.modified().ok()));
     let source_metadata = metadata(&source).ok_or_else(|| ForgeError::invalid(format!(
-        "TriAevum runtime is missing: {}", source.display())))?;
+        "Hourwood runtime is missing: {}", source.display())))?;
     if metadata(&target) != Some(source_metadata.clone()) {
         let staged = directory.join(format!(".{}.{}.new", platform.runtime, std::process::id()));
         std::fs::copy(&source, &staged).map_err(|error| file_error("Cannot copy", &source, error))?;
@@ -242,7 +242,7 @@ pub fn process_env(name: &str) -> Option<String> {
 /// (`forge/triaevum-forge[.exe]`, release_policy.json `forge_command_line`).
 pub const COMMAND_LINE_FOLDER: &str = "forge";
 
-/// The package of a Forge executable: its own folder (TriAevumForge sits in the
+/// The package of a Forge executable: its own folder (HourwoodLauncher sits in the
 /// package root), or the folder above for the command-line tool in `forge/`.
 pub fn package_root_of(executable: &Path) -> PathBuf {
     let directory = executable.parent().map(Path::to_path_buf).unwrap_or_default();
@@ -255,7 +255,7 @@ pub fn package_root_of(executable: &Path) -> PathBuf {
 /// [`package_root_of`] this process's executable.
 pub fn executable_package_root() -> Result<PathBuf> {
     let executable =
-        std::env::current_exe().map_err(|error| ForgeError::io("Cannot locate the Forge executable", error))?;
+        std::env::current_exe().map_err(|error| ForgeError::io("Cannot locate the Hourwood executable", error))?;
     Ok(package_root_of(&executable))
 }
 
@@ -274,7 +274,7 @@ pub struct ReleasePlatform {
 pub const WINDOWS: ReleasePlatform = ReleasePlatform {
     target: forge_catalog::platform::WINDOWS_TARGET,
     runtime: "runtime/TriAevum.exe",
-    forge: "TriAevumForge.exe",
+    forge: "HourwoodLauncher.exe",
     native_module: "forge/oot3d_game_module.dll",
     title_module: "triaevum_title_aot.dll",
     // The product name, a title fact (forge-catalog platform.rs).
@@ -284,7 +284,7 @@ pub const WINDOWS: ReleasePlatform = ReleasePlatform {
 pub const LINUX: ReleasePlatform = ReleasePlatform {
     target: "x86_64-unknown-linux-gnu",
     runtime: "TriAevum",
-    forge: "TriAevumForge",
+    forge: "HourwoodLauncher",
     native_module: "forge/oot3d_game_module.so",
     title_module: "triaevum_title_aot.so",
     // The product name, a title fact (forge-catalog platform.rs).
@@ -304,7 +304,7 @@ pub const ANDROID: ReleasePlatform = ReleasePlatform {
 pub const MACOS: ReleasePlatform = ReleasePlatform {
     target: "aarch64-apple-darwin",
     runtime: "TriAevum",
-    forge: "TriAevumForge",
+    forge: "HourwoodLauncher",
     native_module: "forge/oot3d_game_module.dylib",
     title_module: "triaevum_title_aot.dylib",
     installed_runtime: "TriAevum",
@@ -352,7 +352,7 @@ pub fn ensure_runtime_closed(root: &Path, platform: &ReleasePlatform) -> Result<
         let holders = forge_base::file_holders::processes_using(&runtime);
         if !holders.is_empty() {
             let message = format!(
-                "TriAevum is running from this installation ({} is in use by {}). Close the game, then install again.",
+                "Hourwood is running from this installation ({} is in use by {}). Close the game, then install again.",
                 runtime.display(),
                 holders.join(", ")
             );
@@ -486,7 +486,7 @@ mod tests {
     fn command_line_in_forge_folder_belongs_to_the_package_above() {
         let package = Path::new("pkg");
         assert_eq!(package_root_of(&package.join("forge").join("triaevum-forge.exe")), package);
-        assert_eq!(package_root_of(&package.join("TriAevumForge.exe")), package);
+        assert_eq!(package_root_of(&package.join("HourwoodLauncher.exe")), package);
         assert_eq!(
             package_root_of(&Path::new("target").join("release").join("triaevum-forge")),
             Path::new("target/release")
@@ -722,7 +722,7 @@ mod tests {
         game.wait().unwrap();
         assert_eq!(closed.kind, forge_base::ErrorKind::Busy);
         assert_eq!(closed.paths, std::slice::from_ref(&installed));
-        let prefix = format!("TriAevum is running from this installation ({} is in use by ", installed.display());
+        let prefix = format!("Hourwood is running from this installation ({} is in use by ", installed.display());
         assert!(closed.message.starts_with(&prefix), "{}", closed.message);
         assert!(closed.message.contains(&running), "{}", closed.message);
         assert!(closed.message.ends_with("Close the game, then install again."), "{}", closed.message);

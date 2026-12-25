@@ -13,7 +13,7 @@
 int main(int argc, char **argv) {
     uint32_t size = 0;
     _NSGetExecutablePath(NULL, &size);
-    char *path = malloc((size_t)size + sizeof("../Resources/TriAevumForge"));
+    char *path = malloc((size_t)size + sizeof("../Resources/HourwoodLauncher"));
     if (path == NULL || _NSGetExecutablePath(path, &size) != 0) {
         free(path);
         return 1;
@@ -23,7 +23,7 @@ int main(int argc, char **argv) {
         free(path);
         return 1;
     }
-    strcpy(leaf + 1, "../Resources/TriAevumForge");
+    strcpy(leaf + 1, "../Resources/HourwoodLauncher");
     argv[0] = path;
     /* Finder may supply a legacy process-serial-number argument. */
     if (argc == 2 && strncmp(argv[1], "-psn_", 5) == 0) {

@@ -117,6 +117,6 @@ pub(super) fn start(name: &str, request: &Map<String, Value>) -> Result<Job> {
                 Ok(result)
             }))
         }
-        other => Err(ForgeError::invalid(format!("Unknown Forge job: {other}"))),
+        other => Err(ForgeError::invalid(format!("Unknown Hourwood job: {other}"))),
     }
 }

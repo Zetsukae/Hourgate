@@ -1,6 +1,7 @@
 #include "oot3d_native_font_coverage.h"
 
 #include <algorithm>
+#include <cmath>
 #include <map>
 #include <utility>
 
@@ -69,6 +70,43 @@ bool NativeFontCoverage::Load(std::span<const std::uint8_t> native,
     }
     *this = std::move(candidate);
     if (error) error->clear();
+    return true;
+}
+
+bool NativeFontCoverage::Paint(std::span<const std::uint8_t> native, std::uint32_t density, const Painter& painter) {
+    FontView view{};
+    if (!painter || density == 0U || density > 16U || !Parse(native, view) || view.Width != mWidth || view.Height != mHeight) return false;
+    const auto width = mWidth * density, height = mHeight * density;
+    std::unordered_map<std::uint32_t, std::vector<std::uint8_t>> glyphs;
+    const auto count = U16(native, 4);
+    for (std::uint32_t index = 0; index < count; ++index) {
+        const auto record = 16U + index * 8U;
+        const auto offset = view.Offset + U16(native, record + 2U) * view.Stride;
+        // The first character of a shared glyph draws it.
+        if (glyphs.contains(offset)) continue;
+        std::vector<std::uint8_t> letter(static_cast<std::size_t>(width) * height);
+        if (!painter(U16(native, record), static_cast<float>(native[record + 4U]), static_cast<float>(native[record + 5U]), width, height, letter)) {
+            const auto old = Glyph(offset);
+            if (old.empty()) return false;
+            const auto columns = static_cast<int>(mWidth * mDensity), rows = static_cast<int>(mHeight * mDensity);
+            const float step = static_cast<float>(mDensity) / static_cast<float>(density);
+            const auto at = [&](int x, int y) {
+                return static_cast<float>(old[static_cast<std::size_t>(std::clamp(y, 0, rows - 1)) * columns + std::clamp(x, 0, columns - 1)]);
+            };
+            for (std::uint32_t y = 0; y < height; ++y)
+                for (std::uint32_t x = 0; x < width; ++x) {
+                    const float u = (static_cast<float>(x) + 0.5F) * step - 0.5F, v = (static_cast<float>(y) + 0.5F) * step - 0.5F;
+                    const int left = static_cast<int>(std::floor(u)), top = static_cast<int>(std::floor(v));
+                    const float s = u - static_cast<float>(left), t = v - static_cast<float>(top);
+                    letter[static_cast<std::size_t>(y) * width + x] = static_cast<std::uint8_t>(std::lround(
+                        (at(left, top) * (1.0F - s) + at(left + 1, top) * s) * (1.0F - t) +
+                        (at(left, top + 1) * (1.0F - s) + at(left + 1, top + 1) * s) * t));
+                }
+        }
+        glyphs.emplace(offset, std::move(letter));
+    }
+    mGlyphs = std::move(glyphs);
+    mDensity = density;
     return true;
 }
 

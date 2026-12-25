@@ -317,6 +317,11 @@ if(TRIAEVUM_PRODUCT_TITLE STREQUAL "mm3d")
 else()
     set(_triaevum_product_rc tools/oot3d/native_game_runtime/triaevum_windows.rc)
 endif()
+    # The resource compiler does not report the icon it reads.
+    file(GLOB _triaevum_product_icon CONFIGURE_DEPENDS
+      "${CMAKE_CURRENT_SOURCE_DIR}/tools/triaevum_release/branding/windows/*.ico"
+      "${CMAKE_CURRENT_SOURCE_DIR}/titles/mm3d/branding/windows/*.ico")
+    set_source_files_properties(${_triaevum_product_rc} PROPERTIES OBJECT_DEPENDS "${_triaevum_product_icon}")
 if(WIN32)
     target_sources(oot3d_native_game PRIVATE
         tools/oot3d/native_game_runtime/triaevum_windows.manifest
@@ -347,29 +352,23 @@ if(OOT3D_DIRECT_AOT_PLUGIN)
     set_property(TARGET oot3d_native_game PROPERTY OUTPUT_NAME TriAevum)
     add_custom_target(triaevum_public_runtime
         DEPENDS oot3d_native_game triaevum_title_aot_stub)
-    # The separately licensed iMMERSE module, a library of its own beside the
-    # runtime (runtime/three_ds_recomp/src/fast/immerse/LICENSE.md).
-    set(_triaevum_immerse_target "")
-    if(TARGET triaevum_immerse)
-        add_dependencies(triaevum_public_runtime triaevum_immerse)
-        set(_triaevum_immerse_target ",\n  \"immerse\": \"$<TARGET_FILE:triaevum_immerse>\"")
-    endif()
+    set(_triaevum_module_targets "")
     # The separately licensed DLSS module with NVIDIA's DLSS runtime and the
     # NGX SDK licence (runtime/three_ds_recomp/src/fast/dlss/LICENSE.md), and
     # FidelityFX's FSR runtime (MIT), each beside the runtime.
     if(TARGET triaevum_dlss AND THREE_DS_RECOMP_DLSS_VK_DLL)
         add_dependencies(triaevum_public_runtime triaevum_dlss)
-        string(APPEND _triaevum_immerse_target
+        string(APPEND _triaevum_module_targets
             ",\n  \"dlss\": \"$<TARGET_FILE:triaevum_dlss>\""
             ",\n  \"dlss_runtime\": \"${THREE_DS_RECOMP_DLSS_VK_DLL}\""
             ",\n  \"dlss_license\": \"${THREE_DS_RECOMP_NGX_SOURCE_DIR}/LICENSE.txt\"")
     endif()
     if(THREE_DS_RECOMP_FFX_VK_DLL)
-        string(APPEND _triaevum_immerse_target
+        string(APPEND _triaevum_module_targets
             ",\n  \"fidelityfx_runtime\": \"${THREE_DS_RECOMP_FFX_VK_DLL}\"")
     endif()
     file(GENERATE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/triaevum-runtime-targets-$<CONFIG>.json"
-        CONTENT "{\n  \"format\": \"triaevum_runtime_targets_v1\",\n  \"source_commit\": \"${GIT_COMMIT_HASH}\",\n  \"runtime\": \"$<TARGET_FILE:oot3d_native_game>\",\n  \"stub\": \"$<TARGET_FILE:triaevum_title_aot_stub>\"${_triaevum_immerse_target}\n}\n")
+        CONTENT "{\n  \"format\": \"triaevum_runtime_targets_v1\",\n  \"source_commit\": \"${GIT_COMMIT_HASH}\",\n  \"runtime\": \"$<TARGET_FILE:oot3d_native_game>\",\n  \"stub\": \"$<TARGET_FILE:triaevum_title_aot_stub>\"${_triaevum_module_targets}\n}\n")
 endif()
 set(TRIAEVUM_PRODUCT_NRI 0)
 if(THREE_DS_RECOMP_ENABLE_NRI AND OOT3D_ENABLE_VULKAN_RENDERER)
@@ -622,8 +621,10 @@ target_link_libraries(oot3d_native_game PRIVATE
     oot3d_native_a32_savestate
     oot3d_native_control_config
     oot3d_ui_topscreen
-    oot3d_ui_menu)
-target_sources(oot3d_native_game PRIVATE tools/oot3d/native_game_runtime/oot3d_game_language.cpp)
+    oot3d_ui_play)
+target_sources(oot3d_native_game PRIVATE
+    tools/oot3d/native_game_runtime/oot3d_game_language.cpp
+    tools/oot3d/native_game_runtime/oot3d_menu_art_source.cpp)
 if (TARGET oot3d_native_a32_aot OR TARGET oot3d_native_whole_aot OR
     OOT3D_DIRECT_AOT_PLUGIN)
     target_sources(oot3d_native_game PRIVATE
@@ -638,6 +639,9 @@ if (TARGET oot3d_native_a32_aot OR TARGET oot3d_native_whole_aot OR
         tools/oot3d/native_game_runtime/oot3d_native_preparation_screen.cpp
         tools/oot3d/native_game_runtime/oot3d_native_render_command_stream.cpp
         tools/oot3d/native_game_runtime/triaevum_title_sessions.cpp
+        titles/oot3d/topscreen/oot3d_play_ui_runtime.cpp
+        titles/oot3d/topscreen/oot3d_message_layout.cpp
+        titles/oot3d/topscreen/oot3d_cinematic_state.cpp
         titles/oot3d/topscreen/oot3d_top_screen_ocarina_text_runtime.cpp
         titles/oot3d/topscreen/oot3d_top_screen_pause_transaction.cpp
         titles/oot3d/topscreen/oot3d_top_screen_item_description_runtime.cpp

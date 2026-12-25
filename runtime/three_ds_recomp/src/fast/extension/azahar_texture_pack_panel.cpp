@@ -38,7 +38,7 @@ namespace {
 std::mutex gPickerMutex;
 AzaharTextureFolderPicker gPicker;
 
-constexpr const char* kNoManagedFolder = "Start the game from Forge to use the managed texture folder";
+constexpr const char* kNoManagedFolder = "Start the game from Hourwood to use the managed texture folder";
 
 int ResizeStringInput(ImGuiInputTextCallbackData* data) {
     if (data->EventFlag != ImGuiInputTextFlags_CallbackResize) {

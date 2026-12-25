@@ -42,7 +42,7 @@ pub fn acquire(path: &Path) -> Result<KernelLock> {
     })?;
     if &prefix[..read] == b"pid=" {
         return Err(ForgeError::invalid(format!(
-            "Legacy build lock exists; close the old Forge before removing it: {}",
+            "Legacy build lock exists; close the old Hourwood before removing it: {}",
             path.display()
         ))
         .during(Operation::LockInspection)
@@ -151,7 +151,7 @@ mod platform {
 fn busy(path: &Path) -> ForgeError {
     ForgeError::new(
         ErrorKind::Busy,
-        format!("Another Forge or the game is using this installation: {}", path.display()),
+        format!("Another Hourwood or the game is using this installation: {}", path.display()),
     )
 }
 

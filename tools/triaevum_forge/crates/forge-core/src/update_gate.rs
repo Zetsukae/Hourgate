@@ -67,7 +67,7 @@ pub fn held(activation: &Path, os: HostOs) -> bool {
 }
 
 pub fn in_progress(path: &Path, operation: Operation) -> ForgeError {
-    ForgeError::new(ErrorKind::Busy, "An update is in progress; wait until it finishes and Forge opens again")
+    ForgeError::new(ErrorKind::Busy, "An update is in progress; wait until it finishes and Hourwood opens again")
         .with_path(path)
         .during(operation)
         .because(Reason::UpdateInProgress)
@@ -76,7 +76,7 @@ pub fn in_progress(path: &Path, operation: Operation) -> ForgeError {
 pub fn interrupted(path: &Path, operation: Operation) -> ForgeError {
     ForgeError::new(
         ErrorKind::RecoveryRequired,
-        "An update was interrupted; open Forge to finish or undo it before changing this installation",
+        "An update was interrupted; open Hourwood to finish or undo it before changing this installation",
     )
     .with_path(path)
     .during(operation)
@@ -138,7 +138,7 @@ pub fn take_for_update(activation: &Path, os: HostOs) -> Result<KernelLock> {
     lock::acquire(&path).map_err(|error| match error.kind {
         ErrorKind::Busy => ForgeError::new(
             ErrorKind::Busy,
-            "Another Forge operation is changing this installation; close it, then update again",
+            "Another Hourwood operation is changing this installation; close it, then update again",
         )
         .with_path(&path)
         .during(Operation::Update)

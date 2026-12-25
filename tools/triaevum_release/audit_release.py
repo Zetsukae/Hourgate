@@ -315,7 +315,7 @@ def title_package_composition(manifest: dict, repo_root: Path = REPO_ROOT) -> tu
 def _title_composition_errors(root: Path, title: str, composition: dict,
                               files: Iterable[str], target: str = WINDOWS.target) -> Iterable[str]:
     """`require` holds for every target; `require_by_target` adds the files a
-    release target ships under its own name (the Windows iMMERSE DLL)."""
+    release target ships under its own name."""
     present = set(files)
     for relative in sorted(present):
         if _matches_any(relative, composition.get("refuse", [])):
@@ -490,7 +490,7 @@ def audit_release(
         roles_seen.add(role)
         declared[relative] = item
 
-    # A separately licensed module (the iMMERSE library, the DLSS module and
+    # A separately licensed module (the DLSS module and
     # NVIDIA's DLSS runtime) ships under its own role, never as an ordinary
     # runtime library.
     separate_modules = [str(name) for name in policy.get("separately_licensed_modules", [])]

@@ -195,6 +195,85 @@ void TestProvisionalTextures() {
             "a new provider revision did not resolve the UI texture again");
 }
 
+// A picture drawn anew for every frame goes into the texture it already has.
+class LiveProvider final : public oot3d::ui::UiTextureProvider {
+  public:
+    bool Resolve(const oot3d::ui::UiTextureIdentity&,
+                 oot3d::ui::UiTexturePixels& pixels,
+                 std::string*) const override {
+        pixels.width = pixels.height = extent;
+        pixels.rgba8.assign(std::size_t(extent) * extent * 4U, 0xFF);
+        pixels.live_version = version;
+        return true;
+    }
+    uint16_t extent = 2U;
+    std::uint64_t version = 1U;
+};
+
+class UpdatingBackend final : public Oot3d::Renderer::UiRenderBackend {
+  public:
+    bool PrepareUiOverlay(const Oot3d::Renderer::UiOverlayViewport&,
+                          std::string*) override {
+        open = true;
+        return true;
+    }
+    bool IsUiFramebufferYInverted() const noexcept override { return false; }
+    uint32_t CreateUiTexture(std::span<const uint8_t>, uint16_t, uint16_t,
+                             std::string*) override {
+        return ++created;
+    }
+    bool UpdateUiTexture(uint32_t, std::span<const uint8_t>, uint16_t,
+                         uint16_t) override {
+        Require(!open, "a live UI texture was updated inside the overlay");
+        updated += able ? 1 : 0;
+        return able;
+    }
+    void DeleteUiTexture(uint32_t) noexcept override { ++deleted; }
+    bool DrawUiTriangles(std::span<const Oot3d::Renderer::UiOverlayVertex>,
+                         uint32_t textureId, std::string*) override {
+        drawn = textureId;
+        open = false;
+        return true;
+    }
+    bool able = true, open = false;
+    uint32_t created = 0, drawn = 0;
+    int updated = 0, deleted = 0;
+};
+
+void TestLiveTextures() {
+    using namespace oot3d::ui;
+    const std::vector<UiPrimitive> primitives = {TexturedPrimitive("menu/live")};
+    LiveProvider provider;
+    UpdatingBackend backend;
+    N64UiFast3dRenderer renderer(backend, &provider);
+    std::string error;
+    const auto render = [&] {
+        Require(renderer.Render(primitives, 400, 240,
+                                N64UiCanvasMode::NativeTopScreen400x240,
+                                renderer.PrepareTextures(primitives), &error),
+                "live UI rendering failed");
+    };
+    render();
+    render();
+    Require(backend.created == 1U && backend.updated == 0,
+            "an unchanged live UI texture was uploaded again");
+    provider.version = 2U;
+    render();
+    Require(backend.created == 1U && backend.updated == 1 && backend.deleted == 0,
+            "a live UI texture was not updated in place");
+    provider.version = 3U;
+    provider.extent = 4U;
+    render();
+    Require(backend.created == 2U && backend.updated == 1 && backend.deleted == 1 &&
+                backend.drawn == 2U,
+            "a live UI texture of a new size was not made anew");
+    backend.able = false;
+    provider.version = 4U;
+    render();
+    Require(backend.created == 3U && backend.deleted == 2 && backend.drawn == 3U,
+            "a backend that cannot update kept the old live UI texture");
+}
+
 class VertexRecordingBackend final : public Oot3d::Renderer::UiRenderBackend {
   public:
     bool PrepareUiOverlay(const Oot3d::Renderer::UiOverlayViewport&,
@@ -429,6 +508,7 @@ int main() {
             "archive texture cache identity unexpectedly changed");
     TestPreparedTextures();
     TestProvisionalTextures();
+    TestLiveTextures();
     TestFreeCorners();
     TestAlphaOnlyTexture();
     TestTextureAlphaScale();

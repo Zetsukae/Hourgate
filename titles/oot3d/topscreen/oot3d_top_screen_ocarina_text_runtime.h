@@ -23,6 +23,7 @@ public:
   void Append(std::vector<oot3d::ui::UiPrimitive> &output) const;
   bool Resolve(const oot3d::ui::UiTextureIdentity &identity,
                oot3d::ui::UiTexturePixels &pixels, std::string *error) const override;
+  std::uint64_t Revision() const noexcept override { return mNativeTextures.Revision(); }
   std::uint64_t Builds() const noexcept { return mBuilds; }
   std::uint64_t Releases() const noexcept { return mReleases; }
 

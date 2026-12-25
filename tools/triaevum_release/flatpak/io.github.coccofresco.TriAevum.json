@@ -19,7 +19,7 @@
       "build-commands": [
         "mkdir -p /app/lib/triaevum",
         "cp -a package/. /app/lib/triaevum/",
-        "chmod 755 /app/lib/triaevum/TriAevum /app/lib/triaevum/TriAevumForge",
+        "chmod 755 /app/lib/triaevum/TriAevum /app/lib/triaevum/HourwoodLauncher",
         "cc -std=c11 -O2 -Wall -Wextra -Werror file_chooser.c $(pkg-config --cflags --libs gio-2.0 gio-unix-2.0) -o triaevum-file-chooser",
         "install -m755 triaevum-file-chooser /app/lib/triaevum/triaevum-file-chooser",
         "install -Dm755 triaevum /app/bin/triaevum",

@@ -79,7 +79,7 @@ pub unsafe extern "system" fn Java_org_triaevum_android_forge_ForgeNative_startJ
     request: jbyteArray,
 ) -> jlong {
     let Some(request) = read_byte_array(env, request) else {
-        throw(env, "java/lang/IllegalArgumentException", "Forge request is null");
+        throw(env, "java/lang/IllegalArgumentException", "Hourwood request is null");
         return 0;
     };
     match catch_unwind(AssertUnwindSafe(|| forge_core::jobs::start(&request))) {
@@ -90,7 +90,7 @@ pub unsafe extern "system" fn Java_org_triaevum_android_forge_ForgeNative_startJ
             0
         }
         Err(_) => {
-            throw(env, "java/lang/IllegalStateException", "Forge stopped on an internal error");
+            throw(env, "java/lang/IllegalStateException", "Hourwood stopped on an internal error");
             0
         }
     }

@@ -790,6 +790,10 @@ void GfxRenderingAPIVulkan::Shutdown() {
             DestroyTexture(texture);
         }
         mTextures.clear();
+        for (auto& [id, streamed] : mStreamedTextures) {
+            for (auto& staging : streamed.Staging) DestroyBuffer(staging);
+        }
+        mStreamedTextures.clear();
         for (auto& [id, cached] : mOot3dCachedVertexBuffers) {
             for (auto& buffer : cached.Buffers) {
                 DestroyBuffer(buffer);
@@ -862,6 +866,9 @@ void GfxRenderingAPIVulkan::Shutdown() {
             vkDestroyPipelineCache(mDevice, mPipelineCache, nullptr);
             mPipelineCache = VK_NULL_HANDLE;
         }
+        DestroyBuffer(mImmediateUploadStaging);
+        for (const auto& block : mSharedHostMemory) vkFreeMemory(mDevice, block->Memory, nullptr);
+        mSharedHostMemory.clear();
         mDeviceFault.Unbind();
         vkDestroyDevice(mDevice, nullptr);
     }

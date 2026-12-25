@@ -1,7 +1,7 @@
 """Third-party notices for the Rust Forge, generated from the pinned Cargo.lock.
 
 The shipped dependency graph is what `cargo tree` resolves for the published
-products (TriAevumForge and triaevum-forge on Windows and Linux,
+products (HourwoodLauncher and triaevum-forge on Windows and Linux,
 libtriaevum_forge.so on Android) with normal and build edges and the features
 those packages actually enable; dev-only and other-target crates are listed as
 not shipped. License texts come from each crate's published package (all its
@@ -266,7 +266,7 @@ def render(inventory: dict, texts: dict[str, str]) -> str:
         "do not edit by hand. Machine-readable inventory: `tools/triaevum_forge/THIRD_PARTY_CRATES.json`",
         f"(SHA-256 `{digest}`).",
         "",
-        "The Rust Forge (`TriAevumForge`, `triaevum-forge`, the Windows `triaevum-update-helper` and",
+        "The Rust Forge (`HourwoodLauncher`, `triaevum-forge`, the Windows `triaevum-update-helper` and",
         "Android's `libtriaevum_forge.so`) is",
         "licensed GPL-3.0-or-later. It statically links the crates below, each under the license",
         "elected from its declared expression, and the Rust standard library of toolchain",

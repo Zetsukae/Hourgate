@@ -15,6 +15,9 @@
 #include "fast/renderer3ds/title_shader_preparation.h"
 #include "oot3d_native_vertex_binaries.h"
 #include "oot3d/renderer/azahar_texture_pack.h"
+#include "oot3d/renderer/map_texture_redraw.h"
+#include "oot3d_menu_pages.h"
+#include "oot3d_menu_file_screen.h"
 #include "ship/config/Config.h"
 
 #include <SDL2/SDL.h>
@@ -141,7 +144,7 @@ void NativeA32WindowSession::Setup() {
       std::make_shared<Oot3dNativeGame::NativeControlConfigRuntime>(
           launch.ControlConfigPath, launch.ControlConfig);
   activeTopScreenConfig =
-      topScreenConfigRuntime->Snapshot().Config;
+      Oot3dNativeGame::ResolveTopScreenPlayConfig(topScreenConfigRuntime->Snapshot().Config);
 #if defined(__SWITCH__)
   gSwitchUiProfile = Oot3dNativeGame::Oot3dUiProfileName(launch.UiProfile);
   gSwitchGameplayTiming =
@@ -223,6 +226,37 @@ void NativeA32WindowSession::Setup() {
       if (!hdFontsLoaded) std::cerr << "HD font coverage unavailable; re-run Forge: " << error << '\n';
     }
   }
+  if (titleAdapter == Oot3dNativeGame::TitleAdapter::Oot3dEur) {
+    // The game's messages in the menus' letters, on the menus' plates.
+    namespace Menu = Oot3dNativeGame::Menu;
+    std::string fontError;
+    try {
+      if (!hdFontsLoaded)
+        hdFontsLoaded = hdFonts.LoadNative(Oot3dNativeGame::ReadGameFile(manifest->RomFsImagePath, manifest->RomFsImageOffset,
+                                                                         manifest->RomFsImageSize, "eu", "ltn16.qbf"),
+                                           &fontError);
+      constexpr float kSize = 15.6F, kBaseline = 13.0F; // of its cells of 16
+      if (hdFontsLoaded &&
+          !hdFonts.Paint(8U, [](char32_t code, float left, float advance, uint32_t width, uint32_t height, std::span<uint8_t> coverage) {
+            const float pixel = static_cast<float>(height) / 16.0F, natural = Menu::LetterAdvance(Menu::FontStyle::Body, code) * kSize;
+            if (natural <= 0.0F) return false;
+            // The lines keep the game's width: a letter gives way a little and
+            // stands in the middle of its place.
+            const float stretch = std::clamp(advance / natural, 0.80F, 1.08F);
+            return Menu::PaintLetterCoverage(Menu::FontStyle::Body, code, kSize * pixel, (left + (advance - natural * stretch) * 0.5F) * pixel,
+                                             stretch, kBaseline * pixel, width, height, coverage);
+          }))
+        fontError = "its letters cannot be drawn";
+    } catch (const std::exception &exception) {
+      fontError = exception.what();
+    }
+    if (!fontError.empty()) std::cerr << "Message font: " << fontError << "; its own pixels are used\n";
+    Oot3d::Renderer::SetPaintedPlates([] {
+      oot3d::ui::UiTexturePixels pixels;
+      const auto page = Menu::PageIndex(Menu::kPlateSheet);
+      return page && Menu::TakePage(*page, pixels) ? std::move(pixels.rgba8) : std::vector<uint8_t>{};
+    });
+  }
   if (!launch.TopScreenTextureOverridePackPath.empty()) {
     if (!topScreenTextureOverridePack.Load(
             launch.TopScreenTextureOverridePackPath, &error)) {
@@ -244,7 +278,23 @@ void NativeA32WindowSession::Setup() {
       std::filesystem::path(launch.Host.ConfigurationPath).parent_path() / "game_language.json",
       Oot3dNativeGame::DetectGameLanguages(manifest->RomFsImagePath,
           manifest->RomFsImageOffset, manifest->RomFsImageSize, titleAdapter));
+  if (titleAdapter == Oot3dNativeGame::TitleAdapter::Oot3dEur) {
+    const auto folders = Oot3dNativeGame::UiTexturePackLanguageFolders(languageSettings->SystemId());
+    Oot3dNativeGame::Menu::PrepareFileScreen();
+    Oot3d::Renderer::SetSheetPainter({Oot3dNativeGame::Menu::IsFileScreenSheet,
+                                      [folder = folders.empty() ? std::string{} : folders.front()](
+                                          std::span<uint8_t> pixels, uint32_t width, uint32_t height, uint32_t scale) {
+                                        Oot3dNativeGame::Menu::PaintFileScreenSheet(pixels, width, height, scale, folder);
+                                      }});
+  }
   hostConfig.SystemLanguage = languageSettings->SystemId();
+  if (titleAdapter == Oot3dNativeGame::TitleAdapter::Oot3dEur)
+    playUi.Texts.Load(Oot3dNativeGame::ReadGameFile(manifest->RomFsImagePath, manifest->RomFsImageOffset, manifest->RomFsImageSize,
+                                                    "eu", "eu.qm"),
+                      languageSettings->SystemId());
+  if (titleAdapter == Oot3dNativeGame::TitleAdapter::Oot3dEur)
+    itemModel.SetSource([image = manifest->RomFsImagePath, offset = manifest->RomFsImageOffset, size = manifest->RomFsImageSize](
+                            const std::string &name) { return Oot3dNativeGame::ReadGameFile(image, offset, size, "actor", name); });
   if (!launch.UiTexturePackDirectory.empty()) {
     // Forge's UI texture pack beneath the user's pack: the boot language's
     // folders, then the language-neutral textures.
@@ -557,6 +607,7 @@ void NativeA32WindowSession::Setup() {
     blockEntryHooks.insert(blockEntryHooks.end(), topScreenHooks.begin(),
                            topScreenHooks.end());
     const std::array topScreenSourcePortHooks{
+        Oot3dNativeGame::kOot3dGameplayDrawEntry,
         kMessageWindowDraw,
         kMessageWindowEntriesDrawn,
         kPauseTouchButtonsDrawCall,
@@ -827,6 +878,7 @@ void NativeA32WindowSession::Setup() {
   std::vector<uint32_t> productTopScreenBlocks;
   if (launch.UiProfile == Oot3dNativeGame::Oot3dUiProfile::TopScreen) {
     topScreenSourcePortBlocks = {
+        Oot3dNativeGame::kOot3dGameplayDrawEntry,
         kMessageWindowDraw,               kMessageWindowEntriesDrawn,
         kPauseTouchButtonsDrawCall,       kPauseTouchButtonsTouchBranch,
         kPauseTouchButtonsHeldDownQuery,
@@ -1053,6 +1105,11 @@ void NativeA32WindowSession::Setup() {
       launch.ProfileA32Runtime,
   };
   nativeCandidateDispatch.DevFreeCamera = std::move(devFreeCamera);
+  nativeCandidateDispatch.MessageLayout.AnswerWidth = [this](std::uint16_t message) {
+    return Oot3dNativeGame::Play::AnswerWidth(playUi.Texts.Answers(message));
+  };
+  nativeCandidateDispatch.PaintedMessages = titleAdapter == Oot3dNativeGame::TitleAdapter::Oot3dEur &&
+                                            !launch.TopScreenTextureOverridePackPath.empty();
   nativeCandidateDispatch.TopScreenUiProfile =
       launch.UiProfile == Oot3dNativeGame::Oot3dUiProfile::TopScreen;
   // After the rebuild above, which would discard an earlier assignment.
@@ -1145,10 +1202,29 @@ void NativeA32WindowSession::Setup() {
         });
   }
   copyWriteObserverLifetime.emplace(process.Memory());
-  if (hdFontsLoaded) submissionQueue.SetTextureSnapshotTransform(
+  if (titleAdapter == Oot3dNativeGame::TitleAdapter::Oot3dEur) {
+    // The date of a saved game, drawn from the menu's own letters.
+    std::string fontError;
+    try {
+      systemFont.Load(
+          Oot3dNativeGame::ReadGameFile(manifest->RomFsImagePath, manifest->RomFsImageOffset,
+                                        manifest->RomFsImageSize, "message", "sys8.qbf"),
+          [](char32_t code, float centre, uint32_t width, uint32_t height, std::span<uint8_t> ink, std::span<uint8_t> coverage) {
+            const float pixel = static_cast<float>(height) / 16.0F;
+            return Oot3dNativeGame::Menu::PaintLetter(Oot3dNativeGame::Menu::FontStyle::Heading, code, 11.6F * pixel,
+                                                      centre + 0.75F * pixel, 12.0F * pixel, 1.1F * pixel, 0x1C, width, height, ink, coverage);
+          },
+          &fontError);
+    } catch (const std::exception &exception) {
+      fontError = exception.what();
+    }
+    if (!fontError.empty()) std::cerr << "Small system font: " << fontError << "; its own pixels are used\n";
+  }
+  if (hdFontsLoaded || systemFont.Loaded()) submissionQueue.SetTextureSnapshotTransform(
       [&](const Oot3dNativeGame::Oot3dPicaTextureState& texture,
           Oot3dNativeGame::Oot3dPicaResourceSnapshot& resource) {
-        hdFonts.Resolve(picaMemoryView, texture, resource);
+        if (hdFontsLoaded) hdFonts.Resolve(picaMemoryView, texture, resource);
+        systemFont.Resolve(texture, resource);
       });
   if (topScreenTextureOverrideRuntime.has_value()) {
     submissionQueue.SetTexturePayloadTransform(
@@ -1511,7 +1587,7 @@ void NativeA32WindowSession::Setup() {
       Ship::Context::GetLogDirectory().c_str())));
 #if defined(__ANDROID__)
   menuHost.Controls = Oot3dNativeGame::Menu::HelpControls::Touch;
-  menuHost.InstallerRoute = "Close the game, then the TriAevum installer: Saves, Diagnostics";
+  menuHost.InstallerRoute = "Close the game, then the Hourwood installer: Saves, Diagnostics";
   // "Export saves" / "Share diagnostics": the activity opens the installer's
   // page once the game has quit through the normal exit path (as Quit game).
   menuHost.OpenInstallerPage = [this](std::string_view page, std::string *error) {
@@ -1685,6 +1761,12 @@ void NativeA32WindowSession::Setup() {
   // The in-game menu's baked fonts answer their own texture names; everything
   // else still resolves through the ocarina text and native providers.
   auto &menuFontProvider = menuFontProviderStorage.emplace(&ocarinaText);
+  menuFontProvider.SetLiveSource(std::string(Oot3dNativeGame::Play::kItemModelTexture),
+                                 [this](oot3d::ui::UiTexturePixels &pixels) { return itemModel.Resolve(pixels); });
+  if (titleAdapter == Oot3dNativeGame::TitleAdapter::Oot3dEur)
+    menuFontProvider.SetArtSource(Oot3dNativeGame::MakeGameMenuArtSource(
+        manifest->RomFsImagePath, manifest->RomFsImageOffset, manifest->RomFsImageSize,
+        Oot3dNativeGame::UiTexturePackLanguageFolders(languageSettings->SystemId())));
   auto &n64UiRenderer = n64UiRendererStorage.emplace(uiRenderBackend,
                                                &menuFontProvider);
   window.SetTextureFilter(Fast::FILTER_LINEAR);
@@ -2009,7 +2091,7 @@ void NativeA32WindowSession::ApplyTopScreenConfigSnapshot() {
   if (snapshot.Revision == appliedTopScreenConfigRevision) {
     return;
   }
-  activeTopScreenConfig = snapshot.Config;
+  activeTopScreenConfig = Oot3dNativeGame::ResolveTopScreenPlayConfig(snapshot.Config);
   appliedTopScreenConfigRevision = snapshot.Revision;
   PublishTopScreenUiConfig();
   widescreenProjection.TopScreenConfig = activeTopScreenConfig;
@@ -2051,7 +2133,8 @@ void NativeA32WindowSession::ApplyPhotoModeHud() {
   // The game's own gameplay HUD draws (the action icon, the minimap), which
   // the TopScreen compositor does not draw, follow render_hud as well.
   picaPresentationScheduler.SetNativeGameplayHudVisible(
-      !hidden && (!nativeCandidateDispatch.TopScreenUiProfile || activeTopScreenConfig.RenderHud));
+      !hidden && playUi.Screen() != Oot3dNativeGame::Play::Screen::Pause &&
+      (!nativeCandidateDispatch.TopScreenUiProfile || activeTopScreenConfig.RenderHud));
   if (titleSession) titleSession->SetGameplayHudVisible(!hidden);
 }
 

@@ -36,6 +36,8 @@ use crate::window::{Geometry, SimulatedDisplay, INITIAL_SIZE, MIN_SIZE};
 
 /// Below this width (logical points) the footer stacks its buttons.
 pub const STACK_WIDTH: f32 = 420.0;
+/// The width of the buttons that stand on the art.
+const ART_BUTTON: f32 = 190.0;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum PickTarget {
@@ -69,6 +71,8 @@ pub enum Action {
     ToggleDetails,
     ToggleNeeds,
     TogglePrepareAgain,
+    /// Opens or closes a section of a page (`pages::expander`).
+    ToggleSection(&'static str),
     SetUiLanguage(String),
     Command(Command),
     /// The Data & backups page's actions.
@@ -158,8 +162,21 @@ impl Recorder {
         self.push(name, class, &response);
     }
 
-    pub fn button(&mut self, ui: &mut egui::Ui, enabled: bool, name: &'static str, widget: impl egui::Widget) -> bool {
-        let response = ui.add_enabled(enabled, widget);
+    /// A plate to press (`theme.rs`).
+    pub fn button(&mut self, ui: &mut egui::Ui, enabled: bool, name: &'static str, button: Button) -> bool {
+        self.choice(ui, enabled, name, false, button)
+    }
+
+    /// A plate, gold while it is what was `chosen`.
+    pub fn choice(&mut self, ui: &mut egui::Ui, enabled: bool, name: &'static str, chosen: bool, button: Button) -> bool {
+        let response = crate::theme::plate(ui, enabled, chosen, button);
+        self.push(name, "button", &response);
+        response.clicked()
+    }
+
+    /// A button without a plate: a tab, a link, or a line that opens.
+    pub fn plain(&mut self, ui: &mut egui::Ui, enabled: bool, name: &'static str, button: Button) -> bool {
+        let response = ui.add_enabled(enabled, button);
         self.push(name, "button", &response);
         response.clicked()
     }
@@ -285,6 +302,7 @@ pub struct ForgeApp {
     pub(crate) show_details: bool,
     pub(crate) show_needs: bool,
     pub(crate) show_prepare_again: bool,
+    pub(crate) open_sections: std::collections::BTreeSet<&'static str>,
     pub(crate) copied: bool,
     pub(crate) geometry: Geometry,
     pub(crate) widgets: Vec<WidgetRecord>,
@@ -389,6 +407,7 @@ impl ForgeApp {
             show_details: false,
             show_needs: false,
             show_prepare_again: false,
+            open_sections: Default::default(),
             copied: false,
             geometry: Geometry::new(simulated),
             widgets: Vec::new(),
@@ -618,7 +637,6 @@ impl ForgeApp {
         let revision = recipe.map(|recipe| {
             self.revisions.iter().find(|(id, _)| id == recipe).map_or(recipe, |(_, label)| label.as_str())
         });
-        let language = self.language.and_then(|index| self.languages.get(index)).map(|(_, label)| label.as_str());
         home::card(&HomeInput {
             texts: &self.texts,
             state: self.state.as_ref(),
@@ -627,7 +645,6 @@ impl ForgeApp {
             recognized: self.pending_rom().is_some(),
             idle: self.idle(),
             revision,
-            language,
             retry_in_place: self.maintenance.last.is_some(),
         })
     }
@@ -954,6 +971,11 @@ impl ForgeApp {
             Action::ToggleDetails => self.show_details = !self.show_details,
             Action::ToggleNeeds => self.show_needs = !self.show_needs,
             Action::TogglePrepareAgain => self.show_prepare_again = !self.show_prepare_again,
+            Action::ToggleSection(name) => {
+                if !self.open_sections.remove(name) {
+                    self.open_sections.insert(name);
+                }
+            }
             Action::Data(action) => pages::data::apply(self, action, frame),
             Action::Enhancements(action) => enhancements::apply(self, action, frame),
             Action::SetUiLanguage(code) => {
@@ -1219,7 +1241,7 @@ impl ForgeApp {
         let modal = egui::Modal::new(egui::Id::new("forge-dialog")).show(context, |ui| {
             ui.set_width(width);
             ui.heading(&dialog.title);
-            ui.add_space(6.0);
+            crate::theme::rule(ui);
             let height = (context.content_rect().height() * 0.6).max(80.0);
             egui::ScrollArea::vertical().max_height(height).show(ui, |ui| {
                 ui.add(Label::new(&dialog.message).wrap());
@@ -1227,13 +1249,13 @@ impl ForgeApp {
             ui.add_space(10.0);
             ui.horizontal_wrapped(|ui| {
                 let primary = if question {
-                    let yes = ui.button(&yes);
-                    if ui.button(&no).clicked() {
+                    let yes = crate::theme::plate(ui, true, false, Button::new(&yes));
+                    if crate::theme::plate(ui, true, false, Button::new(&no)).clicked() {
                         answer = Some(false);
                     }
                     yes
                 } else {
-                    ui.button(&ok)
+                    crate::theme::plate(ui, true, false, Button::new(&ok))
                 };
                 if dialog.focus_pending {
                     primary.request_focus();
@@ -1273,26 +1295,44 @@ impl ForgeApp {
     fn footer(&mut self, ui: &mut egui::Ui, record: &mut Recorder, actions: &mut Vec<Action>, card: &HomeCard) {
         let status = match (&self.status_note, self.preparing) {
             (Some(note), None) => note.clone(),
+            // On Home the status names the button to press, not the page.
+            _ if self.page == Page::Home && card.needs_attention() => {
+                if card.primary.enabled {
+                    self.t(Msg::StatusPressButton { button: &self.t(card.primary.command.label()) })
+                } else {
+                    self.t(Msg::StatusSelectRom)
+                }
+            }
             _ => card.status.clone(),
         };
-        record.add(ui, "status", "label", Label::new(status).truncate());
-        ui.add_space(6.0);
+        let stacked = ui.available_width() < STACK_WIDTH;
+        let page = crate::theme::panel_width(ui.ctx().content_rect().width());
+        let window = ui.ctx().content_rect();
+        let art = Rect::from_min_max(egui::pos2(window.left() + page, window.top()), window.max);
+        if stacked {
+            record.add(ui, "status", "label", Label::new(&status).truncate());
+            ui.add_space(4.0);
+        }
         let fraction = match (self.busy, self.progress) {
             (true, Some((done, Some(total)))) if total > 0 => done as f32 / total as f32,
             // Indeterminate: a sweeping bar.
             (true, _) => (ui.input(|input| input.time) * 0.6).fract() as f32,
             (false, _) => 0.0,
         };
-        let bar = ProgressBar::new(fraction).desired_height(8.0).fill(if self.busy {
+        if !self.busy {
+            // Nothing to measure: the groove goes, its place stays.
+            ui.visuals_mut().extreme_bg_color = egui::Color32::TRANSPARENT;
+        }
+        let bar = ProgressBar::new(fraction).desired_height(6.0).fill(if self.busy {
             crate::theme::GOLD
         } else {
             egui::Color32::TRANSPARENT
         });
+        let bar = bar.desired_width(ui.available_width().min(page - crate::theme::CARVED_SIDE - 42.0));
         record.add(ui, "progress", "progress", bar);
         ui.add_space(8.0);
         let buttons: Vec<(CardButton, bool)> =
             std::iter::once((card.primary, true)).chain(card.secondary.map(|button| (button, false))).collect();
-        let stacked = ui.available_width() < STACK_WIDTH;
         let mut draw = |ui: &mut egui::Ui, record: &mut Recorder, width: f32| {
             for (button, primary) in &buttons {
                 let name = match (button.command, primary) {
@@ -1302,30 +1342,43 @@ impl ForgeApp {
                 };
                 let mut text = RichText::new(self.t(button.command.label()));
                 if *primary {
-                    text = text.strong().size(16.0);
+                    text = text.size(20.0).family(crate::theme::bold());
                 }
-                // The primary action is gold with dark text (`theme.rs`).
-                let gold = *primary && button.enabled && button.command != Command::Cancel;
-                if gold {
-                    text = text.color(crate::theme::ON_GOLD);
-                }
-                let mut widget = Button::new(text).min_size(Vec2::new(width, if *primary { 34.0 } else { 30.0 }));
-                if gold {
-                    widget = widget.fill(crate::theme::GOLD);
-                }
+                let widget = Button::new(text).min_size(Vec2::new(width, if *primary { 44.0 } else { 34.0 }));
                 if record.button(ui, button.enabled, name, widget) {
                     actions.push(Action::Command(button.command));
                 }
             }
         };
         if stacked {
-            ui.vertical(|ui| {
+            ui.vertical_centered(|ui| {
                 let width = ui.available_width();
                 draw(ui, record, width)
             });
+        } else if art.width() >= ART_BUTTON + 60.0 {
+            ui.horizontal(|ui| {
+                ui.set_min_height(44.0);
+                ui.set_max_width(page - crate::theme::CARVED_SIDE - 34.0);
+                record.add(ui, "status", "label", Label::new(&status).truncate());
+            });
+            // In the middle of the art, clear of the window's edge; a second
+            // button goes below, so that the first one never moves. A child of
+            // its own does not make the footer taller.
+            let place = Rect::from_min_max(egui::pos2(art.left(), art.bottom() - 100.0), art.max);
+            let layout = Layout::top_down(Align::Center);
+            let mut ui = ui.new_child(egui::UiBuilder::new().max_rect(place.shrink2(Vec2::new(12.0, 0.0))).layout(layout));
+            draw(&mut ui, record, ART_BUTTON);
         } else {
             ui.horizontal(|ui| {
-                ui.with_layout(Layout::right_to_left(Align::Center), |ui| draw(ui, record, 120.0));
+                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                    draw(ui, record, 170.0);
+                    ui.add_space(12.0);
+                    ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
+                        // On the wood, not over the art.
+                        ui.set_max_width(ui.available_width().min(page - crate::theme::CARVED_SIDE - 34.0));
+                        record.add(ui, "status", "label", Label::new(&status).truncate());
+                    });
+                });
             });
         }
     }
@@ -1358,18 +1411,36 @@ impl eframe::App for ForgeApp {
         };
         let panel = egui::Frame::central_panel(ui.style()).inner_margin(0);
         egui::CentralPanel::default().frame(panel).show(ui, |ui| {
-            // The art behind everything; the tab strip, the page panel and
-            // the footer sit on dark panels over it (`theme.rs`).
+            // The art behind everything, the tabs on their paper, the page's
+            // wooden panel below them and the footer (`theme.rs`).
             self.backdrop.paint(ui.painter(), ui.max_rect());
-            let navigation = crate::theme::strip_frame(Margin { left: 16, right: 16, top: 8, bottom: 6 });
+            let under_page = ui.painter().add(egui::Shape::Noop);
+            crate::title_bar::drag(ui, ui.max_rect());
+            let navigation = crate::theme::strip_frame(crate::title_bar::strip_margin(ui.max_rect().width()));
             let strip = navigation.show(ui, |ui| {
                 ui.set_width(ui.available_width());
                 pages::navigation(ui, &self.texts, self.page, &mut record, &mut actions);
             });
-            let edge = strip.response.rect;
-            ui.painter().hline(edge.x_range(), edge.bottom(), crate::theme::edge_stroke());
-            // The page scrolls; the footer below it always stays in view.
-            let height = (ui.available_height() - self.footer_height).max(40.0);
+            // The page scrolls inside the panel; the footer below it always
+            // stays in view. A small window keeps its room for the text.
+            let window_area = ui.max_rect();
+            let window = window_area.size();
+            let small = window.x < 560.0 || window.y < 460.0;
+            let (outside, inside, above): (f32, f32, f32) = if small { (4.0, 16.0, 12.0) } else { (8.0, crate::theme::CARVED_SIDE + 18.0, 18.0) };
+            let top = strip.response.rect.bottom() + 7.0 + outside.min(8.0);
+            let height =
+                (ui.max_rect().bottom() - self.footer_height - top - outside - above - 12.0).max(40.0);
+            let width = crate::theme::panel_width(window.x);
+            let page = egui::Rect::from_min_size(window_area.min, Vec2::new(width, window.y));
+            let (right, bottom) = (page.right(), strip.response.rect.bottom() + 9.0);
+            let wood = self.backdrop.page(&context, page, window_area, !small);
+            let paper = self.backdrop.band(window_area, right, bottom);
+            let glass = crate::title_bar::glass(&self.backdrop, window_area, right, bottom);
+            ui.painter().set(under_page, egui::Shape::Vec(vec![wood, paper, glass]));
+            let text = egui::Rect::from_min_size(
+                egui::pos2(window_area.left() + inside, top + above),
+                Vec2::new(width - inside - inside.min(24.0), height),
+            );
             let mut area = egui::ScrollArea::vertical()
                 .id_salt(("page", self.page.code()))
                 .auto_shrink(false)
@@ -1378,24 +1449,27 @@ impl eframe::App for ForgeApp {
             if std::mem::take(&mut self.scroll_top) {
                 area = area.vertical_scroll_offset(0.0);
             }
-            let output = area.show(ui, |ui| {
-                egui::Frame::new().inner_margin(Margin::same(8)).show(ui, |ui| {
-                    // On a wide window the page panel leaves the art's right
-                    // part (the sword) in view.
-                    let page = crate::theme::page_frame();
-                    let width = crate::theme::panel_width(ui.available_width()) - page.total_margin().sum().x;
-                    page.show(ui, |ui| {
-                        ui.set_width(width);
+            let output = ui
+                .scope_builder(egui::UiBuilder::new().max_rect(text), |ui| {
+                    // Its own fade takes the window's dark ground; the panel's
+                    // wood is drawn over the cut edges below instead.
+                    ui.spacing_mut().scroll.fade.strength = 0.0;
+                    area.show(ui, |ui| {
+                        // Room for the scroll bar beside the text.
+                        ui.set_width(ui.available_width() - 8.0);
                         record.scrolled = true;
                         self.page_body(ui, &mut record, &mut actions, &card);
                         record.scrolled = false;
-                    });
-                });
-            });
+                    })
+                })
+                .inner;
             self.scroll_viewport = output.inner_rect;
-            let footer = crate::theme::footer_frame(Margin::symmetric(16, 8));
+            let hidden_below = output.content_size.y - output.inner_rect.height() - output.state.offset.y;
+            self.backdrop.fade_cut_edges(ui, page, output.inner_rect, output.state.offset.y, hidden_below);
+            ui.add_space((text.bottom() + 12.0 + outside - ui.cursor().top()).max(0.0));
+            let footer = crate::theme::footer_frame(Margin { left: inside as i8, right: 16, top: 8, bottom: 8 });
             let line = crate::theme::edge_stroke();
-            ui.painter().hline(ui.max_rect().x_range(), ui.cursor().top() + ui.spacing().item_spacing.y / 2.0, line);
+            ui.painter().hline(page.left()..=page.right() - 2.0, ui.cursor().top() + ui.spacing().item_spacing.y / 2.0, line);
             let response = footer.show(ui, |ui| {
                 ui.set_width(ui.available_width());
                 self.footer(ui, &mut record, &mut actions, &card);
@@ -1408,6 +1482,8 @@ impl eframe::App for ForgeApp {
         });
         self.show_dialog(&context);
         crate::maintenance::show(self, &context);
+        let dialog_open = context.memory(|memory| memory.top_modal_layer().is_some());
+        crate::title_bar::show(&context, &self.texts, dialog_open);
         self.widgets = record.widgets;
         for action in actions {
             self.apply(action, &context, Some(frame));
@@ -1429,6 +1505,9 @@ fn native_options() -> eframe::NativeOptions {
             .with_app_id(forge_core::layout::FLATPAK_ID)
             .with_inner_size(INITIAL_SIZE)
             .with_min_inner_size(MIN_SIZE)
+            // Its top edge and marks are drawn by `title_bar.rs`.
+            .with_decorations(false)
+            .with_maximize_button(false)
             // The Forge icon (tools/triaevum_release/branding).
             .with_icon(crate::theme::window_icon()),
         renderer: eframe::Renderer::Glow,

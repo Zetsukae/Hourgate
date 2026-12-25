@@ -7,6 +7,9 @@
 #include "three_ds_sdl_controller.h"
 #include "triaevum_title_adapter.h"
 #include "triaevum_title_session.h"
+#include "oot3d_cinematic_state.h"
+#include "oot3d_play_answers.h"
+#include "oot3d_play_ui_runtime.h"
 #include "oot3d_prebackend_budget.h"
 #include "oot3d_cpu_phase_probe.h"
 #include "oot3d_native_performance_hint.h"
@@ -88,11 +91,13 @@
 #include "oot3d_photo_mode_panel.h"
 #include "oot3d_top_screen_texture_overrides.h"
 #include "oot3d_native_hd_font_runtime.h"
+#include "oot3d_system_font_redraw.h"
 #include "oot3d_top_screen_texture_runtime.h"
 #include "oot3d_typed_gameplay_bridge.h"
 
 #include "fast/Fast3dGui.h"
 #include "oot3d_in_game_menu.h"
+#include "oot3d_menu_art_source.h"
 #include "fast/Fast3dWindow.h"
 #include "fast/extension/graphics_settings_persistence.h"
 #include "fast/extension/graphics_settings_runtime.h"
@@ -286,7 +291,7 @@ private:
   // With the button labels on: the native letters the draws just drained
   // show (staff notes, Items labels, A ring), kept for their frame.
   void RecordNativeButtonLabels();
-  void PresentVisualFrame(const double &presentationElapsedSeconds, const float &visualInterpolationAlpha);
+  void PresentVisualFrame(const double &presentationElapsedSeconds, bool guestHeld);
   void Finish();
   // The setup's former lambdas.
   void ApplyTopScreenConfigSnapshot();
@@ -405,9 +410,26 @@ private:
   // Moves the free camera from the pad, keyboard and mouse and withholds that
   // input from the game while it is active.
   void UpdateDevFreeCamera(Oot3dNativeGame::NativeA32InputFrame &inputFrame);
+  // The modern controls (oot3d_play_ui_runtime.h).
+  Oot3dNativeGame::PlayUiRuntime playUi;
+  Oot3dNativeGame::Play::ItemModelView itemModel;
+  Oot3dNativeGame::Play::ItemModelView::State itemModelState{};
+  uint64_t mapPagesBefore = 0; // map pages drawn when no map was open
+  bool playUiSettingsRequested = false; // opens the settings at the next poll
+  void UpdatePlayUi(Oot3dNativeGame::NativeA32InputFrame &inputFrame);
+  [[nodiscard]] Oot3dNativeGame::Play::Look PlayUiLook() const;
+  void SubmitPlayUi(const oot3d::ui::N64UiOutputRegion &uiRegion);
+  Oot3dNativeGame::Play::AnswerButtons answerButtons;
+  Oot3dNativeGame::Play::CinematicSkip cinematicSkip;
+  std::uint32_t cinematicKeysHeld = 0U;
+  void UpdateCinematicSkip(Oot3dNativeGame::NativeA32InputFrame &inputFrame);
+  void SubmitCinematicSkip(const oot3d::ui::N64UiOutputRegion &uiRegion, double seconds);
+  void SubmitAnswers(const oot3d::ui::N64UiOutputRegion &uiRegion, double seconds);
+  void PresentPlayPrimitives(std::vector<oot3d::ui::UiPrimitive> primitives, const oot3d::ui::N64UiOutputRegion &uiRegion);
   Oot3dNativeGame::TopScreenTextureOverridePack topScreenTextureOverridePack;
   Oot3dNativeGame::NativeHdFontRuntime hdFonts;
   bool hdFontsLoaded = false;
+  Oot3dNativeGame::SystemFontRedraw systemFont;
   const Oot3dNativeGame::TopScreenTextureOverridePack *topScreenTextureOverridePackPointer = nullptr;
   Oot3dNativeGame::Oot3dNativePicaFrontend picaFrontend;
   Oot3dNativeGame::Oot3dNativePicaCompositionTracker picaCompositionTracker;
@@ -430,6 +452,10 @@ private:
   Oot3dNativeGame::NativeFrameRateContract frameRateContract{};
   std::optional<Oot3dNativeGame::NativeFrameRatePolicy> frameRatePolicyStorage;
   Oot3dNativeGame::NativeA32SceneViewProbe sceneViewProbe;
+  // The current room's authored headers say it is indoors.
+  bool sceneIndoor = false;
+  // Between a target's clear and the first draw that is not atmosphere.
+  bool behindSceneGeometry = false;
   Oot3dNativeGame::NativeA32PlayerTimingProbe playerTimingProbe;
   Oot3dNativeGame::NativeTemporalEventLedger temporalEventLedger;
   Oot3dNativeGame::NativeA32PlayerTemporalBridge playerTemporalBridge;
@@ -505,7 +531,6 @@ private:
   // While the menu is open the guest is held (decision 3b of the UX plan):
   // no guest refresh is due, the presentation clock does not run and the
   // last scene frame is presented again at the last interpolation sample.
-  float heldVisualInterpolationAlpha = 1.0F;
   // The output queue (frames) right after the last preview tone of this hold
   // was queued; -1 outside a hold or before its first tone.
   int32_t previewToneQueueMark = -1;
@@ -564,6 +589,7 @@ private:
   NativeA32SavestateStats savestateStats;
   std::optional<Oot3dNativeGame::NativePresentationScheduler> presentationSchedulerStorage;
   Oot3dNativeGame::NativeVisualSampleCadence visualSampleCadence;
+  Oot3dNativeGame::NativeVisualTransitionClock visualTransitionClock;
   Oot3dNativeGame::Oot3dPicaPresentationScheduler picaPresentationScheduler;
   Oot3dNativeGame::Oot3dPicaVisualContinuityTracker visualContinuityTracker;
   Oot3dNativeGame::Oot3dPicaPreparedVisualTransition preparedVisualTransition;

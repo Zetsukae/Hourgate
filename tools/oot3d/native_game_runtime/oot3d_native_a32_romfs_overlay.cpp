@@ -71,7 +71,7 @@ std::shared_ptr<const NativeA32RomFsOverlay> NativeA32RomFsOverlay::Load(
         return nullptr;
     }
     if (overlay->mBaseViewSize != baseViewSize) {
-        Fail(error, prefix + "was built for another RomFS image; run Forge again");
+        Fail(error, prefix + "was built for another RomFS image; run Hourwood again");
         return nullptr;
     }
     if (overlay->mViewSize < overlay->mBaseViewSize || patchCount > kMaximumPatchCount) {
@@ -123,7 +123,7 @@ std::shared_ptr<const NativeA32RomFsOverlay> NativeA32RomFsOverlay::Load(
             return nullptr;
         }
         if (actual != expected) {
-            Fail(error, prefix + "does not match this RomFS image; run Forge again");
+            Fail(error, prefix + "does not match this RomFS image; run Hourwood again");
             return nullptr;
         }
         overlay->mPatches.push_back(std::move(patch));

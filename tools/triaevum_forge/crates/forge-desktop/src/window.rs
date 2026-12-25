@@ -1,7 +1,7 @@
 // Copyright TriAevum contributors
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! Window geometry (issue #111): start around 720x560 logical points, fit
+//! Window geometry (issue #111): start around 1000x620 logical points, fit
 //! the monitor's work area including the title bar, keep a small fixed
 //! minimum and never grow the minimum to the content, which scrolls instead.
 //! Sizes are logical points: the display scale shrinks the work area (a
@@ -11,7 +11,7 @@
 use eframe::egui::pos2;
 use eframe::egui::{self, vec2, Rect, Vec2, ViewportCommand};
 
-pub const INITIAL_SIZE: Vec2 = vec2(720.0, 560.0);
+pub const INITIAL_SIZE: Vec2 = vec2(1000.0, 620.0);
 pub const MIN_SIZE: Vec2 = vec2(360.0, 300.0);
 /// Without a work-area query, leave room for panels and the title bar as the
 /// Python window did with the screen size.
@@ -161,8 +161,8 @@ mod tests {
     fn the_window_fits_small_work_areas_including_its_title_bar() {
         let title_bar = vec2(16.0, 39.0);
         assert_eq!(fitted_inner_size(vec2(1320.0, 672.0), title_bar), INITIAL_SIZE);
-        assert_eq!(fitted_inner_size(vec2(1100.0, 560.0), title_bar), vec2(720.0, 521.0));
-        assert_eq!(fitted_inner_size(vec2(800.0, 500.0), title_bar), vec2(720.0, 461.0));
+        assert_eq!(fitted_inner_size(vec2(1100.0, 560.0), title_bar), vec2(1000.0, 521.0));
+        assert_eq!(fitted_inner_size(vec2(800.0, 500.0), title_bar), vec2(784.0, 461.0));
         assert_eq!(fitted_inner_size(vec2(300.0, 200.0), title_bar), MIN_SIZE);
     }
 

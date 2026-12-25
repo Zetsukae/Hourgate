@@ -33,7 +33,7 @@ fn the_build_loads_only_its_own_title() {
     assert!(!list.is_empty());
     for recipe in &list {
         let id = recipe["id"].as_str().unwrap();
-        assert!(id.starts_with(&format!("{}-", ACTIVE.id)), "{} Forge carries foreign recipe {id}", ACTIVE.id);
+        assert!(id.starts_with(&format!("{}-", ACTIVE.id)), "{} Hourwood carries foreign recipe {id}", ACTIVE.id);
         if let Some(game) = recipe.get("game") {
             assert_eq!(game.as_str(), Some(ACTIVE.id));
         }
@@ -81,7 +81,7 @@ fn the_other_titles_dump_is_rejected_by_name() {
             assert_eq!(error.kind, ErrorKind::UnsupportedRevision);
             let message = error.to_string();
             assert!(message.contains(game.display_name) && message.contains(ACTIVE.display_name), "{message}");
-            eprintln!("{} Forge rejects {}: {message}", ACTIVE.id, game.id);
+            eprintln!("{} Hourwood rejects {}: {message}", ACTIVE.id, game.id);
         }
         // Negative: a tampered executable of any title names no title.
         let mut tampered = code.clone();

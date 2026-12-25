@@ -131,10 +131,25 @@ class NativeGameplayClock {
 };
 
 // Visual interpolation intentionally presents one logical frame behind the
-// simulation. A newly completed frame therefore starts its transition at
-// zero; repeated presentation frames advance through that transition.
-float ResolveDelayedVisualSampleAlpha(bool selectedNewVisualFrame,
-                                      float schedulerInterpolationAlpha);
+// simulation: a newly completed frame starts a transition from the frame
+// before it, and this clock says how far that transition has come. It is
+// timed from the moments the frames really complete. A free-running 30 Hz
+// phase does not know them: half a frame apart it plays each transition's
+// second half first, and everything that moves jumps back 30 times a second.
+class NativeVisualTransitionClock {
+  public:
+    // Presented time that passed, none while the game is held.
+    void Elapse(double seconds) noexcept;
+    // A completed frame starts the next transition.
+    void BeginTransition() noexcept;
+    [[nodiscard]] float Alpha() const noexcept;
+
+  private:
+    double mSinceFrame = 0.0;
+    double mPosition = 1.0;
+    uint32_t mLastRefreshes = 2U;
+    uint32_t mPeriodRefreshes = 2U;
+};
 
 struct NativeVisualSampleCadenceStats {
     uint64_t NewSourceFrames = 0;
@@ -155,7 +170,7 @@ class NativeVisualSampleCadence {
 
     void Configure(uint8_t fixedSampleMultiplier) noexcept;
     float Resolve(bool selectedNewVisualFrame,
-                  float schedulerInterpolationAlpha) noexcept;
+                  float transitionAlpha) noexcept;
     void Reset() noexcept;
 
     [[nodiscard]] uint8_t FixedSampleMultiplier() const noexcept;

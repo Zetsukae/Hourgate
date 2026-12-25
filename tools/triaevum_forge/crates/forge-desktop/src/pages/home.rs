@@ -8,7 +8,7 @@
 
 use std::time::Duration;
 
-use eframe::egui::{self, Button, Label, RichText, Spinner, Stroke, TextEdit, Vec2};
+use eframe::egui::{self, Button, Label, RichText, Spinner, TextEdit, Vec2};
 use forge_core::explain::{Action as Remedy, Explanation};
 use forge_core::state::InstallationState;
 
@@ -171,6 +171,20 @@ pub struct HomeCard {
     pub status: String,
 }
 
+impl HomeCard {
+    /// The game waits for something the card explains.
+    pub fn needs_attention(&self) -> bool {
+        use Kind::*;
+        matches!(self.kind, UpdateAvailable | RepairNeeded | NeedsGameInput | Incompatible | Failed)
+    }
+}
+
+/// A revision's label without the version behind it, for the eye: Help and
+/// About name the exact one.
+fn game_name(revision: &str) -> &str {
+    revision.split(" (").next().unwrap_or(revision)
+}
+
 /// A preparation this window runs.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Preparing<'a> {
@@ -192,8 +206,6 @@ pub struct HomeInput<'a> {
     pub idle: bool,
     /// The installed revision's label (the recipe id when unknown).
     pub revision: Option<&'a str>,
-    /// The installed language's label.
-    pub language: Option<&'a str>,
     /// Retry repeats an update or repair in place, which needs no ROM.
     pub retry_in_place: bool,
 }
@@ -237,6 +249,7 @@ pub fn card(input: &HomeInput) -> HomeCard {
         card.heading = t(Msg::PreparingHeading);
         let seconds = preparing.elapsed.as_secs();
         card.lines = vec![
+            t(Msg::PreparingHint),
             preparing.stage.to_string(),
             t(Msg::PreparingElapsed { minutes: seconds / 60, seconds: seconds % 60 }),
         ];
@@ -287,6 +300,7 @@ fn state_card(input: &HomeInput, card: &mut HomeCard) -> bool {
             card.kind = Kind::NotInstalled;
             card.tone = Tone::Accent;
             card.heading = t(Msg::PickRom);
+            card.lines = vec![t(Msg::SetupIntro)];
             card.rom = RomField::Shown;
             card.languages = true;
             card.hd_note = true;
@@ -305,11 +319,8 @@ fn state_card(input: &HomeInput, card: &mut HomeCard) -> bool {
             card.kind = Kind::Ready;
             card.tone = Tone::Accent;
             let revision = input.revision.unwrap_or(recipe);
-            card.heading = match input.language {
-                Some(language) => t(Msg::ReadyHeading { revision, language }),
-                None => t(Msg::ReadyHeadingNoLanguage { revision }),
-            };
-            card.lines = vec![t(Msg::ReadyBody)];
+            card.heading = t(Msg::ReadyTitle);
+            card.lines = vec![game_name(revision).to_string()];
             card.rom = RomField::Collapsed;
             card.languages = true;
             card.primary = button(Command::Play, input);
@@ -373,23 +384,22 @@ pub fn show(app: &mut ForgeApp, ui: &mut egui::Ui, record: &mut Recorder, action
     let visuals = ui.visuals().clone();
     let accent = match card.tone {
         Tone::Neutral => visuals.weak_text_color(),
-        Tone::Accent => visuals.selection.stroke.color,
+        Tone::Accent => crate::theme::ACCENT,
         Tone::Warning => visuals.warn_fg_color,
         Tone::Error => visuals.error_fg_color,
     };
-    let frame = egui::Frame::group(ui.style())
-        .inner_margin(14.0)
-        .fill(accent.gamma_multiply(0.08))
-        .stroke(Stroke::new(1.5, accent));
+    // Written straight on the panel: the heading's colour carries the tone.
+    let frame = egui::Frame::new().inner_margin(egui::Margin { top: 2, bottom: 6, ..Default::default() });
     let response = frame.show(ui, |ui| {
         ui.set_width(ui.available_width());
         ui.horizontal_wrapped(|ui| {
             if matches!(card.kind, Kind::Checking | Kind::Preparing) {
                 ui.add(Spinner::new());
             }
-            let heading = RichText::new(&card.heading).size(20.0).strong().color(accent);
+            let heading = RichText::new(&card.heading).size(25.0).family(crate::theme::bold()).color(accent);
             record.add(ui, "home_heading", "label", Label::new(heading).wrap());
         });
+        crate::theme::rule(ui);
         for line in &card.lines {
             record.add(ui, "home_line", "label", Label::new(line).wrap());
         }
@@ -403,7 +413,7 @@ pub fn show(app: &mut ForgeApp, ui: &mut egui::Ui, record: &mut Recorder, action
         if let Some(explanation) = &card.explanation {
             details(app, ui, record, actions, explanation);
         }
-        if card.dismissable && record.button(ui, true, "home_dismiss", Button::new(app.t(Msg::Dismiss)).small()) {
+        if card.dismissable && record.button(ui, true, "home_dismiss", Button::new(app.t(Msg::Dismiss))) {
             actions.push(Action::Dismiss);
         }
     });
@@ -411,33 +421,38 @@ pub fn show(app: &mut ForgeApp, ui: &mut egui::Ui, record: &mut Recorder, action
     ui.add_space(10.0);
     match card.rom {
         RomField::Hidden => {}
-        RomField::Shown => rom_section(app, ui, record, actions, card),
+        RomField::Shown => {
+            rom_section(app, ui, record, actions, card);
+            ui.add_space(10.0);
+            needs(app, ui, record, actions);
+        }
         RomField::Collapsed => {
+            // What most people come for first, the rare things below it.
+            if card.languages {
+                rom_card(app, ui, record, actions, false);
+                ui.add_space(12.0);
+            }
             let label = format!(
                 "{} {}",
                 if app.show_prepare_again { "\u{25be}" } else { "\u{25b8}" },
                 app.t(Msg::PrepareAgain)
             );
-            if record.button(ui, true, "prepare_again", Button::new(label).frame(false)) {
+            if record.plain(ui, true, "prepare_again", Button::new(label).frame(false)) {
                 actions.push(Action::TogglePrepareAgain);
             }
             if app.show_prepare_again {
                 rom_section(app, ui, record, actions, card);
-            } else if card.languages {
-                ui.add_space(6.0);
-                rom_card(app, ui, record, actions);
+                needs(app, ui, record, actions);
             }
         }
     }
     if offers_zip_update(card.kind) {
         ui.add_space(6.0);
-        let link = Button::new(RichText::new(app.t(Msg::ButtonUpdateFromZip)).small().underline()).frame(false);
-        if record.button(ui, app.idle(), "update_from_zip", link) {
+        let link = Button::new(RichText::new(app.t(Msg::ButtonUpdateFromZip)).underline()).frame(false);
+        if record.plain(ui, app.idle(), "update_from_zip", link) {
             actions.push(Action::Command(Command::UpdateFromZip));
         }
     }
-    ui.add_space(10.0);
-    needs(app, ui, record, actions);
 }
 
 /// Update from a downloaded ZIP (UX plan WP-04B): the Windows portable
@@ -455,15 +470,21 @@ fn rom_section(
     card: &HomeCard,
 ) {
     let idle = app.idle();
-    record.add(ui, "rom_label", "label", Label::new(app.t(Msg::RomLabel)));
+    let steps = card.kind == Kind::NotInstalled;
+    if steps {
+        step(app, ui, record, "rom_label", Msg::SetupStepFile, crate::theme::ACCENT);
+        record.add(ui, "rom_hint", "label", Label::new(app.t(Msg::SetupFileHint)).wrap());
+    } else {
+        record.add(ui, "rom_label", "label", Label::new(app.t(Msg::RomLabel)));
+    }
     ui.horizontal_wrapped(|ui| {
         let browse = app.t(Msg::Browse);
         let font = egui::TextStyle::Button.resolve(ui.style());
         let browse_width = ui.painter().layout_no_wrap(browse.clone(), font, egui::Color32::PLACEHOLDER).size().x
-            + ui.spacing().button_padding.x * 2.0
+            + crate::theme::PLATE_PADDING * 2.0
             + ui.spacing().item_spacing.x;
         let width = (ui.available_width() - browse_width - 2.0).max(160.0);
-        let entry = ui.add_enabled(idle, TextEdit::singleline(&mut app.rom).desired_width(width));
+        let entry = ui.add_enabled(idle, TextEdit::singleline(&mut app.rom).margin(egui::Margin::symmetric(10, 7)).desired_width(width));
         record.push("rom", "entry", &entry);
         // A typed path is recognized once committed (Enter or leaving the field).
         if entry.lost_focus() {
@@ -473,34 +494,42 @@ fn rom_section(
             actions.push(Action::Pick(PickTarget::Rom));
         }
     });
-    if card.languages {
-        ui.add_space(6.0);
-        rom_card(app, ui, record, actions);
+    if card.languages && card.rom == RomField::Shown {
+        ui.add_space(8.0);
+        rom_card(app, ui, record, actions, steps);
     }
-    ui.add_space(4.0);
-    let link = Button::new(RichText::new(app.t(Msg::UseExtracted)).small().underline()).frame(false);
-    if record.button(ui, idle, "use_extracted", link) {
-        actions.push(Action::Pick(PickTarget::Extracted));
+    if steps {
+        ui.add_space(8.0);
+        let ready = card.primary.enabled;
+        let color = if ready { crate::theme::ACCENT } else { ui.visuals().weak_text_color() };
+        step(app, ui, record, "setup_start", Msg::SetupStepStart, color);
     }
     if card.hd_note {
         if let Some(note) = app.home_hd_note() {
-            ui.add_space(4.0);
             record.add(ui, "hd_note", "label", Label::new(RichText::new(note).small()).wrap());
         }
     }
 }
 
-/// "What Forge needs": the former subtitle and the data location.
+/// The title of a step of the first setup.
+fn step(app: &ForgeApp, ui: &mut egui::Ui, record: &mut Recorder, name: &'static str, title: Msg, color: egui::Color32) {
+    let title = RichText::new(app.t(title)).size(19.0).family(crate::theme::bold()).color(color);
+    record.add(ui, name, "label", Label::new(title).wrap());
+}
+
+/// "Which file do I need?", and the folder of extracted files instead of one.
 fn needs(app: &mut ForgeApp, ui: &mut egui::Ui, record: &mut Recorder, actions: &mut Vec<Action>) {
     let arrow = if app.show_needs { "\u{25be}" } else { "\u{25b8}" };
     let label = format!("{arrow} {}", app.t(Msg::WhatForgeNeeds));
-    if record.button(ui, true, "what_forge_needs", Button::new(label).frame(false)) {
+    if record.plain(ui, true, "what_forge_needs", Button::new(label).frame(false)) {
         actions.push(Action::ToggleNeeds);
     }
     if app.show_needs {
         record.add(ui, "subtitle", "label", Label::new(app.t(Msg::Subtitle)).wrap());
-        let path = app.installation.data_root.display().to_string();
-        record.add(ui, "private_data", "label", Label::new(app.t(Msg::PrivateData { path: &path })).wrap());
+        let link = Button::new(RichText::new(app.t(Msg::UseExtracted)).underline()).frame(false);
+        if record.plain(ui, app.idle(), "use_extracted", link) {
+            actions.push(Action::Pick(PickTarget::Extracted));
+        }
     }
 }
 
@@ -517,7 +546,7 @@ pub fn details(
     }
     let label = app.t(if app.show_details { Msg::HideDetails } else { Msg::ShowDetails });
     let arrow = if app.show_details { "\u{25be}" } else { "\u{25b8}" };
-    if record.button(ui, true, "details_toggle", Button::new(format!("{arrow} {label}")).frame(false)) {
+    if record.plain(ui, true, "details_toggle", Button::new(format!("{arrow} {label}")).frame(false)) {
         actions.push(Action::ToggleDetails);
     }
     if app.show_details {
@@ -528,7 +557,8 @@ pub fn details(
 
 /// The recognized-ROM card: the revision and the game languages as large
 /// buttons; the installed title's languages when no ROM is being prepared.
-pub fn rom_card(app: &mut ForgeApp, ui: &mut egui::Ui, record: &mut Recorder, actions: &mut Vec<Action>) {
+/// `step`: it is the second step of the first setup.
+pub fn rom_card(app: &mut ForgeApp, ui: &mut egui::Ui, record: &mut Recorder, actions: &mut Vec<Action>, step: bool) {
     let visuals = ui.visuals().clone();
     let card = app.current_card().cloned();
     let (choices, selected) = app.language_options();
@@ -537,23 +567,22 @@ pub fn rom_card(app: &mut ForgeApp, ui: &mut egui::Ui, record: &mut Recorder, ac
     let accent = match &card {
         Some(Card::Failed(_)) => visuals.error_fg_color,
         None if choices.is_empty() => visuals.weak_text_color(),
-        _ => visuals.selection.stroke.color,
+        _ => crate::theme::ACCENT,
     };
     let pending = app.pending_rom().is_some();
     let enabled = app.idle();
-    let frame = egui::Frame::group(ui.style())
-        .inner_margin(12.0)
-        .fill(accent.gamma_multiply(0.06))
-        .stroke(Stroke::new(1.0, accent));
-    let response = frame.show(ui, |ui| {
+    let line = matches!(card, Some(Card::Failed(_))).then_some(accent);
+    let response = crate::theme::slot(ui, line, |ui| {
         ui.set_width(ui.available_width());
-        let heading =
-            card.as_ref().map_or(app.t(Msg::GameLanguage), |card| crate::recognition::heading(card, &app.texts));
+        let heading = match &card {
+            Some(card @ (Card::Recognizing(_) | Card::Failed(_))) => crate::recognition::heading(card, &app.texts),
+            _ => app.t(if step { Msg::ChooseLanguage } else { Msg::GameLanguage }),
+        };
         ui.horizontal_wrapped(|ui| {
             if matches!(card, Some(Card::Recognizing(_))) {
                 ui.add(Spinner::new());
             }
-            let text = RichText::new(heading).size(17.0).strong().color(accent);
+            let text = RichText::new(heading).size(19.0).family(crate::theme::bold()).color(accent);
             record.add(ui, "rom_card_title", "label", Label::new(text).wrap());
         });
         match &card {
@@ -576,16 +605,18 @@ pub fn rom_card(app: &mut ForgeApp, ui: &mut egui::Ui, record: &mut Recorder, ac
                 record.add(ui, "rom_card_status", "label", Label::new(message).wrap());
             }
             _ => {
+                if let Some(Card::Recognized(rom)) = card.as_ref().filter(|_| pending) {
+                    let found = app.t(Msg::RomRecognized { label: game_name(&rom.label) });
+                    record.add(ui, "rom_card_status", "label", Label::new(found).wrap());
+                }
                 ui.add_space(4.0);
-                record.add(ui, "language_label", "label", Label::new(app.t(Msg::ChooseLanguage)));
-                ui.add_space(2.0);
                 ui.horizontal_wrapped(|ui| {
                     ui.spacing_mut().item_spacing = Vec2::new(8.0, 8.0);
                     for (index, (_, label)) in choices.iter().enumerate() {
                         let text = RichText::new(label).size(17.0);
                         let button =
-                            Button::new(text).selected(selected == Some(index)).min_size(Vec2::new(116.0, 36.0));
-                        if record.button(ui, enabled, "language_choice", button) {
+                            Button::new(text).min_size(Vec2::new(116.0, 36.0));
+                        if record.choice(ui, enabled, "language_choice", selected == Some(index), button) {
                             actions.push(Action::SelectLanguage(index));
                         }
                     }
@@ -614,7 +645,6 @@ mod tests {
             recognized: false,
             idle: true,
             revision: Some("Ocarina of Time 3D (EUR)"),
-            language: Some("Italiano"),
             retry_in_place: false,
         }
     }
@@ -682,15 +712,16 @@ mod tests {
         let texts = Texts::default();
         let states = states();
         let ready = card(&input(&texts, Some(&states[2])));
-        assert_eq!(ready.heading, "Ready to play: Ocarina of Time 3D (EUR), Italiano");
+        assert_eq!(ready.heading, "Ready to play");
+        assert_eq!(ready.lines, ["Ocarina of Time 3D"]);
         assert_eq!(ready.secondary, None);
         let update = card(&input(&texts, Some(&states[3])));
-        assert_eq!(update.heading, "A new TriAevum package is here (0.8.0 -> 0.8.1).");
+        assert_eq!(update.heading, "A new version of Hourwood is here (0.8.0 to 0.8.1)");
         let config = card(&input(&texts, Some(&states[5])));
         assert_eq!(config.heading, "Settings could not be loaded");
         assert_eq!(config.secondary.map(|button| button.command), Some(Command::DataPage));
         let needs = card(&input(&texts, Some(&states[6])));
-        assert_eq!(needs.heading, "Your game files are needed again to repair this installation");
+        assert_eq!(needs.heading, "Your game file is needed again");
         assert_eq!(needs.secondary.map(|button| button.command), Some(Command::Play));
         assert!(needs.explanation.is_some_and(|explanation| explanation.details.contains("romfs")));
     }
@@ -701,7 +732,7 @@ mod tests {
         let state = InstallationState::NotInstalled;
         let mut view = input(&texts, Some(&state));
         assert!(!card(&view).primary.enabled, "a typed path is not enough");
-        assert_eq!(card(&view).status, "Select your ROM to begin.");
+        assert_eq!(card(&view).status, "Choose your game file first.");
         view.recognized = true;
         assert!(card(&view).primary.enabled);
         view.idle = false;
@@ -723,7 +754,7 @@ mod tests {
         for state in [&states[3], &states[4]] {
             let card = card(&input(&texts, Some(state)));
             assert!(card.primary.enabled, "{state:?}");
-            assert!(!card.lines.iter().any(|line| line.contains("Select your ROM")), "{:?}", card.lines);
+            assert!(!card.lines.iter().any(|line| line.contains("Choose your game file")), "{:?}", card.lines);
         }
         let needs = card(&input(&texts, Some(&states[6])));
         assert!(!needs.primary.enabled, "the ROM must be recognized first");
@@ -749,10 +780,10 @@ mod tests {
         let shown = card(&view);
         assert_eq!(shown.kind, Kind::Preparing);
         assert_eq!(shown.primary, CardButton { command: Command::Cancel, enabled: true });
-        assert_eq!(shown.lines, ["Extracting", "Elapsed: 1:15", "120 of 400"]);
+        assert_eq!(shown.lines[1..], ["Extracting", "Elapsed: 1:15", "120 of 400"]);
         assert_eq!(shown.status, "Extracting");
         view.preparing.as_mut().unwrap().stage = "Preparing GPU pipelines: 120/400";
-        assert_eq!(card(&view).lines, ["Preparing GPU pipelines: 120/400", "Elapsed: 1:15"]);
+        assert_eq!(card(&view).lines[1..], ["Preparing GPU pipelines: 120/400", "Elapsed: 1:15"]);
     }
 
     #[test]
@@ -767,7 +798,7 @@ mod tests {
         assert_eq!(card.primary.command, Command::DataPage);
         assert_eq!(card.secondary.map(|button| button.command), Some(Command::CopyDiagnostics));
         assert!(card.dismissable && card.rom == RomField::Shown);
-        assert_eq!(card.status, "Action needed: see Home.", "errors never reach the status line");
+        assert_eq!(card.status, "Something needs your attention: see Home.", "errors never reach the status line");
         // A startup failure before the state is known cannot be dismissed into nothing.
         let mut view = input(&texts, None);
         view.failure = Some(&failure);

@@ -400,7 +400,7 @@ The TopScreen rows are exactly the TopScreen settings F1 offers (Display >
 TopScreen HUD, Controls > Camera, Shortcuts' SELECT action, Gameplay), read
 and written through the same `TopScreenUiConfigRuntime`, so the file F1 saves
 is the file the menu saves. "Modified" compares with the standard profile,
-which is the configuration's default (HUD Optimized 70%, free camera off at
+which is the configuration's default (HUD Optimized 70%, modern controls on, free camera on at
 speed 4 / 7 with Default smoothing, zoom and FOV 100%, every gameplay option
 on, rain density 100%, SELECT opens the Save screen). The D-pad shortcut
 bindings, "B exits Items to Save screen" and the HUD layout stay in F1 with the
@@ -463,18 +463,24 @@ combos.
   (Native lighting, no grass, "session only", nothing saved). The runtime now
   reports a port installed after its start as
   `TRIAEVUM_GRAPHICS_SETTINGS_PERSISTENCE_LATE` on stderr.
-- Fonts: Fira Sans Condensed Regular (body) and Bold (keys, tabs, headings),
+- Fonts: Alegreya Sans Medium (body) and Bold (keys, tabs, headings),
   SIL OFL 1.1, rasterized once by
   `tools/oot3d/ui_menu/font/generate_menu_font_atlas.py` (Pillow) into
   8-bit coverage atlases stored as PNG in
   `oot3d_menu_font_atlas_data.cpp`, decoded at start with stb_image and
   resolved as alpha-only textures (`triaevum/menu/font/body|heading`) by
   `MenuFontTextureProvider`, which defers every other texture to the provider
-  the renderer had. Fira Sans has no geometric triangles, so the arrows are
+  the renderer had. Alegreya Sans has no geometric triangles, so the arrows are
   single guillemets; a code point the font lacks is skipped by the generator
   and the tests check the symbols the menu uses are in the atlases. No
-  proprietary font or image is used; the window, rows and scrollbar are solid
-  quads.
+  proprietary font or image is used.
+- Look: torn paper behind the tabs, a red-brown block for the open one, dark
+  rows in thin frames, gold for what is chosen, a white glowing cursor. The
+  paper, wood and plates are painted by
+  `tools/oot3d/ui_menu/art/paint_menu_art.py` into `oot3d_menu_page_data.cpp`
+  (and into the Forge's `assets`); the pause menu, the item bar, the map, the
+  message box (`oot3d_message_layout`) and the file screen with its keyboard
+  (`oot3d_menu_file_screen`) use the same pictures.
 - Display confirmation: while the menu is open it asks the keep/revert
   question itself (`DeferDisplayConfirmation`), and F1's ImGui confirmation
   window stays hidden so the question is asked once.

@@ -15,6 +15,11 @@ enum class TopScreenCameraGuestPhase : std::uint8_t {
   Interface,
   Collision,
   FloorCheck,
+  SightCheck,
+  WallCheck,
+  WallSightCheck,
+  FloorClearance,
+  CeilingClearance,
   Quake,
   CameraData,
 };
@@ -31,6 +36,8 @@ struct TopScreenFreeCameraGuestRuntime {
   std::uint32_t PlayerAddress = 0;
   std::uint32_t OriginalStackAddress = 0;
   std::uint32_t ScratchAddress = 0;
+  float Margin = 0.0F;
+  TopScreenCameraSurface FloorBelow;
   std::int16_t RightStickX = 0;
   std::int16_t RightStickY = 0;
   bool RelativeInput = false;
@@ -60,6 +67,31 @@ bool PrepareTopScreenFreeCameraFloorCheck(
 bool ApplyTopScreenFreeCameraFloorCheck(
     NativeA32Memory &memory, TopScreenFreeCameraGuestRuntime *runtime,
     bool floorHit, std::string *error = nullptr);
+// The eye moves smoothly towards its checked place, so between two updates it
+// can cut a corner, and Camera_BGCheckInfo leaves it one unit from a wall,
+// closer than the near plane. The position to show is therefore checked too:
+// Link's head must see it (SightCheck, Camera_BGCheckInfo), a sphere around it
+// must be free of walls (WallCheck, BgCheck_EntitySphVsWall3), and the pushed
+// eye must still be seen (WallSightCheck). Floors and ceilings get the same
+// distance from a line down and a line up (BgCheck_EntityLineTest1).
+bool PrepareTopScreenFreeCameraSightCheck(
+    NativeA32Memory &memory, TopScreenFreeCameraGuestRuntime *runtime,
+    std::string *error = nullptr);
+bool PrepareTopScreenFreeCameraWallCheck(
+    NativeA32Memory &memory, TopScreenFreeCameraGuestRuntime *runtime,
+    float *margin, std::string *error = nullptr);
+bool PrepareTopScreenFreeCameraWallSightCheck(
+    NativeA32Memory &memory, TopScreenFreeCameraGuestRuntime *runtime,
+    std::string *error = nullptr);
+bool PrepareTopScreenFreeCameraFloorClearance(
+    NativeA32Memory &memory, TopScreenFreeCameraGuestRuntime *runtime,
+    std::string *error = nullptr);
+bool PrepareTopScreenFreeCameraCeilingClearance(
+    NativeA32Memory &memory, TopScreenFreeCameraGuestRuntime *runtime,
+    bool floorHit, std::string *error = nullptr);
+bool ApplyTopScreenFreeCameraClearance(
+    NativeA32Memory &memory, TopScreenFreeCameraGuestRuntime *runtime,
+    bool ceilingHit, std::string *error = nullptr);
 bool CommitTopScreenFreeCameraCollision(
     NativeA32Memory &memory, TopScreenFreeCameraGuestRuntime *runtime,
     std::string *error = nullptr);
@@ -77,7 +109,10 @@ inline constexpr std::uint32_t kTopScreenCameraCheckWater = 0x002D06A0U;
 inline constexpr std::uint32_t kTopScreenCameraUpdateInterface = 0x00330D84U;
 inline constexpr std::uint32_t kTopScreenCameraBgCheckInfo = 0x003553FCU;
 inline constexpr std::uint32_t kTopScreenCameraEntityLineTest = 0x00369F9CU;
+inline constexpr std::uint32_t kTopScreenCameraEntitySphVsWall3 = 0x002BB780U;
 inline constexpr std::uint32_t kTopScreenCameraFloorResultOffset = 0x88U;
+inline constexpr std::uint32_t kTopScreenCameraShownEyeOffset = 0xB0U;
+inline constexpr std::uint32_t kTopScreenCameraWallPreviousOffset = 0xE0U;
 inline constexpr std::uint32_t kTopScreenCameraQuakeUpdate = 0x004787E8U;
 inline constexpr std::uint32_t kTopScreenCameraGetDataId = 0x0047BFF8U;
 

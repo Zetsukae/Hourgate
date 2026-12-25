@@ -59,22 +59,22 @@ class ReleasePlatformTests(unittest.TestCase):
             (root / "SDL2.dll").write_bytes(b"old library")
             (root / "unrelated.dll").write_bytes(b"user file")
             self.assertEqual(installed_runtime_path(root, WINDOWS), root / WINDOWS.runtime)
-            self.assertEqual(place_installed_runtime(root, WINDOWS), root / "Echoes_of_Time.exe")
-            self.assertEqual((root / "Echoes_of_Time.exe").read_bytes(), b"new runtime")
+            self.assertEqual(place_installed_runtime(root, WINDOWS), root / "Hourwood.exe")
+            self.assertEqual((root / "Hourwood.exe").read_bytes(), b"new runtime")
             # The product name replaces the pre-product root runtime.
             self.assertFalse((root / "TriAevum.exe").exists())
             self.assertFalse((root / WINDOWS.runtime).exists())
             self.assertFalse((root / "SDL2.dll").exists())
             self.assertTrue((root / "runtime/SDL2.dll").is_file())
             self.assertTrue((root / "unrelated.dll").is_file())
-            self.assertEqual(installed_runtime_path(root, WINDOWS), root / "Echoes_of_Time.exe")
-            self.assertEqual(place_installed_runtime(root, WINDOWS), root / "Echoes_of_Time.exe")
+            self.assertEqual(installed_runtime_path(root, WINDOWS), root / "Hourwood.exe")
+            self.assertEqual(place_installed_runtime(root, WINDOWS), root / "Hourwood.exe")
             (root / LINUX.runtime).write_bytes(b"linux runtime")
             # Linux: the build output TriAevum at the root is renamed in place.
-            self.assertEqual(place_installed_runtime(root, LINUX), root / "Echoes_of_Time")
+            self.assertEqual(place_installed_runtime(root, LINUX), root / "Hourwood")
             self.assertFalse((root / LINUX.runtime).exists())
-            self.assertEqual((root / "Echoes_of_Time").read_bytes(), b"linux runtime")
-            self.assertEqual(installed_runtime_path(root, LINUX), root / "Echoes_of_Time")
+            self.assertEqual((root / "Hourwood").read_bytes(), b"linux runtime")
+            self.assertEqual(installed_runtime_path(root, LINUX), root / "Hourwood")
             # Negative: an AppImage payload keeps the build output name.
             payload = root / "AppDir/usr/lib/triaevum"
             payload.mkdir(parents=True)
@@ -99,25 +99,25 @@ class ReleasePlatformTests(unittest.TestCase):
                 return unlink(path, *args, **kwargs)
 
             with patch.object(Path, "unlink", loaded):
-                self.assertEqual(place_installed_runtime(root, WINDOWS), root / "Echoes_of_Time.exe")
+                self.assertEqual(place_installed_runtime(root, WINDOWS), root / "Hourwood.exe")
             self.assertFalse((root / "vcruntime140.dll").exists())
             self.assertFalse((root / ".SDL2.dll.1.stale").exists())
             self.assertEqual([path.read_bytes() for path in root.glob(".vcruntime140.dll.*.stale")],
                              [b"old crt"])
-            self.assertEqual((root / "Echoes_of_Time.exe").read_bytes(), b"new runtime")
+            self.assertEqual((root / "Hourwood.exe").read_bytes(), b"new runtime")
             # Once released, the next run removes the renamed library.
-            self.assertEqual(place_installed_runtime(root, WINDOWS), root / "Echoes_of_Time.exe")
+            self.assertEqual(place_installed_runtime(root, WINDOWS), root / "Hourwood.exe")
             self.assertEqual(list(root.glob(".*.stale")), [])
 
     def test_the_installed_executable_takes_the_product_name(self):
         # Owner decision 2026-11-08: titles/<title>/product.json.
-        self.assertEqual(product_executable("oot3d"), "Echoes_of_Time.exe")
+        self.assertEqual(product_executable("oot3d"), "Hourwood.exe")
         self.assertEqual(WINDOWS.installed_runtime, product_executable("oot3d"))
-        self.assertEqual(launch_profile_name(WINDOWS), "Echoes_of_Time.launch.json")
-        self.assertEqual(launch_profile_name(LINUX), "Echoes_of_Time.launch.json")
-        self.assertEqual(product_executable("oot3d", os_name="linux"), "Echoes_of_Time")
+        self.assertEqual(launch_profile_name(WINDOWS), "Hourwood.launch.json")
+        self.assertEqual(launch_profile_name(LINUX), "Hourwood.launch.json")
+        self.assertEqual(product_executable("oot3d", os_name="linux"), "Hourwood")
         self.assertEqual(LINUX.runtime, "TriAevum")
-        self.assertEqual(LINUX.forge, "TriAevumForge")
+        self.assertEqual(LINUX.forge, "HourwoodLauncher")
         mm3d = for_title("mm3d")
         self.assertEqual(mm3d.installed_runtime, "Moonfall_Curse.exe")
         self.assertEqual(mm3d.runtime, "runtime/TriAevum.exe")
@@ -125,7 +125,7 @@ class ReleasePlatformTests(unittest.TestCase):
         mm3d_linux = for_title("mm3d", LINUX)
         self.assertEqual(mm3d_linux.installed_runtime, "Moonfall_Curse")
         self.assertEqual(mm3d_linux.runtime, "TriAevum")
-        self.assertEqual(mm3d_linux.forge, "TriAevumForge")
+        self.assertEqual(mm3d_linux.forge, "HourwoodLauncher")
         self.assertEqual(launch_profile_name(mm3d_linux), "Moonfall_Curse.launch.json")
         self.assertEqual(for_title("oot3d", LINUX), LINUX)
         self.assertEqual(for_title("mm3d", MACOS), MACOS)
@@ -161,7 +161,7 @@ class ReleasePlatformTests(unittest.TestCase):
     def test_linux_gui_paths(self):
         with patch("forge_gui.host_platform", return_value=LINUX), patch("forge.host_platform", return_value=LINUX):
             # No packaged build output: the installed product name.
-            self.assertEqual(forge_gui.runtime_path().name, "Echoes_of_Time")
+            self.assertEqual(forge_gui.runtime_path().name, "Hourwood")
             self.assertEqual(forge.default_runtime_plugin_path().name, "triaevum_title_aot.so")
 
     def test_linux_catalog_and_cross_platform_rejection(self):
@@ -196,7 +196,7 @@ class ReleasePlatformTests(unittest.TestCase):
                     precompiled_titles.select_title(root, recipe)
 
     def test_build_linux_directory_bundle_and_windows_single_file(self):
-        for system, expected in (("linux", "TriAevumForge/TriAevumForge"), ("win32", "TriAevumForge.exe")):
+        for system, expected in (("linux", "TriAevumForge/TriAevumForge"), ("win32", "HourwoodLauncher.exe")):
             with self.subTest(system=system), tempfile.TemporaryDirectory() as temporary:
                 root = Path(temporary)
                 report = {"status": "inventory", "recipes": ["fixture"],

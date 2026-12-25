@@ -31,6 +31,7 @@ enum class FrameRateMode : uint8_t {
     Original30,
     Interpolated2x,
     Interpolated3x,
+    Interpolated4x,
     Uncapped,
     // Source compatibility for integrations that still name the former
     // fixed-60 presentation mode. Persistence emits Interpolated2x.
@@ -430,6 +431,10 @@ struct GraphicsSettingsValidation {
     std::vector<GraphicsSettingsIssue> Issues;
     [[nodiscard]] bool Accepted() const;
 };
+
+/// What renders for settings that ask for MXAO without its module: CACAO, the
+/// closest look, or GTAO where CACAO is not available.
+[[nodiscard]] AmbientOcclusionMode AmbientOcclusionWithoutMxao(const GraphicsCapabilities& capabilities);
 
 class GraphicsSettingsService {
   public:

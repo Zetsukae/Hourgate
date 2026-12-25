@@ -23,7 +23,7 @@ use crate::zip::StoredZip;
 /// SingleScreen 3.1's HD Latin font replaces this font in both regions'
 /// RomFS; a ROM need not contain the other region's.
 pub const NATIVE_FONTS: [&str; 2] = ["message/eu/ltn16.qbf", "message/us/ltn16.qbf"];
-pub const ATTRIBUTION: &str = "SingleScreen (TopScreen / Single Screen Experience) by M-1 / rlgcarrot";
+pub const ATTRIBUTION: &str = "Hourwood message letters, drawn from Alegreya Sans (SIL OFL 1.1)";
 
 /// Pairs the RomFS image's Latin fonts with `font` and publishes `output`
 /// only after every font validated. Returns the manifest.

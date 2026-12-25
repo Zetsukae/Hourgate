@@ -1,17 +1,22 @@
-# TriAevum branding
+# Hourwood branding
 
-Artwork supplied by the project owner for TriAevum (Echoes of Time). The
-provenance note shipped with packages is `LICENSES/TriAevum-artwork.md`.
+Artwork drawn for Hourwood with the Blender and Python scripts in `sources/`. The
+provenance note shipped with packages is `LICENSES/Hourwood-artwork.md`.
 
 | Master | What it is | Used as |
 | --- | --- | --- |
-| `masters/game_icon.png` (1024 px) | Blue-violet ocarina with the golden Triforce in a gold and teal ring | The game's icon: `TriAevum.exe`, its window, the Linux desktop entry (AppImage, Flatpak), the Android launcher |
-| `masters/forge_icon.png` (1024 px) | Silver ocarina with the Triforce in a silver ring | Forge's icon: `TriAevumForge.exe`, its window, `triaevum-update-helper.exe`, the desktop entry's "Prepare or repair game" action |
-| `masters/forge_background.jpg` (1672x941) | Cathedral with the Master Sword in golden light | The Forge window's background, compiled into `TriAevumForge` |
+| `masters/game_icon.png` (1024 px) | A winged light between two enamel trees, set in gold | The game's icon: `TriAevum.exe`, its window, the Linux desktop entry (AppImage, Flatpak), the Android launcher |
+| `masters/forge_icon.png` (1024 px) | The same light between brown wood, set in silver | Forge's icon: `HourwoodLauncher.exe`, its window, `triaevum-update-helper.exe`, the desktop entry's "Prepare or repair game" action |
+| `masters/forge_background.jpg` (1672x941) | A forest at night with the light between its trees | The Forge window's background, compiled into `HourwoodLauncher` |
 
-The motifs (Triforce, Master Sword, Ocarina) are associated with Nintendo's
-*The Legend of Zelda* series. Nothing here grants rights in Nintendo
-trademarks (`LICENSE_SCOPE.md`, "Excluded material").
+To draw them again (Blender 5.3, from `sources/`):
+
+    blender -b --factory-startup -P emblem.py -- OUT/emblem 2048 48
+    python ink.py OUT/emblem OUT/emblem.png
+    blender -b --factory-startup -P scene.py -- OUT/scene 3344 32
+    python sceneink.py OUT/scene OUT/scene.png
+
+`emblem_launcher.py` is the wood and silver version for the launcher.
 
 ## Derived files
 
@@ -41,8 +46,8 @@ Pillow/zlib version.
 ## The Forge window
 
 The background covers the window without stretching, cropped so that the
-sword stays in view: on a wide window the page panel keeps 62 % of the width
-and the sword shows beside it; on a narrow or tall one it stays near the right
+light stays in view: on a wide window the page panel keeps 62 % of the width
+and the light shows beside it; on a narrow or tall one it stays near the right
 edge behind the translucent panel. The theme is dark and warm with gold
 accents (`crates/forge-desktop/src/theme.rs`): the current tab and the primary
 action are gold with dark text, pages sit on a dark panel at 89 % opacity, the

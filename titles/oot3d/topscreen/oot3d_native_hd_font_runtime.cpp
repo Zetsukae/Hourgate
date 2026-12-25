@@ -19,6 +19,21 @@ void WriteA4(std::vector<std::uint8_t>& bytes, std::size_t pixel, std::uint8_t v
     const auto shift = (pixel & 1U) * 4;
     bytes[pixel / 2] = (bytes[pixel / 2] & ~(15U << shift)) | (value << shift);
 }
+std::uint8_t ReadGlyph(std::span<const std::uint8_t> font, std::size_t offset, std::size_t pixel) {
+    return (font[offset + pixel / 2] >> ((1 - (pixel & 1U)) * 4)) & 15U;
+}
+void IndexLetters(std::span<const std::uint8_t> native, const NativeFontCoverage& coverage,
+                  std::unordered_map<std::string, std::uint32_t>& letters) {
+    const std::size_t pixels = std::size_t(coverage.LogicalWidth()) * coverage.LogicalHeight();
+    const std::size_t first = 16U + (native[4] | (std::size_t(native[5]) << 8U)) * 8U;
+    for (std::size_t offset = first; offset + pixels / 2 <= native.size(); offset += pixels / 2) {
+        if (coverage.Glyph(static_cast<std::uint32_t>(offset)).empty()) continue;
+        std::string cell(pixels, '\0');
+        for (std::size_t i = 0; i < pixels; ++i) cell[i] = static_cast<char>(ReadGlyph(native, offset, i));
+        if (cell.find_first_not_of('\0') != std::string::npos)
+            letters.emplace(std::move(cell), static_cast<std::uint32_t>(offset));
+    }
+}
 std::vector<std::uint8_t> ReadZip(zip_t* zip, const std::string& name) {
     zip_stat_t info{};
     if (zip_stat(zip, name.c_str(), 0, &info) != 0 || info.size > kMaxFontBytes)
@@ -78,6 +93,7 @@ bool NativeHdFontRuntime::Load(const std::filesystem::path& path, std::string* e
             const auto hd = ReadZip(zip, entry.at("coverage_file").get<std::string>());
             std::string reason;
             if (!font.Coverage.Load(font.Native, hd, &reason)) throw std::runtime_error(reason);
+            IndexLetters(font.Native, font.Coverage, font.Letters);
             fonts.push_back(std::move(font));
         }
         if (fonts.empty()) throw std::runtime_error("empty HD font pack");
@@ -90,6 +106,54 @@ bool NativeHdFontRuntime::Load(const std::filesystem::path& path, std::string* e
         zip_close(zip);
         if (error) *error = exception.what();
         return false;
+    }
+}
+
+bool NativeHdFontRuntime::LoadNative(std::vector<std::uint8_t> qbf, std::string* error) {
+    Font font;
+    font.Native = std::move(qbf);
+    if (!font.Coverage.Load(font.Native, font.Native, error)) return false;
+    IndexLetters(font.Native, font.Coverage, font.Letters);
+    mFonts.clear();
+    mFonts.push_back(std::move(font));
+    mStaticAtlases.clear();
+    Reset();
+    return true;
+}
+
+bool NativeHdFontRuntime::Paint(std::uint32_t density, const NativeFontCoverage::Painter& painter) {
+    auto fonts = mFonts;
+    for (auto& font : fonts)
+        if (!font.Coverage.Paint(font.Native, density, painter)) return false;
+    mFonts = std::move(fonts);
+    Reset();
+    return !mFonts.empty();
+}
+
+void NativeHdFontRuntime::RecogniseLetters(Surface& surface, std::span<const std::uint8_t> native) const {
+    for (std::size_t index = 0; index < mFonts.size(); ++index) {
+        const auto& font = mFonts[index];
+        const auto w = font.Coverage.LogicalWidth(), h = font.Coverage.LogicalHeight();
+        std::vector<Placement> letters;
+        std::size_t drawn = 0;
+        std::string cell(std::size_t(w) * h, '\0');
+        for (std::uint32_t top = 0; top + h <= surface.Height; top += h)
+            for (std::uint32_t left = 0; left + w <= surface.Width; left += w) {
+                for (std::uint32_t i = 0; i < w * h; ++i)
+                    cell[i] = static_cast<char>(ReadA4(native, Pixel(left + i % w, top + i / w, surface.Width)));
+                if (cell.find_first_not_of('\0') == std::string::npos) continue;
+                ++drawn;
+                if (const auto letter = font.Letters.find(cell); letter != font.Letters.end())
+                    letters.push_back({index, letter->second, left, top});
+            }
+        // Another picture may hold one cell that looks like a dot.
+        if (letters.size() * 2 <= drawn) continue;
+        for (const auto& letter : letters) {
+            const auto known = std::find_if(surface.Placements.begin(), surface.Placements.end(),
+                [&](const auto& p) { return p.X == letter.X && p.Y == letter.Y; });
+            if (known == surface.Placements.end()) surface.Placements.push_back(letter);
+            else *known = letter;
+        }
     }
 }
 
@@ -173,13 +237,25 @@ void NativeHdFontRuntime::Resolve(const Oot3dPicaPhysicalMemoryView& memory,
             }
         }
     }
-    if (found == mSurfaces.end()) return;
+    if (found == mSurfaces.end()) {
+        if (mFonts.empty() || !texture.Width || !texture.Height || texture.Width % 8 || texture.Height % 8 ||
+            native.size() != std::size_t(texture.Width) * texture.Height / 2) return;
+        if (mSurfaces.size() >= 128) mSurfaces.clear();
+        found = mSurfaces.emplace(*guest, Surface{}).first;
+        found->second.Width = texture.Width; found->second.Height = texture.Height;
+    }
     auto& surface = found->second;
-    if (surface.Width != texture.Width || surface.Height != texture.Height ||
-        native.size() != static_cast<std::size_t>(surface.Width) * surface.Height / 2) return;
+    if (native.size() != std::size_t(texture.Width) * texture.Height / 2) return;
+    if (surface.Width != texture.Width || surface.Height != texture.Height) {
+        // The address now holds a sheet of another size.
+        if (!texture.Width || !texture.Height || texture.Width % 8 || texture.Height % 8) return;
+        surface = {};
+        surface.Width = texture.Width; surface.Height = texture.Height;
+    }
     if (surface.Dirty || surface.LastNative.size() != native.size() ||
         !std::equal(native.begin(), native.end(), surface.LastNative.begin())) {
         surface.Encoded.reset();
+        RecogniseLetters(surface, native);
         std::vector<const Placement*> valid;
         std::uint32_t density = 0;
         for (const auto& p : surface.Placements) {
@@ -198,9 +274,13 @@ void NativeHdFontRuntime::Resolve(const Oot3dPicaPhysicalMemoryView& memory,
         if (!valid.empty() && static_cast<std::uint64_t>(surface.Width) * surface.Height * density * density / 2 <= kMaxFontBytes) {
             const auto hdWidth = surface.Width * density, hdHeight = surface.Height * density;
             auto encoded = std::make_shared<std::vector<std::uint8_t>>(hdWidth * hdHeight / 2, 0);
-            for (std::uint32_t y = 0; y < hdHeight; ++y)
-                for (std::uint32_t x = 0; x < hdWidth; ++x)
-                    WriteA4(*encoded, Pixel(x, y, hdWidth), ReadA4(native, Pixel(x / density, y / density, surface.Width)));
+            for (std::uint32_t y = 0; y < surface.Height; ++y)
+                for (std::uint32_t x = 0; x < surface.Width; ++x) {
+                    const auto value = ReadA4(native, Pixel(x, y, surface.Width));
+                    if (value == 0U) continue;
+                    for (std::uint32_t i = 0; i < density * density; ++i)
+                        WriteA4(*encoded, Pixel(x * density + i % density, y * density + i / density, hdWidth), value);
+                }
             for (const auto* p : valid) {
                 const auto& font = mFonts[p->FontIndex];
                 const auto glyph = font.Coverage.Glyph(p->Offset);

@@ -165,7 +165,7 @@ GraphicsPresetLibrary GraphicsPresetLibrary::Deserialize(const nlohmann::json& b
         return library;
     }
     if (version->get<uint64_t>() > kGraphicsPresetLibrarySchemaVersion) {
-        library.mReadOnlyReason = "The graphics presets were saved by a newer version of TriAevum.";
+        library.mReadOnlyReason = "The graphics presets were saved by a newer version of Hourwood.";
         report("GraphicsPresets: " + library.mReadOnlyReason);
         return library;
     }

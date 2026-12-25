@@ -3,6 +3,7 @@
 // Shared declarations of the A32 window host (oot3d_native_a32_window.cpp) and its topic files:
 // title addresses, the dispatch and projection state, and the functions the window calls.
 
+#include "oot3d_message_layout.h"
 #include "oot3d_native_a32_window.h"
 #include "oot3d_dev_free_camera.h"
 #include "oot3d_in_game_menu.h"
@@ -707,6 +708,12 @@ struct NativeCandidateDispatchState {
   // own triangle is not drawn (its visibility byte cleared for the window's
   // draw and restored after it).
   bool TopScreenSuppressTextboxIcon = false;
+  // The painted message box: smaller, its lines centred.
+  bool PaintedMessages = false;
+  // Nothing of the scene can be seen (a cinematic is being skipped).
+  bool SceneHidden = false;
+  std::uint32_t HiddenDraws = 0U;
+  Oot3dNativeGame::MessageLayout MessageLayout;
   uint32_t TopScreenTextboxIconRestoreAddress = 0U;
   uint8_t TopScreenTextboxIconRestoreValue = 0U;
   Oot3dNativeGame::TopScreenRendererVisibilityRouteState

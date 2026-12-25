@@ -79,6 +79,14 @@ std::uint32_t Fast3dUiRenderBackend::CreateUiTexture(
     return textureId;
 }
 
+bool Fast3dUiRenderBackend::UpdateUiTexture(
+    std::uint32_t textureId, std::span<const std::uint8_t> rgba8,
+    std::uint16_t width, std::uint16_t height) {
+    return textureId != 0U && width != 0U && height != 0U &&
+           rgba8.size() == static_cast<std::size_t>(width) * height * 4U &&
+           rendering_api_.StreamTexture(textureId, rgba8.data(), width, height);
+}
+
 void Fast3dUiRenderBackend::DeleteUiTexture(
     std::uint32_t textureId) noexcept {
     if (textureId != 0U) {

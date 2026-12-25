@@ -302,8 +302,8 @@ GfxRenderingAPIVulkan::NativePicaGeometryPlacement GfxRenderingAPIVulkan::PlaceN
                 mNriInterop.ForgetBuffer(buffer.Buffer);
             }
             DestroyBuffer(buffer);
-            buffer = CreateBuffer(payloadSize, VK_BUFFER_USAGE_VERTEX_BUFFER_BIT | VK_BUFFER_USAGE_INDEX_BUFFER_BIT,
-                                  VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT, true);
+            buffer = CreateSharedHostBuffer(
+                payloadSize, VK_BUFFER_USAGE_VERTEX_BUFFER_BIT | VK_BUFFER_USAGE_INDEX_BUFFER_BIT);
             cached.ContentVersions[mCurrentFrame] = 0U;
             cached.StructuralSignatures[mCurrentFrame] = 0U;
         }
@@ -2406,6 +2406,12 @@ bool GfxRenderingAPIVulkan::SubmitPicaDraw(
                 counters.UberToonDraws += decisions.Has(Extension::PicaEffectDecisions::Toon) ? 1U : 0U;
             }
         }
+        if (selectedPipeline == nullptr && mPreparationQueue && mWorldArrival.Passes != 0U &&
+            mFrameCounter < mWorldArrival.ExpiresFrame && sceneDraw && grassPerspectiveProjection &&
+            draw.Composition.Layer != Renderer3ds::PicaCompositionLayer::Ui) {
+            ++mWorldArrival.DeferredDraws;
+            return true;
+        }
         if (selectedPipeline == nullptr) {
             const auto completionStart = std::chrono::steady_clock::now();
             AdoptNativePicaProgram(shaderIt->second, true);
@@ -3063,7 +3069,7 @@ bool GfxRenderingAPIVulkan::SubmitPicaDraw(
             draw.ViewportX <= 0.0F && draw.ViewportY <= 0.0F &&
             viewportRight >= static_cast<float>(draw.FramebufferWidth) &&
             viewportBottom >= static_cast<float>(draw.FramebufferHeight);
-        const bool wholeTargetUi =
+        const bool wholeTargetUi = !draw.UiFramePlaced &&
             draw.CompositionDomain == Renderer3ds::PicaCompositionDomain::Ui &&
             frameContent.CoversWholeTarget &&
             mPicaSceneFrame.HasSceneDrawOnColorTarget(

@@ -2245,13 +2245,6 @@ int main(int argc, char** argv) try {
         size = ImVec2(760, 2600);
         Frame();
         Frame(true);
-#ifdef ENABLE_OOT3D_IMMERSE
-        // Only a build with the separately licensed module exposes its credit.
-        Check(loggedPanelText.find("iMMERSE by Pascal Gilcher") != std::string::npos &&
-                  loggedPanelText.find("all rights reserved") != std::string::npos &&
-                  loggedPanelText.find("Licence exception") != std::string::npos,
-              "Ambient Occlusion lacks the MXAO credit and licence exception");
-#endif
         size = pageSize;
         Click("Materials");
         for (const char* section : {"Texture packs", "Material editor", "Reflection materials"}) Find(section);
@@ -2349,7 +2342,7 @@ int main(int argc, char** argv) try {
     }
     Select("Graphics preset", "Enhanced");
     Check(runtime.Snapshot().Preset == GraphicsPreset::Enhanced &&
-              runtime.Snapshot().Effects.AmbientOcclusion == AmbientOcclusionMode::Mxao &&
+              runtime.Snapshot().Effects.AmbientOcclusion == AmbientOcclusionMode::Cacao &&
               runtime.Snapshot().Effects.MxaoNormals == MxaoNormalSource::Geometry &&
               runtime.Snapshot().TexturePacks.Azahar.LoadCustomTextures &&
               runtime.Snapshot().TexturePacks.Azahar.LoadDirectory == "pack",
@@ -2375,7 +2368,7 @@ int main(int argc, char** argv) try {
         const auto mobile = runtime.Snapshot();
         Check(mobile.Preset == GraphicsPreset::EnhancedForMobile && mobile.FrameRate == FrameRateMode::Original30 &&
                   mobile.InternalResolutionScale == 0.8F && mobile.Grass.MaxInstancesPerRoom == 400000U &&
-                  !mobile.Effects.WaterReflections && mobile.Effects.AmbientOcclusion == AmbientOcclusionMode::Mxao &&
+                  !mobile.Effects.WaterReflections && mobile.Effects.AmbientOcclusion == AmbientOcclusionMode::Cacao &&
                   mobile.TexturePacks.Azahar.LoadDirectory == "pack",
               "Enhanced for Mobile is not the mobile profile or replaced host-owned state");
         Check(store->Stores > savesBefore && store->Root["Graphics"]["Preset"] == "EnhancedForMobile",
@@ -2684,98 +2677,25 @@ int main(int argc, char** argv) try {
               runtime.Snapshot().Effects.AoHorizonAngleThreshold == 0.12F &&
               runtime.Snapshot().Effects.AoBlurPassCount == 5,
           "original CACAO controls did not apply");
-#ifdef ENABLE_OOT3D_IMMERSE
-    // The MXAO controls belong to the iMMERSE module (fast/immerse/mxao_settings_panel.cpp).
-    Select("Ambient occlusion", "iMMERSE MXAO");
-    Select("MXAO quality", "High");
-    Select("MXAO method", "Solid angle");
-    EditScalar("MXAO radius", "2.5");
-    EditScalar("MXAO amount", "1.5");
-    EditScalar("MXAO filter quality", "2");
-    const auto mxao = runtime.Snapshot().Effects;
-    Check(mxao.AmbientOcclusion == AmbientOcclusionMode::Mxao && mxao.MxaoQuality == 2 &&
-              mxao.MxaoMethod == MxaoEstimator::SolidAngle && mxao.AoRadius == 2.5F && mxao.AoStrength == 1.5F &&
-              mxao.MxaoFilter == 2 && mxao.AoHorizonAngleThreshold == 0.12F,
-          "MXAO controls did not apply or disturbed the CACAO controls");
-    Click("MXAO temporal accumulation");
-    Check(runtime.Snapshot().Effects.MxaoTemporal && runtime.Snapshot().Effects.MxaoQuality == 2 &&
-              runtime.Snapshot().Effects.MxaoFilter == 2,
-          "MXAO temporal accumulation did not apply or disturbed the MXAO controls");
-    // The original's remaining options and the debug views.
-    Select("MXAO quality", "IDGAF");
-    Select("MXAO shading rate", "Quarter rate");
-    Select("MXAO normals", "Renderer normals");
-    Click("Increase radius with distance");
-    EditScalar("MXAO sample radius", "4");
-    Click("Original fade");
-    EditScalar("Fade out distance", "0.5");
-    Select("MXAO debug view", "Normal disagreement");
-    {
-        const auto options = runtime.Snapshot().Effects;
-        Check(options.MxaoQuality == 6 && options.MxaoShadingRate == 2 &&
-                  options.MxaoNormals == MxaoNormalSource::Renderer && options.MxaoRadiusGrowsWithDistance &&
-                  options.MxaoScreenRadius == 4.0F && options.MxaoOriginalFade && options.MxaoFadeDistance == 0.5F &&
-                  options.MxaoDebug == MxaoDebugView::NormalDisagreement && options.AoRadius == 2.5F &&
-                  options.MxaoTemporal,
-              "the original MXAO options did not apply or disturbed the other MXAO controls");
-    }
-    // Face normals and the views that compare them.
-    Select("MXAO normals", "Face normals");
-    Select("MXAO debug view", "Face vs depth normals");
-    Check(runtime.Snapshot().Effects.MxaoNormals == MxaoNormalSource::Geometry &&
-              runtime.Snapshot().Effects.MxaoDebug == MxaoDebugView::FaceDisagreement,
-          "MXAO face normals or their debug view did not apply");
-    Select("MXAO debug view", "Face normals");
-    Check(runtime.Snapshot().Effects.MxaoDebug == MxaoDebugView::FaceNormals,
-          "the MXAO face normal view did not apply");
-    Select("MXAO debug view", "Off");
-    Click("Original fade");
-    Click("Increase radius with distance");
-    Select("MXAO normals", "From depth (original)");
-    Check(runtime.Snapshot().Effects.MxaoNormals == MxaoNormalSource::Depth, "MXAO depth normals cannot be selected");
-    Select("MXAO normals", "Face normals");
-    Select("MXAO shading rate", "Full rate");
-    Select("MXAO quality", "High");
-    {
-        const auto restored = runtime.Snapshot().Effects;
-        Check(restored.MxaoDebug == MxaoDebugView::Off, "the MXAO debug view cannot be turned off");
-        Check(restored.MxaoNormals == MxaoNormalSource::Geometry, "MXAO face normals cannot be restored");
-        Check(!restored.MxaoRadiusGrowsWithDistance, "MXAO increase radius with distance cannot be cleared");
-        Check(!restored.MxaoOriginalFade, "the MXAO original fade cannot be cleared");
-        Check(restored.MxaoShadingRate == 0, "the MXAO full shading rate cannot be restored");
-    }
-    Select("AO texture relief", "Strong");
-    Check(runtime.Snapshot().Effects.AoRelief == AoTextureRelief::Strong &&
-              runtime.Snapshot().Effects.MxaoQuality == 2,
-          "AO texture relief did not apply or disturbed the MXAO controls");
-#endif
     Select("Ambient occlusion", "Multiscale GTAO");
     Select("AO texture relief", "Subtle");
     Check(runtime.Snapshot().Effects.AoRelief == AoTextureRelief::Subtle &&
               runtime.Snapshot().Effects.AmbientOcclusion == AmbientOcclusionMode::Gtao,
           "AO texture relief is not shared by the AO providers");
     Select("AO texture relief", "Off");
-#ifdef ENABLE_OOT3D_IMMERSE
-    Select("Ambient occlusion", "iMMERSE MXAO");
-    Check(runtime.Snapshot().Effects.AoRelief == AoTextureRelief::Off && runtime.Snapshot().Effects.MxaoTemporal,
-          "cannot disable AO texture relief, or another provider dropped MXAO accumulation");
-#endif
-    runtime.SetCapability(GraphicsCapability::ImmerseMxao, false, "provider unavailable");
-    Frame();
-#ifdef ENABLE_OOT3D_IMMERSE
-    // A selected provider that is not available (the iMMERSE module is not
-    // installed) renders Off; the preference stays.
-    Check(runtime.Snapshot().Effects.AmbientOcclusion == AmbientOcclusionMode::Mxao &&
-              runtime.SnapshotForRendering().Value.Effects.AmbientOcclusion == AmbientOcclusionMode::Off,
-          "an unavailable MXAO is rendered, or its preference was dropped");
-#endif
-    Select("Ambient occlusion", "Off");
-    Click("Ambient occlusion");
-    Check(Find("iMMERSE MXAO").Disabled && !Find("Multiscale GTAO").Disabled,
-          "MXAO capability incorrectly disabled GTAO or allowed unsupported MXAO");
-    Click("Off");
-    runtime.SetCapability(GraphicsCapability::ImmerseMxao, true);
-    Frame();
+    // Settings saved with MXAO, which is not part of Hourwood, render CACAO.
+    {
+        auto saved = runtime.Snapshot();
+        const auto before = saved;
+        saved.Effects.AmbientOcclusion = AmbientOcclusionMode::Mxao;
+        runtime.SetCapability(GraphicsCapability::ImmerseMxao, false, "not part of Hourwood");
+        runtime.Apply(saved);
+        Frame();
+        Check(runtime.SnapshotForRendering().Value.Effects.AmbientOcclusion == AmbientOcclusionMode::Cacao,
+              "settings saved with MXAO do not render CACAO");
+        runtime.Apply(before);
+        Frame();
+    }
     runtime.SetCapability(GraphicsCapability::FidelityFxCacao, false, "provider unavailable");
     Frame();
     Select("Ambient occlusion", "Off");

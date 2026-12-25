@@ -21,6 +21,55 @@ There is no separate TopScreen input channel. ZL/ZR use Extra HID button bits
 and freecam consumes the canonical C-Stick sample. Standard HID transport
 masks Extra HID bits before publishing the original shared-memory structure.
 
+## Modern controls
+
+`modern_controls` in the TopScreen settings (default on; Controls > Camera
+"Modern controls") gives the right stick to the camera and leaves one item
+button. It has no effect with the touch layout. The host maps the pad before
+the game reads it (`titles/oot3d/topscreen/oot3d_play_ui_runtime.*`):
+
+| Game control | Does |
+|---|---|
+| ZL | target and shield |
+| ZR | uses the item |
+| L, R | held: the item bar; tapped: the item held before |
+| A | jump, not with a target or the shield up; the console's A where Link cannot (in water, riding, climbing, around an enemy) |
+| B | what the word at the top says: talk, open, grab, throw; without a word, roll; held on, sprint (`roll_dash`) |
+| X | sword |
+| Y | puts away |
+| Right stick | camera |
+| Select / Start | map / pause menu (Collection, Equipment, Items, System; System shows these controls on a picture of the pad, or as a list with a keyboard) |
+
+While the pause menu is open the music sinks to about a third, through a volume
+layer of the game's own table that the game leaves unused. Its save and map
+pages keep their own level.
+
+While the ocarina is played its notes are the game's own, and ZL opens the song
+sheet. The item is written to the save's I slot; the HUD reads it back from
+there. It is also written to the save's item page of Link's age, from which the
+game fills the buttons again in each new area.
+
+A direction of the cross set to boots or tunics changes to the next one when
+tapped; held, it shows all of them: either stick, L or R choose, letting go
+puts on, B cancels.
+
+The bow is one item in the bar. X shows its arrows below it: left and right
+choose, X or B go back to the bar, letting go of the bar's button takes the bow
+with that arrow. It keeps the arrow until another is chosen.
+
+A jumps through the function the game uses where the ground ends, with its
+animations, its voice and, running, its height; that jump still happens by
+itself. B calls the game's own roll. Both need one of the actions from which the
+game lets Link roll, and wait up to eight refreshes for it. ZL puts the target
+before the shield, which alone would make Link crouch, and lowers the shield for
+a swing or an item.
+
+The world map fills the picture alone. A dungeon's map keeps its floors and
+keys beside it, and its lowest strip names the keys that work there. L, R and
+touch do not leave the map.
+
+`oot3d_play_ui` knows no guest memory and has its own tests.
+
 The F1 `Controls` tab edits this model. Renderer code only hosts a generic
 `GraphicsSettingsPanelTab`; it has no knowledge of game actions or SDL.
 Edits are previewed immediately. `Apply and save` only adds persistence; it is

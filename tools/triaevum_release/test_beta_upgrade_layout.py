@@ -2,7 +2,7 @@
 
 beta.1.2 installed the game as the root TriAevum.exe with
 data/TriAevum.launch.json. From beta.2 the installed executable takes the
-product name (Echoes_of_Time.exe) and the launch profile is named after it.
+product name (Hourwood.exe) and the launch profile is named after it.
 The Rust Forge test forge-core/tests/update.rs
 (a_beta_1_2_installation_updates_in_place_to_the_product_executable) covers
 the full signed update; this covers the shared Python release layer.
@@ -49,13 +49,13 @@ class BetaUpgradeLayoutTests(unittest.TestCase):
     def test_names_of_the_two_layouts(self) -> None:
         self.assertEqual(LEGACY_WINDOWS_RUNTIME, "TriAevum.exe")
         self.assertEqual(LEGACY_LAUNCH_PROFILE, "TriAevum.launch.json")
-        self.assertEqual(WINDOWS.installed_runtime, "Echoes_of_Time.exe")
-        self.assertEqual(launch_profile_name(WINDOWS), "Echoes_of_Time.launch.json")
+        self.assertEqual(WINDOWS.installed_runtime, "Hourwood.exe")
+        self.assertEqual(launch_profile_name(WINDOWS), "Hourwood.launch.json")
 
     def test_beta_1_2_layout_takes_the_product_executable_and_keeps_user_files(self) -> None:
         beta_1_2_installation(self.root)
         installed = place_installed_runtime(self.root, WINDOWS)
-        self.assertEqual(installed, self.root / "Echoes_of_Time.exe")
+        self.assertEqual(installed, self.root / "Hourwood.exe")
         self.assertEqual(installed.read_bytes(), b"beta.2 runtime")
         self.assertFalse((self.root / LEGACY_WINDOWS_RUNTIME).exists(), "the legacy TriAevum.exe is removed")
         self.assertFalse((self.root / WINDOWS.runtime).exists(), "the packaged runtime moved to the root")
@@ -65,7 +65,7 @@ class BetaUpgradeLayoutTests(unittest.TestCase):
         # writes the profile named after the product executable.
         self.assertTrue((self.root / "data" / LEGACY_LAUNCH_PROFILE).is_file())
         names = sorted(path.name for path in self.root.iterdir())
-        self.assertEqual(names, ["Echoes_of_Time.exe", "data", "runtime"])
+        self.assertEqual(names, ["Hourwood.exe", "data", "runtime"])
         # A second activation of the same package changes nothing.
         self.assertEqual(place_installed_runtime(self.root, WINDOWS), installed)
         self.assertEqual(installed.read_bytes(), b"beta.2 runtime")
@@ -89,7 +89,7 @@ class BetaUpgradeLayoutTests(unittest.TestCase):
         (self.root / WINDOWS.runtime).unlink()
         place_installed_runtime(self.root, WINDOWS)
         self.assertEqual((self.root / LEGACY_WINDOWS_RUNTIME).read_bytes(), b"beta.1.2 runtime")
-        self.assertFalse((self.root / "Echoes_of_Time.exe").exists())
+        self.assertFalse((self.root / "Hourwood.exe").exists())
         # Linux never removes a file called TriAevum.exe: the rename is Windows only.
         linux = self.root / "linux"
         linux.mkdir()

@@ -271,9 +271,9 @@ void TestPointer() {
         draw();
     };
     draw();
-    // Two tabs, three focusable rows and the close hint; the choice list and
-    // the number arrows appear only with such a row focused.
-    Expect(model.CurrentLayout().Regions.size() == 6, "the drawn frame lays out its targets");
+    // Two tabs, three focusable rows, the arrows of the focused one and
+    // Resume; the choice list appears only once it is opened.
+    Expect(model.CurrentLayout().Regions.size() == 8, "the drawn frame lays out its targets");
     Expect(std::none_of(model.CurrentLayout().Regions.begin(), model.CurrentLayout().Regions.end(),
                         [](const auto& r) { return r.Kind == HitKind::Row && r.Index == 0; }),
            "a heading is not a target");
@@ -296,6 +296,11 @@ void TestPointer() {
     Expect(model.ChoiceIndex() == 3, "hovering a value moves the list cursor");
     click(HitKind::Choice, 3);
     Expect(store.Choice == 3 && model.FocusPane() == Pane::Rows, "clicking a value applies it and closes the list");
+    click(HitKind::NumberUp, 0);
+    Expect(store.Choice == 0, "the arrows step a choice row too");
+    click(HitKind::NumberDown, 0);
+    Expect(store.Choice == 3, "and back");
+    click(HitKind::Row, 2);
     click(HitKind::Choice, 2);
     Expect(store.Choice == 3 && model.StatusIsError(), "an unavailable value is refused by the click too");
     // Number arrows step and repeat while held; a click on the number row only focuses it.
@@ -404,7 +409,7 @@ void TestFonts() {
         Expect(MeasureText(font, 4.0F, "ab", true) == MeasureText(font, 4.0F, "AB"), "uppercase measure");
     }
     // The menu's symbols (‹ › • … and the arrows) are glyphs both atlases
-    // hold, never the .notdef box of a code point Fira Sans lacks.
+    // hold, never the .notdef box of a code point Alegreya Sans lacks.
     for (const auto* atlas : {&Oot3dNativeGame::MenuFontData::kBodyAtlas, &Oot3dNativeGame::MenuFontData::kHeadingAtlas}) {
         for (const std::uint32_t codepoint : {0x2039U, 0x203AU, 0x2022U, 0x2026U, 0x2190U, 0x2192U}) {
             const bool present = std::any_of(atlas->Glyphs.begin(), atlas->Glyphs.end(),
@@ -465,7 +470,7 @@ void TestPresentation() {
                    primitive.destination.x + primitive.destination.width <= 1280.0F / 3.0F + 0.5F &&
                    primitive.destination.y + primitive.destination.height <= 240.5F,
                "inside the canvas");
-        if (primitive.texture.semantic_name.empty()) {
+        if (primitive.texture.semantic_name.empty() || primitive.texture.semantic_name == kMenuArtTexture) {
             ++solid;
         } else {
             Expect(MenuFontTextureProvider::IsMenuTexture(primitive.texture.semantic_name), "text uses the menu fonts");
@@ -474,11 +479,19 @@ void TestPresentation() {
     }
     Expect(text > 20 && solid > 5, "text and panels");
     Expect(model.ScrollOffset() == 0, "no scroll for a short tab");
-    // The right pane shows the choice list when a choice row is focused.
+    // Confirm on a choice row opens its list beside the column.
     Tap(model, &Input::Down);
     output.clear();
+    const auto closed = AppendMenuPresentation(model, 1280.0F / 3.0F, 240.0F, output);
+    Tap(model, &Input::Confirm);
+    output.clear();
     const auto withChoices = AppendMenuPresentation(model, 1280.0F / 3.0F, 240.0F, output);
-    Expect(withChoices > count, "choice rows add their list");
+    Expect(withChoices > closed, "an open choice row adds its list");
+    const auto column = MenuColumn(1280.0F / 3.0F, 240.0F, Metrics{});
+    for (const auto& region : model.CurrentLayout().Regions) {
+        const bool beside = region.Area.X >= column.x + column.width;
+        Expect(beside == (region.Kind == HitKind::Choice), "the list lies beside the column, everything else in it");
+    }
     Modal modal;
     modal.Title = "Keep display settings?";
     modal.Lines = {"Reverting in 9 seconds"};

@@ -141,18 +141,58 @@ void RunNativeFrameRateTests() {
             "native 30 Hz diagnostic mode enabled visual interpolation");
     }
 
-    ExpectNear(
-        Oot3dNativeGame::ResolveDelayedVisualSampleAlpha(true, 1.0F), 0.0,
-        "new visual frame must begin at the previous logical sample");
-    ExpectNear(
-        Oot3dNativeGame::ResolveDelayedVisualSampleAlpha(false, 0.5F), 0.5,
-        "repeated visual frame did not advance the delayed transition");
-    ExpectNear(
-        Oot3dNativeGame::ResolveDelayedVisualSampleAlpha(false, -1.0F), 0.0,
-        "delayed visual interpolation did not clamp its lower bound");
-    ExpectNear(
-        Oot3dNativeGame::ResolveDelayedVisualSampleAlpha(false, 2.0F), 1.0,
-        "delayed visual interpolation did not clamp its upper bound");
+    // What moves goes forward by the same step in every presented frame,
+    // however the game's frames lie against the presentation.
+    for (uint32_t offset = 0; offset < 8U; ++offset) {
+        Oot3dNativeGame::NativeVisualTransitionClock clock;
+        double last = 0.0;
+        int frame = 0;
+        for (uint32_t presented = 0; presented < 400U; ++presented) {
+            clock.Elapse(1.0 / 240.0);
+            if (presented % 8U == offset) {
+                clock.BeginTransition();
+                ++frame;
+            }
+            const double shown = frame + static_cast<double>(clock.Alpha());
+            // A late first frame fades out in small parts, then motion is even.
+            const double uneven = std::abs(shown - last - 0.125);
+            if (presented > 40U && uneven > (presented > 200U ? 1.0e-3 : 0.03))
+                throw std::runtime_error("motion is uneven at 240 Hz");
+            last = shown;
+        }
+    }
+    {
+        // Frames a presentation early or late never send motion back, and it
+        // goes on evenly afterwards. A slower scene stays even as well.
+        Oot3dNativeGame::NativeVisualTransitionClock clock;
+        constexpr std::array<uint32_t, 8> kGaps{8U, 9U, 7U, 8U, 8U, 10U, 6U, 8U};
+        double last = -1.0;
+        int frame = 0;
+        const auto show = [&](uint32_t gap, bool even) {
+            for (uint32_t step = 0; step < gap; ++step) {
+                clock.Elapse(1.0 / 240.0);
+                if (step + 1U == gap) {
+                    clock.BeginTransition();
+                    ++frame;
+                }
+                const double shown = frame + static_cast<double>(clock.Alpha());
+                if (shown + 1.0e-6 < last || (even && std::abs(shown - last - 1.0 / gap) > 0.02))
+                    throw std::runtime_error("motion went back or stumbled");
+                last = shown;
+            }
+        };
+        for (int round = 0; round < 20; ++round)
+            for (const auto gap : kGaps) show(gap, false);
+        for (int settle = 0; settle < 24; ++settle) show(8U, settle > 16);
+        for (int settle = 0; settle < 24; ++settle) show(12U, settle > 16);
+        const float held = clock.Alpha();
+        clock.Elapse(0.0);
+        ExpectNear(clock.Alpha(), held, "a held game moved on");
+        clock.Elapse(0.8);
+        ExpectNear(clock.Alpha(), 1.0, "a stall ran past the newest frame");
+        clock.BeginTransition();
+        ExpectNear(clock.Alpha(), 0.0, "a stall was caught up with a jump");
+    }
 
     // Fixed cadences end each transition on the completed source frame.
     Oot3dNativeGame::NativeVisualSampleCadence x2Cadence(2U);
@@ -181,8 +221,10 @@ void RunNativeFrameRateTests() {
     ExpectNear(x3Cadence.Resolve(false, 0.0F), 1.0,
                "fixed cadence mode change retained the old multiplier");
     Oot3dNativeGame::NativeVisualSampleCadence adaptiveCadence(0U);
-    ExpectNear(adaptiveCadence.Resolve(true, 0.7F), 0.0,
-               "adaptive cadence changed its source boundary");
+    ExpectNear(adaptiveCadence.Resolve(true, 0.75F), 0.75,
+               "adaptive cadence left the transition clock");
+    ExpectNear(adaptiveCadence.Resolve(false, 2.0F), 1.0,
+               "adaptive cadence went past the newest frame");
 
     const auto native60 =
         Oot3dNativeGame::ResolveNativeFrameRateContract(

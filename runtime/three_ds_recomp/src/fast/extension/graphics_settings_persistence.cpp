@@ -99,6 +99,7 @@ constexpr EnumNames<FrameRateMode> kFrameRateNames{
     {FrameRateMode::Original30, "Original30"},
     {FrameRateMode::Interpolated2x, "Interpolated2x"},
     {FrameRateMode::Interpolated3x, "Interpolated3x"},
+    {FrameRateMode::Interpolated4x, "Interpolated4x"},
     {FrameRateMode::Uncapped, "Uncapped"},
     {FrameRateMode::Interpolated2x, "Fixed60"},
 };
@@ -1304,7 +1305,7 @@ std::string_view EnhancedPresetDocument() noexcept {
       "FadeOutFrom": 0.0,
       "FadeOutTo": 3000.0,
       "HorizonAngleThreshold": 0.05999999865889549,
-      "Mode": "MXAO",
+      "Mode": "CACAO",
       "Mxao": {
         "FadeDistance": 0.35899999737739563,
         "Filter": 2,
@@ -1322,7 +1323,7 @@ std::string_view EnhancedPresetDocument() noexcept {
       "ShadowClamp": 0.9800000190734863,
       "ShadowPower": 1.5,
       "Sharpness": 0.9800000190734863,
-      "Strength": 1.0,
+      "Strength": 0.6000000238418579,
       "TextureRelief": "Off"
     },
     "DirectionalShadows": {

@@ -410,7 +410,7 @@ ButtonGlyph GamepadButtonGlyph(PromptSet set, GamepadButton button) {
         case PromptSet::Xbox:
         case PromptSet::SteamDeck: return button_("View");
         case PromptSet::PlayStation: return button_("Create");
-        case PromptSet::Nintendo: return button_("\xE2\x88\x92"); // minus sign
+        case PromptSet::Nintendo: return button_("\xE2\x80\x93"); // the font's en dash for the minus
         default: return button_("Select");
         }
     case GamepadButton::Start:

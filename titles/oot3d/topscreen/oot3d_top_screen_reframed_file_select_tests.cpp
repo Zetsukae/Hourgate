@@ -148,6 +148,29 @@ void TestSceneKeepsAspect(NativeA32Memory &memory) {
           "Link's viewport does not keep the scene's aspect ratio");
 }
 
+// Link, the logo and the caption do not wait for a finished game.
+void TestSceneIsAlwaysBuilt(NativeA32Memory &memory) {
+  TopScreenReframedFileSelect runtime(memory);
+  auto state = Caller(memory, kReframedFileFinishedReturn);
+  state.r[0] = 0U;
+  Require(Run(runtime, kReframedFileFinishedReturn, state).empty() && state.r[0] == 1U &&
+              state.r[15] == kReframedFileFinishedReturn,
+          "the file scene still depends on a finished game");
+}
+
+void TestNameEntryHidesLink(NativeA32Memory &memory) {
+  TopScreenReframedFileSelect runtime(memory);
+  SetFileSelect(memory, 0U);
+  auto state = Caller(memory, kReframedFileSceneBlock);
+  const auto branches = Run(runtime, kReframedFileSceneBlock, state);
+  Require(branches.size() == 1U && branches[0].Target == 0x00300408U &&
+              state.r[0] == kRoot + 0x180U,
+          "Link was drawn behind the name entry");
+  state = Caller(memory, kReframedFileSceneBlock, false);
+  Require(Run(runtime, kReframedFileSceneBlock, state).empty(),
+          "the other view lost its scene");
+}
+
 void TestLogoSplitAndRestore(NativeA32Memory &memory) {
   TopScreenReframedFileSelect runtime(memory);
   SetFileSelect(memory, 2U);
@@ -207,10 +230,10 @@ void TestCaptionCallbackAndBoards(NativeA32Memory &memory) {
   (void)Run(runtime, kReframedFileTextBlock, text);
   boards = Caller(memory, kReframedFileBoardsBlock);
   const auto composite = Run(runtime, kReframedFileBoardsBlock, boards);
-  Require(composite.size() == 5U && composite[1].Arguments[0] == kPass &&
-              composite[4].Target == 0x004228DCU &&
-              composite[4].Return == kReframedFilePresentationBlock,
-          "a shown caption's board was not composited four times");
+  Require(composite.size() == 4U && composite[1].Arguments[0] == kPass &&
+              composite[3].Target == 0x004228DCU &&
+              composite[3].Return == kReframedFilePresentationBlock,
+          "a shown caption's board was not composited three times");
   // No callback installed: blxne is not taken.
   Write(memory, kRoot + 0x7440U, 0U);
   text = Caller(memory, kReframedFileTextBlock);
@@ -275,6 +298,29 @@ void TestBoardGeometry(NativeA32Memory &memory) {
   Require(ReadF(memory, kPositions) == -1000.0F && ReadF(memory, kPositions + 4U) == -1000.0F,
           "the heading board was shown on the action page");
   Require(Read(memory, kContext + 0x89CU) == 1U, "the caption was not kept on the action page");
+
+  // The chosen file's board is solid: the game draws it half see-through.
+  // Other pieces of the sheet, and a board that is still fading in, keep theirs.
+  constexpr std::uint32_t places = 0x00738000U, colors = 0x0073C000U;
+  for (std::uint32_t index = 0; index < 184U * 8U; ++index) WriteF(memory, places + index * 4U, 0.9F);
+  for (std::uint32_t index = 0; index < 184U * 16U; ++index) WriteF(memory, colors + index * 4U, 0.6F);
+  for (const auto quad : {10U, 11U}) {
+    WriteF(memory, places + quad * 32U, 0.0F);
+    WriteF(memory, places + quad * 32U + 4U, 0.406F);
+    WriteF(memory, places + quad * 32U + 24U, 0.5625F);
+    WriteF(memory, places + quad * 32U + 28U, 0.234F);
+  }
+  WriteF(memory, colors + 11U * 64U + 12U, 0.2F);
+  Write(memory, kBoard + 0x14U, places);
+  Write(memory, kBoard + 0x18U, colors);
+  state = Caller(memory, kReframedFileBoardReturn);
+  state.r[6] = owner;
+  (void)Run(runtime, kReframedFileBoardReturn, state);
+  Require(ReadF(memory, colors + 10U * 64U + 12U) == 1.0F && ReadF(memory, colors + 10U * 64U) == 0.6F,
+          "the chosen board stayed see-through");
+  Require(ReadF(memory, colors + 11U * 64U + 12U) == 0.2F && ReadF(memory, colors + 12U * 64U + 12U) == 0.6F,
+          "a fading board or another piece was made solid");
+  Write(memory, kBoard + 0x14U, 0U);
 
   // Another board size is not the file board.
   Write(memory, kBoard, 183U);
@@ -360,6 +406,8 @@ int main() {
   TestInactiveLeavesNativeCalls(memory);
   TestFinishDrawsInterfaceTwice(memory);
   TestSceneKeepsAspect(memory);
+  TestSceneIsAlwaysBuilt(memory);
+  TestNameEntryHidesLink(memory);
   TestLogoSplitAndRestore(memory);
   TestCaptionCallbackAndBoards(memory);
   TestLeatherSkipped(memory);

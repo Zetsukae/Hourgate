@@ -55,7 +55,7 @@ class WindowsLoaderDiagnosticTests(unittest.TestCase):
 
     def test_the_product_named_game_is_diagnosed(self):
         # Owner decision 2026-11-08: the installed game takes the product name.
-        for name in ("Echoes_of_Time.exe", "Moonfall_Curse.exe"):
+        for name in ("Hourwood.exe", "Moonfall_Curse.exe"):
             code, report = self.probe(import_fixture(["Sleep", "TriAevumMissingExportFixture"]), name)
             self.assertEqual(code, 1)
             self.assertEqual(report["problems"],
@@ -69,7 +69,7 @@ class WindowsLoaderDiagnosticTests(unittest.TestCase):
                 "-Installation", folder, "-Output", str(Path(folder) / "report.json"),
             ], capture_output=True, text=True, timeout=30)
             self.assertNotEqual(result.returncode, 0)
-            self.assertIn("Echoes_of_Time.exe, Moonfall_Curse.exe or TriAevum.exe", result.stderr + result.stdout)
+            self.assertIn("Hourwood.exe, Moonfall_Curse.exe or TriAevum.exe", result.stderr + result.stdout)
 
     def test_missing_export_names_exact_importer_provider_and_symbol(self):
         code, report = self.probe(import_fixture(["Sleep", "TriAevumMissingExportFixture"]))

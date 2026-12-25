@@ -40,7 +40,7 @@ constexpr std::array kHookPcs{
     kReframedFileSceneBlock,  kReframedFileAfterSceneReturn, kReframedFileBoardsBlock,
     kReframedFilePresentationBlock, kReframedFileTextBlock,  kReframedFileLogoCall,
     kMessageBackdropCall,     kMessageDrawCall,              kReframedFileFinishCall,
-    kReframedFileLeatherBlock, kReframedFileBoardReturn};
+    kReframedFileLeatherBlock, kReframedFileBoardReturn, kReframedFileFinishedReturn};
 
 } // namespace
 
@@ -148,6 +148,12 @@ bool TopScreenReframedFileSelect::Begin(std::uint32_t pc,
     if (Read32(kNativeGameMode) != 2U || !UpperView(state)) return false;
     Viewport(0U, 0, 480U, 400);
     mContinue = 0U;
+  } else if (pc == kReframedFileSceneBlock && Read32(kNativeGameMode) == 2U &&
+             !Active(mMemory) && UpperView(state)) {
+    // Name entry covers the middle of the screen: Link would stand behind the
+    // keyboard. The pass goes on without him, as after the call.
+    state.r[0] = state.r[4] + 0x180U;
+    mContinue = 0x00300408U;
   } else {
     if (!Active(mMemory) || !UpperView(state)) return false;
     switch (pc) {
@@ -166,10 +172,10 @@ bool TopScreenReframedFileSelect::Begin(std::uint32_t pc,
     case kReframedFileBoardsBlock:
       // ldr r0, [sp, #0x40]; bl 0x004228DC. The caption board below Link;
       // its translucency is baked into the native texture, so it is
-      // composited four times when shown.
+      // composited three times when shown.
       state.r[0] = Read32(state.r[13] + 0x40U);
       Viewport(56U, 2, 264U, 192);
-      for (int layer = 0; layer < (mGuidanceVisible ? 4 : 1); ++layer)
+      for (int layer = 0; layer < (mGuidanceVisible ? 3 : 1); ++layer)
         Call(kPassStage3, {state.r[0]});
       mContinue = kReframedFilePresentationBlock;
       break;
@@ -328,6 +334,11 @@ bool TopScreenReframedFileSelect::Execute(std::uint32_t pc,
     if (blocksConsumed != nullptr) *blocksConsumed = 1U;
     return true;
   }
+  if (pc == kReframedFileFinishedReturn) {
+    // The native cmp r0, #0 of this block reads the answer.
+    state.r[0] = 1U;
+    return false;
+  }
   if (pc == kReframedFileBoardReturn) {
     // Back from the native 0x002F9A1C regeneration of the board at r6+0x30.
     if (Active(mMemory)) AdjustBoard(Read32(state.r[6] + 0x30U));
@@ -372,6 +383,17 @@ void TopScreenReframedFileSelect::AdjustBoard(std::uint32_t board) {
     if (mTextContext != 0U) Write32(mTextContext + 0x89CU, 1U);
     setNodesVisible(Read32(kFileTextOwners + 7U * 4U), 0.0F);
   }
+  // The game draws the board of the chosen file half see-through, which leaves
+  // the painted wood blue from the sky: a board that is not fading is solid.
+  if (const auto places = Read32(board + 0x14U), colors = Read32(board + 0x18U);
+      fileState >= 4U && places != 0U && colors != 0U)
+    for (std::uint32_t quad = 0U; quad < 122U; ++quad) {
+      const auto at = places + quad * 32U;
+      const float u = ReadF(at), v = ReadF(at + 4U), right = ReadF(at + 24U), bottom = ReadF(at + 28U);
+      if (u != 0.0F || right < 0.55F || right > 0.57F || std::max(v, bottom) > 0.42F || std::min(v, bottom) < 0.22F) continue;
+      for (std::uint32_t corner = 0U; corner < 4U; ++corner)
+        if (const auto alpha = colors + (quad * 4U + corner) * 16U + 12U; ReadF(alpha) >= 0.5F) WriteF(alpha, 1.0F);
+    }
   // Start 124x52 at 60%; Copy and Erase (84x36) at 90% of that.
   constexpr std::array actionX{160.0F, 112.0F, 208.0F};
   constexpr std::array actionY{132.0F, 180.0F, 180.0F};

@@ -24,8 +24,8 @@ if [ -r "$compat/libstdc++.so.6" ]; then
 fi
 # A launch that cannot reach the Forge must say so: a desktop launch that exits
 # silently is indistinguishable from "the application does nothing".
-if [ ! -x "$package/TriAevumForge" ]; then
-    echo "TriAevum: bundled Forge is missing or not executable: $package/TriAevumForge" >&2
+if [ ! -x "$package/HourwoodLauncher" ]; then
+    echo "TriAevum: bundled Forge is missing or not executable: $package/HourwoodLauncher" >&2
     exit 1
 fi
-exec "$package/TriAevumForge" --play "$@"
+exec "$package/HourwoodLauncher" --play "$@"

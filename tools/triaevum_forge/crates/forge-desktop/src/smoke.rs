@@ -38,7 +38,7 @@ use crate::pages::Page;
 use crate::recognition::{heading, Card, RecognizedRom};
 use crate::window::{parse_work_area, SimulatedDisplay, MIN_SIZE};
 
-const USAGE: &str = "Usage: TriAevumForge --gui-smoke --output PATH [--rom PATH] [--timeout SEC] [--work-area WxH] \
+const USAGE: &str = "Usage: HourwoodLauncher --gui-smoke --output PATH [--rom PATH] [--timeout SEC] [--work-area WxH] \
      [--pixels-per-point SCALE] [--screenshot PATH] [--screenshots DIR] [--language CODE]";
 
 #[derive(Clone, Debug, Default)]
@@ -189,6 +189,7 @@ fn apply_screen(app: &mut ForgeApp, screen: &str) {
     app.scroll_top = true;
     (app.failure, app.preparing, app.progress, app.busy, app.page) = (None, None, None, false, Page::Home);
     (app.show_details, app.show_needs, app.show_prepare_again) = (false, false, false);
+    app.open_sections.clear();
     app.notices.clear();
     app.status_note = None;
     app.probe_installed_languages(Vec::new(), None);
@@ -552,6 +553,7 @@ impl Probe {
             }
             Step::Expand => {
                 (app.show_details, app.show_needs, app.show_prepare_again) = (true, true, true);
+                app.open_sections.extend(crate::pages::SECTIONS);
             }
             Step::Measure(screen) => self.measure(screen, app, context),
             Step::ScrollCheck(screen) => {

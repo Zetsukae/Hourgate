@@ -228,5 +228,5 @@ fn unsupported_and_unreadable_roms_are_errors() {
     let other = fixture.rom.with_extension("bin");
     std::fs::write(&other, cartridge(&code())).unwrap();
     let error = fixture.recognize(InstallSource::Rom(other), &FakeRuntime::default()).unwrap_err();
-    assert_eq!(error.message, "Forge accepts decrypted ROMs with .3ds or .cci extension");
+    assert_eq!(error.message, "Hourwood accepts decrypted ROMs with .3ds or .cci extension");
 }

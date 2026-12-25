@@ -353,6 +353,39 @@ std::vector<std::string> UiTexturePackLanguageFolders(uint8_t systemLanguage) {
   }
 }
 
+std::map<std::string, std::vector<uint8_t>>
+ReadGameMenuFiles(const std::filesystem::path &path, uint64_t offset,
+                  uint64_t size, const std::vector<std::string> &folders,
+                  const std::vector<std::string> &names) {
+  RomFsImage image(path, offset, size);
+  std::map<std::string, std::pair<size_t, const RomFsFile *>> best;
+  for (const auto &file : image.Files()) {
+    if (file.Owner != "menu" || !file.Length ||
+        std::find(names.begin(), names.end(), file.Name) == names.end())
+      continue;
+    const auto rank = static_cast<size_t>(
+        std::find(folders.begin(), folders.end(), file.Parent) - folders.begin());
+    const auto known = best.find(file.Name);
+    if (known == best.end() || rank < known->second.first)
+      best[file.Name] = {rank, &file};
+  }
+  std::map<std::string, std::vector<uint8_t>> result;
+  for (const auto &[name, file] : best)
+    result.emplace(name, image.Read(file.second->Payload, file.second->Length));
+  return result;
+}
+
+std::vector<uint8_t> ReadGameFile(const std::filesystem::path &path,
+                                  uint64_t offset, uint64_t size,
+                                  const std::string &directory,
+                                  const std::string &name) {
+  RomFsImage image(path, offset, size);
+  for (const auto &file : image.Files())
+    if (file.Parent == directory && file.Name == name)
+      return image.Read(file.Payload, file.Length);
+  return {};
+}
+
 GameLanguageSettings::GameLanguageSettings(std::filesystem::path path,
                                            std::vector<GameLanguage> available)
     : mPath(std::move(path)), mAvailable(std::move(available)) {

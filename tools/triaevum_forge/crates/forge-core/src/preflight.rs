@@ -150,7 +150,7 @@ pub fn vulkan_loader_warning() -> Option<String> {
     (!forge_native::system::vulkan_loader_present()).then(|| {
         if cfg!(target_os = "macos") {
             return "Warning: the app's Vulkan graphics library could not be loaded. Extract a fresh complete \
-                    TriAevum app before playing. The installation continues."
+                    Hourwood app before playing. The installation continues."
                 .to_string();
         }
         format!(

@@ -36,7 +36,7 @@ use serde_json::Value;
 use crate::active_title::load_active_title;
 use crate::installation::Installation;
 
-const INTERRUPTED: &str = "An activation was interrupted; run Forge again before playing";
+const INTERRUPTED: &str = "An activation was interrupted; run Hourwood again before playing";
 
 /// Python wrapped OSError/ValueError of the lock, placement and spawn steps.
 fn cannot_launch(error: ForgeError) -> ForgeError {
@@ -46,7 +46,7 @@ fn cannot_launch(error: ForgeError) -> ForgeError {
 fn check_journal(installation: &Installation) -> Result<()> {
     // An update between two package versions (UX plan WP-04B play guard).
     if forge_core::update_gate::pending(&installation.layout.activation) {
-        return Err(ForgeError::new(ErrorKind::RecoveryRequired, "An update is in progress; open Forge")
+        return Err(ForgeError::new(ErrorKind::RecoveryRequired, "An update is in progress; open Hourwood")
             .because(forge_base::Reason::InterruptedUpdate));
     }
     if journal_path(&installation.layout.activation, HostOs::current()).exists() {
@@ -56,7 +56,7 @@ fn check_journal(installation: &Installation) -> Result<()> {
     if forge_core::restore::pending_restore(&installation.data_root).is_some() {
         return Err(ForgeError::new(
             ErrorKind::RecoveryRequired,
-            "A restore was interrupted; open Forge before playing",
+            "A restore was interrupted; open Hourwood before playing",
         )
         .because(forge_base::Reason::InterruptedRestore));
     }
@@ -92,10 +92,10 @@ fn launch_runtime_with(installation: &Installation, stderr: Stdio) -> Result<Chi
 fn launch_runtime_locked(installation: &Installation, stderr: Stdio) -> Result<Child> {
     let executable = installation.runtime_path()?;
     if !executable.is_file() {
-        return Err(ForgeError::invalid(format!("TriAevum runtime is missing: {}", executable.display())));
+        return Err(ForgeError::invalid(format!("Hourwood runtime is missing: {}", executable.display())));
     }
     let Some(active) = load_active_title(&installation.active_title_state()) else {
-        return Err(ForgeError::invalid("No valid active title in the selected data folder; run Forge first"));
+        return Err(ForgeError::invalid("No valid active title in the selected data folder; run Hourwood first"));
     };
     let prepared = load_prepared_content(&active.directory, &[], &forge_base::CancelToken::new())?;
     let Some(Value::Object(runtime)) = prepared.state.get("runtime") else {
@@ -268,10 +268,10 @@ mod tests {
         let directory = tempfile::tempdir().unwrap();
         let installation = Installation::at(directory.path()).unwrap();
         let error = launch_runtime(&installation).unwrap_err();
-        assert!(error.message.starts_with("TriAevum runtime is missing: "), "{}", error.message);
+        assert!(error.message.starts_with("Hourwood runtime is missing: "), "{}", error.message);
         std::fs::write(installation.runtime_path().unwrap(), b"").unwrap();
         let error = launch_runtime(&installation).unwrap_err();
-        assert_eq!(error.message, "No valid active title in the selected data folder; run Forge first");
+        assert_eq!(error.message, "No valid active title in the selected data folder; run Hourwood first");
         let journal = journal_path(&installation.layout.activation, HostOs::current());
         std::fs::create_dir_all(journal.parent().unwrap()).unwrap();
         std::fs::write(&journal, b"{}").unwrap();

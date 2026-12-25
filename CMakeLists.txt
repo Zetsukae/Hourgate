@@ -102,7 +102,8 @@ endif()
 # A llvm-mingw cross-build from a Linux host brings its dependencies through
 # its own vcpkg toolchain file and triplet (CMake/TriAevumLlvmMingwToolchain.cmake
 # chainloaded); the automatic Windows-host vcpkg bootstrap is skipped there.
-if (CMAKE_SYSTEM_NAME STREQUAL "Windows" AND NOT (MINGW AND NOT CMAKE_HOST_WIN32))
+if (CMAKE_SYSTEM_NAME STREQUAL "Windows" AND NOT TRIAEVUM_EXTERNAL_VCPKG
+    AND NOT (MINGW AND NOT CMAKE_HOST_WIN32))
     include(CMake/automate-vcpkg.cmake)
 
     set(VCPKG_TRIPLET x64-windows-static)

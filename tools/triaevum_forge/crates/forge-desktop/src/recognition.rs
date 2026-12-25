@@ -147,7 +147,7 @@ mod tests {
         let unreadable = RecognizedRom::from_result(&json!({"label": "G", "languages": null, "language_error": "x"}));
         assert!(unreadable.languages.is_empty());
         assert_eq!((unreadable.chosen(), unreadable.language_error.as_deref()), (None, Some("x")));
-        assert_eq!(heading(&Card::Recognized(rom), &Texts::default()), "ROM recognized: Game (EUR)");
+        assert_eq!(heading(&Card::Recognized(rom), &Texts::default()), "Game found: Game (EUR)");
     }
 
     #[test]

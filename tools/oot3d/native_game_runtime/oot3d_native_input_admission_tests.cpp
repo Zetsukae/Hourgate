@@ -155,6 +155,19 @@ void TestSampleDelayGrowsShrinksAndIsBounded() {
     Expect(delay.DelayMicroseconds() == 0U, "reset kept the delay");
 }
 
+void TestUnpacedPresentationOverlaps() {
+    NativeInputAdmissionController automatic(NativeInputAdmissionMode::Auto);
+    NativeInputAdmissionController on(NativeInputAdmissionMode::On);
+    automatic.SetPaced(false);
+    on.SetPaced(false);
+    for (int index = 0; index < 100; ++index) {
+        Expect(!automatic.BeginFrame(), "auto admitted a frame without pacing");
+        Expect(on.BeginFrame(), "on mode depends on pacing");
+    }
+    automatic.SetPaced(true);
+    Expect(automatic.BeginFrame(), "auto did not admit again once paced");
+}
+
 } // namespace
 
 void RunNativeInputAdmissionTests() {
@@ -162,6 +175,7 @@ void RunNativeInputAdmissionTests() {
     TestAutoKeepsAdmissionWhenFramesFit();
     TestAutoOverlapsHoldsAndProbes();
     TestLuckyProbeBacksOff();
+    TestUnpacedPresentationOverlaps();
     TestSampleDelayGrowsShrinksAndIsBounded();
     TestParse();
 }

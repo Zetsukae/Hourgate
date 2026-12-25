@@ -133,6 +133,7 @@
 #include <unordered_map>
 #include <sstream>
 #include "fast/renderer3ds/pica_rigid_interpolation.h"
+#include "fast/renderer/memory_range_allocator.h"
 
 namespace {
 
@@ -2781,6 +2782,12 @@ TEST(Oot3dPresentationPacing,
     EXPECT_EQ(interpolated3x.TargetRateHz, 90U);
     EXPECT_EQ(interpolated3x.Composition.Interpolation, NativeVisualInterpolationMode::Fixed3x);
     EXPECT_EQ(interpolated3x.Composition.FixedSampleMultiplier, 3U);
+
+    const auto interpolated4x = ResolvePresentationPacingPolicy(FrameRateMode::Interpolated4x);
+    EXPECT_TRUE(interpolated4x.Enabled);
+    EXPECT_EQ(interpolated4x.TargetRateHz, 120U);
+    EXPECT_EQ(interpolated4x.Composition.Interpolation, NativeVisualInterpolationMode::Fixed4x);
+    EXPECT_EQ(interpolated4x.Composition.FixedSampleMultiplier, 4U);
 
     const auto uncapped =
         ResolvePresentationPacingPolicy(FrameRateMode::Uncapped);
@@ -5473,7 +5480,7 @@ TEST(Oot3dGraphicsSettings, EnhancedIsTheCapturedProfileAndToonKeepsItsBase) {
     const auto enhanced = GraphicsSettingsService::Preset(GraphicsPreset::Enhanced);
     EXPECT_EQ(enhanced.Preset, GraphicsPreset::Enhanced);
     EXPECT_EQ(enhanced.Effects.SurfaceLighting, SurfaceLightingMode::PerPixelPbr);
-    EXPECT_EQ(enhanced.Effects.AmbientOcclusion, AmbientOcclusionMode::Mxao);
+    EXPECT_EQ(enhanced.Effects.AmbientOcclusion, AmbientOcclusionMode::Cacao);
     EXPECT_EQ(enhanced.Effects.MxaoNormals, MxaoNormalSource::Geometry);
     EXPECT_EQ(enhanced.Effects.DirectionalShadows.Mode, DirectionalShadowMode::VirtualShadowMaps);
     EXPECT_EQ(enhanced.Effects.PointShadows.Mode, PointShadowMode::CubeMaps);
@@ -6153,9 +6160,13 @@ TEST(Oot3dGraphicsSettings, MxaoRequiresItsProviderAndClampsItsControls) {
     EXPECT_EQ(result.Value.Effects.MxaoMethod, MxaoEstimator::VisibilityBitmask);
     EXPECT_EQ(result.Value.Effects.MxaoQuality, 6U);
     EXPECT_EQ(result.Value.Effects.MxaoFilter, 2U);
+    // Without its module, saved MXAO settings render the closest provider.
     capabilities.Set(GraphicsCapability::ImmerseMxao, false, "provider unavailable");
     result = GraphicsSettingsService::Validate(candidate, capabilities);
-    EXPECT_EQ(result.Value.Effects.AmbientOcclusion, AmbientOcclusionMode::Off);
+    EXPECT_EQ(result.Value.Effects.AmbientOcclusion, AmbientOcclusionMode::Gtao);
+    capabilities.Set(GraphicsCapability::FidelityFxCacao, true);
+    result = GraphicsSettingsService::Validate(candidate, capabilities);
+    EXPECT_EQ(result.Value.Effects.AmbientOcclusion, AmbientOcclusionMode::Cacao);
     EXPECT_TRUE(std::any_of(result.Issues.begin(), result.Issues.end(), [](const auto& issue) {
         return issue.Field == "Graphics.Effects.AO.Mode" && issue.Message == "provider unavailable";
     }));
@@ -8284,6 +8295,29 @@ TEST(Oot3dDirectionalShadowReceiver, PacksTheOlderLayoutOnlyWhileItDissolves) {
 // A model that turns round between two simulated frames: blending the two
 // transforms per element flattens it (the rotation rows shrink towards zero);
 // the flip-aware blend keeps it rigid and turned half way, with exact ends.
+TEST(MemoryRangeAllocator, AlignsReusesAndJoinsRanges) {
+    Fast::Renderer::MemoryRangeAllocator ranges(1024U);
+    const auto first = ranges.Allocate(100U, 1U);
+    const auto second = ranges.Allocate(100U, 256U);
+    const auto third = ranges.Allocate(100U, 1U);
+    ASSERT_TRUE(first && second && third);
+    EXPECT_EQ(*first, 0U);
+    EXPECT_EQ(*second, 256U);
+    // The gap that the alignment left is used, and nothing overlaps.
+    EXPECT_EQ(*third, 100U);
+    EXPECT_FALSE(ranges.Allocate(1024U, 1U));
+    EXPECT_FALSE(ranges.Allocate(0U, 1U));
+    EXPECT_FALSE(ranges.Release(7U));
+    EXPECT_TRUE(ranges.Release(*second));
+    EXPECT_FALSE(ranges.Release(*second));
+    EXPECT_TRUE(ranges.Release(*first));
+    EXPECT_FALSE(ranges.Empty());
+    EXPECT_TRUE(ranges.Release(*third));
+    EXPECT_TRUE(ranges.Empty());
+    EXPECT_EQ(ranges.FreeRanges(), 1U);
+    EXPECT_EQ(ranges.Allocate(1024U, 256U), std::optional<uint64_t>(0U));
+}
+
 TEST(PicaRigidInterpolation, TurningRoundStaysRigidInsteadOfFlattening) {
     using namespace Fast::Renderer3ds;
     const PicaAffineRows facing{{{1.0F, 0.0F, 0.0F, 10.0F}, {0.0F, 1.0F, 0.0F, 2.0F}, {0.0F, 0.0F, 1.0F, -4.0F}}};

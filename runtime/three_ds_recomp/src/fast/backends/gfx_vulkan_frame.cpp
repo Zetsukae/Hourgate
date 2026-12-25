@@ -972,12 +972,21 @@ void GfxRenderingAPIVulkan::StartFrame() {
     }
 }
 
+void GfxRenderingAPIVulkan::CompleteWorldArrivalPreparation() {
+    if (mWorldArrival.DeferredDraws == 0U) return;
+    Renderer3ds::SlowStepScope slowStep("world_arrival");
+    mPreparationQueue->Drain();
+    mWorldArrival.DeferredDraws = 0U;
+    --mWorldArrival.Passes;
+}
+
 void GfxRenderingAPIVulkan::EndFrame() {
     Renderer3ds::SlowStepScope slowStep("end_frame");
     if (!mFrameActive) {
         return;
     }
     StoreDlssFeatureRecord();
+    CompleteWorldArrivalPreparation();
     if (mOot3dShadow2dPassActive) {
         EndOot3dShadow2dDepthEncodePass();
     }

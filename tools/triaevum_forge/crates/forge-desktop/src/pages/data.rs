@@ -13,7 +13,7 @@ use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{channel, Receiver, Sender};
 
-use eframe::egui::{self, Button, Checkbox, Label, RichText, Stroke};
+use eframe::egui::{self, Button, Label, RichText};
 use forge_base::{CancelToken, ForgeError, Operation};
 use forge_core::explain::Explanation;
 use forge_core::inventory::{Backup, Category, EntryKind, Inventory, InventoryRequest, Origin, Platform};
@@ -287,7 +287,7 @@ fn ask_file(app: &mut ForgeApp, save: bool, frame: Option<&eframe::Frame>) {
     if save {
         let stamp = forge_core::backup::stamp_minutes(std::time::SystemTime::now());
         dialog =
-            dialog.set_title(texts.get(Msg::SaveBackupTitle)).set_file_name(format!("TriAevum-backup-{stamp}.zip"));
+            dialog.set_title(texts.get(Msg::SaveBackupTitle)).set_file_name(format!("Hourwood-backup-{stamp}.zip"));
     } else {
         dialog = dialog.set_title(texts.get(Msg::OpenBackupTitle));
     }
@@ -398,7 +398,7 @@ pub fn recover(installation: &Installation) -> forge_base::Result<Option<Value>>
 
 fn heading(app: &ForgeApp, ui: &mut egui::Ui, record: &mut Recorder, name: &'static str, msg: Msg) {
     ui.add_space(8.0);
-    record.add(ui, name, "label", Label::new(RichText::new(app.t(msg)).strong().size(16.0)).wrap());
+    record.add(ui, name, "label", Label::new(RichText::new(app.t(msg)).size(19.0).family(crate::theme::bold()).color(crate::theme::ACCENT)).wrap());
 }
 
 fn line(ui: &mut egui::Ui, record: &mut Recorder, name: &'static str, text: impl Into<RichText>) {
@@ -411,8 +411,7 @@ fn path_line(ui: &mut egui::Ui, record: &mut Recorder, path: &str) {
 
 fn explanation_card(app: &ForgeApp, ui: &mut egui::Ui, record: &mut Recorder, explanation: &Explanation) {
     let color = ui.visuals().error_fg_color;
-    let frame = egui::Frame::group(ui.style()).inner_margin(10.0).stroke(Stroke::new(1.5, color));
-    let response = frame.show(ui, |ui| {
+    let response = crate::theme::slot(ui, Some(color), |ui| {
         ui.set_width(ui.available_width());
         line(ui, record, "data_error_title", RichText::new(app.texts.title(explanation)).strong().color(color));
         line(ui, record, "data_error_cause", app.texts.cause(explanation));
@@ -469,7 +468,7 @@ pub fn show(app: &mut ForgeApp, ui: &mut egui::Ui, record: &mut Recorder, action
     }
     match app.data.outcome.clone() {
         Some(Ok(message)) => {
-            let color = ui.visuals().selection.stroke.color;
+            let color = crate::theme::ACCENT;
             line(ui, record, "data_outcome", RichText::new(message).color(color));
         }
         Some(Err(explanation)) => explanation_card(app, ui, record, &explanation),
@@ -507,33 +506,44 @@ pub fn show(app: &mut ForgeApp, ui: &mut egui::Ui, record: &mut Recorder, action
     if inventory.entry("game_logs").is_some_and(|entry| entry.active && entry.origin == Origin::Legacy) {
         line(ui, record, "data_old_profile", RichText::new(app.t(Msg::DataOldProfileNote)).color(warn));
     }
-    heading(app, ui, record, "data_actions_heading", Msg::DataActionsHeading);
-    ui.horizontal_wrapped(|ui| {
-        let buttons = [
-            ("data_backup", Msg::ButtonBackUp, Panel::Backup),
-            ("data_restore", Msg::ButtonRestore, Panel::Restore),
-            ("data_clear_cache", Msg::ButtonClearCache, Panel::ClearCache),
-            ("data_rebuild", Msg::ButtonRebuild, Panel::Rebuild),
-            ("data_remove", Msg::ButtonRemoveGame, Panel::Remove),
-            ("data_uninstall", Msg::ButtonUninstallHelp, Panel::Uninstall),
-        ];
-        for (name, msg, panel) in buttons {
-            let open = app.data.panel == panel;
-            let enabled = idle || panel == Panel::Uninstall;
-            if record.button(ui, enabled, name, Button::new(app.t(msg)).selected(open)) {
-                actions.push(Action::Data(match panel {
-                    Panel::Restore if !open => DataAction::ChooseRestoreFile,
-                    _ => DataAction::OpenPanel(panel),
-                }));
-            }
+    ui.add_space(8.0);
+    let choices = [
+        ("data_backup", Msg::ButtonBackUp, Msg::BackUpHint, Panel::Backup),
+        ("data_restore", Msg::ButtonRestore, Msg::RestoreHint, Panel::Restore),
+        ("data_clear_cache", Msg::ButtonClearCache, Msg::ClearCacheHint, Panel::ClearCache),
+        ("data_rebuild", Msg::ButtonRebuild, Msg::RebuildHint, Panel::Rebuild),
+        ("data_remove", Msg::ButtonRemoveGame, Msg::RemoveGameHint, Panel::Remove),
+        ("data_uninstall", Msg::ButtonUninstallHelp, Msg::UninstallHint, Panel::Uninstall),
+    ];
+    for (name, title, hint, of) in choices {
+        if of == Panel::ClearCache {
+            ui.add_space(4.0);
+            crate::theme::divider(ui);
+            heading(app, ui, record, "data_actions_heading", Msg::DataActionsHeading);
+            ui.add_space(4.0);
         }
-    });
-    panel(app, ui, record, actions, &inventory, &plan, idle);
+        let open = app.data.panel == of;
+        let enabled = idle || of == Panel::Uninstall;
+        let button = Button::new(app.t(title));
+        if super::choice(ui, record, (name, "data_hint"), (enabled, open), button, app.t(hint)) {
+            actions.push(Action::Data(match of {
+                Panel::Restore if !open => DataAction::ChooseRestoreFile,
+                _ => DataAction::OpenPanel(of),
+            }));
+        }
+        // Its question opens right below the button.
+        if open {
+            panel(app, ui, record, actions, &inventory, &plan, idle);
+            ui.add_space(8.0);
+        }
+    }
 
-    heading(app, ui, record, "data_files_heading", Msg::DataYourFiles);
+    ui.add_space(8.0);
+    if !super::expander(app, ui, record, actions, "data_files", Msg::DataYourFiles) {
+        return;
+    }
     for entry in rows(&inventory) {
-        let frame = egui::Frame::group(ui.style()).inner_margin(8.0);
-        let response = frame.show(ui, |ui| {
+        let response = crate::theme::slot(ui, None, |ui| {
             ui.set_width(ui.available_width());
             let label = app.t(Msg::DataEntryLabel { name: entry.logical_name });
             let size = if entry.present { size_text(&app.texts, entry.size) } else { app.t(Msg::DataNotCreated) };
@@ -587,9 +597,7 @@ fn folders(app: &mut ForgeApp, ui: &mut egui::Ui, record: &mut Recorder, actions
 }
 
 fn panel_frame(ui: &mut egui::Ui, record: &mut Recorder, body: impl FnOnce(&mut egui::Ui, &mut Recorder)) {
-    let accent = ui.visuals().selection.stroke.color;
-    let frame = egui::Frame::group(ui.style()).inner_margin(12.0).stroke(Stroke::new(1.5, accent));
-    let response = frame.show(ui, |ui| {
+    let response = crate::theme::slot(ui, Some(crate::theme::GOLD), |ui| {
         ui.set_width(ui.available_width());
         body(ui, record);
     });
@@ -607,8 +615,7 @@ fn confirm_row(
     ui.add_space(6.0);
     ui.horizontal_wrapped(|ui| {
         if let Some((msg, action, enabled)) = confirm {
-            let fill = ui.visuals().selection.bg_fill;
-            let button = Button::new(RichText::new(texts.get(msg)).strong()).fill(fill);
+            let button = Button::new(RichText::new(texts.get(msg)).family(crate::theme::bold()).color(crate::theme::ON_COLOUR));
             if record.button(ui, enabled, "data_confirm", button) {
                 actions.push(Action::Data(action));
             }
@@ -658,7 +665,7 @@ fn panel(
                     let mut chosen = app.data.chosen.contains(&name);
                     let size = size_text(&texts, item["bytes"].as_u64().unwrap_or(0));
                     let text = format!("{} \u{2014} {size}", label_of(&texts, &name));
-                    let response = ui.add_enabled(idle, Checkbox::new(&mut chosen, text));
+                    let response = crate::theme::tick(ui, idle, &mut chosen, text);
                     record.push("data_optional", "checkbox", &response);
                     if response.changed() {
                         actions.push(Action::Data(DataAction::ToggleOptional(name)));
@@ -880,7 +887,7 @@ pub fn probe(app: &mut ForgeApp, screen: &str) {
                 "touch_preferences": false,
                 "snapshot_folder": text(root.join("data").join("backups")),
             });
-            app.data.restore = Some((PathBuf::from("TriAevum-backup-20261020-1842.zip"), preview));
+            app.data.restore = Some((PathBuf::from("Hourwood-backup-20261020-1842.zip"), preview));
             app.data.panel = Panel::Restore;
         }
         _ => {}
@@ -979,7 +986,7 @@ mod tests {
 
     #[test]
     fn the_probe_pack_path_is_no_build_machine_path() {
-        // release_policy.json marker "[A-Za-z]:[\\\\/]Users[\\\\/]" (TriAevumForge.exe is audited).
+        // release_policy.json marker "[A-Za-z]:[\\\\/]Users[\\\\/]" (HourwoodLauncher.exe is audited).
         let lower = PROBE_PACK_WINDOWS.to_ascii_lowercase().replace('/', "\\");
         assert!(!lower.contains(":\\users\\"), "{PROBE_PACK_WINDOWS}");
         // A space ends the "/home/<user>/" marker's name.

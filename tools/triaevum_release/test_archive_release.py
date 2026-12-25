@@ -38,7 +38,7 @@ class ReleaseArchiveTests(unittest.TestCase):
             second = create_release_archive(package, root / "second.tar.gz")
             self.assertEqual(first["sha256"], second["sha256"])
             with tarfile.open(first["archive"], "r:gz") as archive:
-                for name in ("TriAevum", "TriAevumForge"):
+                for name in ("TriAevum", "HourwoodLauncher"):
                     self.assertEqual(archive.getmember(package.name + "/" + name).mode, 0o755)
                 self.assertEqual(archive.getmember(package.name + "/README.md").mode, 0o644)
                 self.assertTrue(all(m.uid == 0 and m.gid == 0 and m.mtime == 0 for m in archive.getmembers()))

@@ -103,29 +103,10 @@ inline).
 | `_mod_profile_pause.cpp` | Pause inputs, routes and redraws, renderer visibility and fades, pause controller, alternate renderers, child suppression. |
 | `_mod_profile_internal.h` | Verified layout tables and shared helpers. |
 
-## iMMERSE module (`runtime/three_ds_recomp/src/fast/immerse/`)
+## iMMERSE module
 
-MXAO from Pascal Gilcher's iMMERSE is a module under its own licence, not the
-GPL: all rights remain with the author, the original iMMERSE licence applies,
-and TriAevum uses it under the author's explicit permission, granted
-exclusively to the project (`LICENSE.md` in the directory, `LICENSE_SCOPE.md`).
-Everything derived from MXAO lives in that directory and nowhere else.
-
-| File | Contents |
-| --- | --- |
-| `mxao_shader.{h,cpp}`, `mxao_module.cpp` | The ported programs, their NRI execution and the texts of the F1 controls. |
-| `mxao_pass.spvpack`, `mxao_pass_binaries.{h,cpp}` | The precompiled programs. |
-| `immerse.cmake`, `tests/gpu_tests.cmake` | The module library `triaevum_immerse`, GPU tests and `build_immerse_pass_artifacts`. |
-| `README.md`, `LICENSE.md`, `LICENSE-iMMERSE.txt` | The port's documentation, the exception, the original licence. |
-
-The module is a separate shared library (`triaevum_immerse.dll`,
-`libtriaevum_immerse.so`) beside the runtime. TriAevum reaches it only through
-the MIT interface `runtime/three_ds_recomp/module_interface/triaevum/immerse_module.h`:
-`fast/extension/immerse_module_loader.cpp` loads it, `fast/extension/mxao_pass.cpp`
-serves it the renderer's resources and `fast/extension/mxao_settings_panel.cpp`
-draws its controls. It is built with `THREE_DS_RECOMP_ENABLE_IMMERSE` (on with
-NRI); without the library MXAO is unavailable and a configuration selecting it
-renders AO Off.
+Removed in Hourwood; see `THIRD_PARTY_NOTICES.md`. The loader and the MXAO pass that
+uses it stay in `fast/extension/` and find nothing to load.
 
 ## Reading older documents
 

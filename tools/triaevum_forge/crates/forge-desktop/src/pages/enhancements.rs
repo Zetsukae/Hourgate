@@ -13,7 +13,7 @@
 use std::path::PathBuf;
 use std::sync::mpsc::{Receiver, Sender, channel};
 
-use eframe::egui::{self, Button, Checkbox, Label, RichText, Stroke};
+use eframe::egui::{self, Button, Label, RichText};
 use forge_base::CancelToken;
 use forge_core::inventory::InventoryRequest;
 use forge_mods::{ArchiveContract, RomFsMod, Status, UiTexturePack};
@@ -343,9 +343,9 @@ pub fn apply(app: &mut ForgeApp, action: EnhancementsAction, frame: Option<&efra
 // ---- Drawing ----
 
 fn section(ui: &mut egui::Ui, heading: &str, contents: impl FnOnce(&mut egui::Ui)) {
-    egui::Frame::group(ui.style()).inner_margin(12.0).show(ui, |ui| {
+    egui::Frame::new().inner_margin(egui::Margin { bottom: 14, ..Default::default() }).show(ui, |ui| {
         ui.set_width(ui.available_width());
-        ui.label(RichText::new(heading).size(16.0).strong());
+        crate::theme::heading(ui, heading);
         ui.add_space(4.0);
         contents(ui);
     });
@@ -394,7 +394,7 @@ pub fn show(app: &mut ForgeApp, ui: &mut egui::Ui, record: &mut Recorder, action
     }
     match app.enhancements.outcome.clone() {
         Some(Ok(message)) => {
-            let color = ui.visuals().selection.stroke.color;
+            let color = crate::theme::ACCENT;
             line(ui, record, "enhancements_outcome", RichText::new(message).color(color));
         }
         Some(Err(message)) => {
@@ -422,9 +422,13 @@ pub fn show(app: &mut ForgeApp, ui: &mut egui::Ui, record: &mut Recorder, action
     ui.add_space(12.0);
     textures_section(app, ui, record, actions, &status);
     ui.add_space(12.0);
-    custom_romfs_section(app, ui, record, actions, &status);
-    ui.add_space(12.0);
-    downloads_folder(app, ui, record, actions);
+    let open = super::expander(app, ui, record, actions, "experts", Msg::Advanced);
+    if open || app.enhancements.confirm_custom_romfs {
+        ui.add_space(8.0);
+        custom_romfs_section(app, ui, record, actions, &status);
+        ui.add_space(12.0);
+        downloads_folder(app, ui, record, actions);
+    }
 }
 
 fn apply_section(app: &ForgeApp, ui: &mut egui::Ui, record: &mut Recorder, actions: &mut Vec<Action>, status: &Value) {
@@ -446,11 +450,10 @@ fn apply_section(app: &ForgeApp, ui: &mut egui::Ui, record: &mut Recorder, actio
             let text = RichText::new(texts.get(Msg::EnhancementsGameRunning)).color(ui.visuals().warn_fg_color);
             line(ui, record, "apply_running", text);
         }
-        line(ui, record, "apply_body", texts.get(Msg::ApplyBody));
         // Decision 4 (WP-04A): the layout is kept; Apply asks first when it differs.
-        let policy =
-            if status["hud_layout"]["differs"] == true { Msg::HudLayoutPolicyAsk } else { Msg::HudLayoutPolicyKeep };
-        line(ui, record, "apply_hud_layout", RichText::new(texts.get(policy)).small());
+        if status["hud_layout"]["differs"] == true {
+            line(ui, record, "apply_hud_layout", RichText::new(texts.get(Msg::HudLayoutPolicyAsk)).small());
+        }
         let enabled = installed && !running && app.idle();
         let button = Button::new(RichText::new(texts.get(Msg::ButtonApplyChanges)).strong());
         if record.button(ui, enabled, "apply_changes", button) {
@@ -479,49 +482,43 @@ fn hd_section(app: &mut ForgeApp, ui: &mut egui::Ui, record: &mut Recorder, acti
     let texts = app.texts.clone();
     let installed = status["installed"] == true;
     let hd = &status["hd_pack"];
+    crate::theme::divider(ui);
     section(ui, &texts.get(Msg::HdHeading), |ui| {
-        record.add(ui, "hd_description", "label", Label::new(hd_description(&texts, &pack)).wrap());
-        ui.add_space(6.0);
+        line(ui, record, "hd_summary", texts.get(Msg::HdSummary));
         let stored = matches!(hd["stored"].as_str(), Some("ready" | "archive"));
-        let downloaded = if stored {
-            texts.get(Msg::StateDownloaded { version: &pack.version })
-        } else {
-            texts.get(Msg::StateNotDownloaded)
-        };
         let applied = hd["applied"] == true;
         let pending = installed && ((app.hd_auto_download && stored && !applied) || (!app.hd_auto_download && applied));
-        states(
-            ui,
-            record,
-            ["hd_state_stored", "hd_state_enabled", "hd_state_applied"],
-            [
-                downloaded,
-                enabled_text(&texts, app.hd_auto_download),
-                applied_text(&texts, installed, app.hd_auto_download, applied, pending),
-            ],
-        );
-        ui.add_space(6.0);
         let mut choice = app.hd_auto_download;
-        let check = ui.add_enabled(enabled, Checkbox::new(&mut choice, texts.get(Msg::HdAutoDownload)));
+        let check = crate::theme::tick(ui, enabled, &mut choice, texts.get(Msg::HdAutoDownload));
         record.push("hd_auto_download", "checkbox", &check);
         if check.changed() {
             actions.push(Action::Enhancements(EnhancementsAction::SetHd(choice)));
         }
-        ui.horizontal_wrapped(|ui| {
+        let state = applied_text(&texts, installed, app.hd_auto_download, applied, pending);
+        line(ui, record, "hd_state_applied", RichText::new(state).small().strong());
+        // What the download does, until the game has it.
+        if !applied || pending || app.busy {
+            record.add(ui, "hd_status", "label", Label::new(&app.hd_status).wrap());
+        }
+        if !stored {
             let download = Button::new(RichText::new(texts.get(Msg::HdDownload)).strong());
             if record.button(ui, enabled, "hd_download", download) {
                 actions.push(Action::DownloadHd);
             }
-            if record.button(ui, enabled, "hd_select_zip", Button::new(texts.get(Msg::SelectZip))) {
-                actions.push(Action::Pick(PickTarget::HdArchive));
-            }
-            if record.button(ui, enabled, "hd_select_folder", Button::new(texts.get(Msg::SelectFolder))) {
-                actions.push(Action::Pick(PickTarget::HdFolder));
-            }
-            let (page, license) = (texts.get(Msg::ModPage), texts.get(Msg::License));
-            record.links(ui, [("hd_page", &page, &pack.page), ("hd_license", &license, &pack.license_url)]);
-        });
-        record.add(ui, "hd_status", "label", Label::new(&app.hd_status).wrap());
+        }
+        if super::expander(app, ui, record, actions, "hd_more", Msg::MoreAbout) {
+            record.add(ui, "hd_description", "label", Label::new(hd_description(&texts, &pack)).wrap());
+            ui.horizontal_wrapped(|ui| {
+                if record.button(ui, enabled, "hd_select_zip", Button::new(texts.get(Msg::SelectZip))) {
+                    actions.push(Action::Pick(PickTarget::HdArchive));
+                }
+                if record.button(ui, enabled, "hd_select_folder", Button::new(texts.get(Msg::SelectFolder))) {
+                    actions.push(Action::Pick(PickTarget::HdFolder));
+                }
+                let (page, license) = (texts.get(Msg::ModPage), texts.get(Msg::License));
+                record.links(ui, [("hd_page", &page, &pack.page), ("hd_license", &license, &pack.license_url)]);
+            });
+        }
     });
 }
 
@@ -542,48 +539,42 @@ fn mod_section(
         .and_then(|mods| mods.iter().find(|entry| entry["id"] == mod_.mod_id.as_str()))
         .cloned()
         .unwrap_or(Value::Null);
+    crate::theme::divider(ui);
     section(ui, &texts.get(Msg::ModHeading), |ui| {
-        record.add(ui, "mod_description", "label", Label::new(mod_description(&texts, &mod_)).wrap());
-        ui.add_space(6.0);
+        line(ui, record, "mod_summary", texts.get(Msg::ModSummary));
         let stored = matches!(entry["stored"].as_str(), Some("ready" | "archive"));
-        let downloaded = if stored {
-            texts.get(Msg::StateDownloaded { version: &mod_.version })
-        } else {
-            texts.get(Msg::StateNotDownloaded)
-        };
         let applied = entry["applied"] == true;
         let pending = installed && ((app.mod_enabled && stored && !applied) || (!app.mod_enabled && applied));
-        states(
-            ui,
-            record,
-            ["mod_state_stored", "mod_state_enabled", "mod_state_applied"],
-            [
-                downloaded,
-                enabled_text(&texts, app.mod_enabled),
-                applied_text(&texts, installed, app.mod_enabled, applied, pending),
-            ],
-        );
-        ui.add_space(6.0);
         let label = texts.get(Msg::ModCheckbox { title: &mod_.title });
-        let check = ui.add_enabled(enabled, Checkbox::new(&mut app.mod_enabled, label));
+        let check = crate::theme::tick(ui, enabled, &mut app.mod_enabled, label);
         record.push("mod_enabled", "checkbox", &check);
         if check.changed() {
             actions.push(Action::ToggleMod);
         }
-        ui.horizontal_wrapped(|ui| {
+        let state = applied_text(&texts, installed, app.mod_enabled, applied, pending);
+        line(ui, record, "mod_state_applied", RichText::new(state).small().strong());
+        // What the download does, until the game has it.
+        if !applied || pending || app.busy {
+            record.add(ui, "mod_status", "label", Label::new(&app.mod_status).wrap());
+        }
+        if !stored {
             if record.button(ui, enabled, "mod_download", Button::new(texts.get(Msg::ModDownload))) {
                 actions.push(Action::DownloadMod);
             }
-            if record.button(ui, enabled, "mod_select_rar", Button::new(texts.get(Msg::SelectRar))) {
-                actions.push(Action::Pick(PickTarget::ModArchive));
-            }
-            if record.button(ui, enabled, "mod_select_folder", Button::new(texts.get(Msg::SelectFolder))) {
-                actions.push(Action::Pick(PickTarget::ModFolder));
-            }
-            let (page, license) = (texts.get(Msg::ModPage), texts.get(Msg::License));
-            record.links(ui, [("mod_page", &page, &mod_.page), ("mod_license", &license, &mod_.license_url)]);
-        });
-        record.add(ui, "mod_status", "label", Label::new(&app.mod_status).wrap());
+        }
+        if super::expander(app, ui, record, actions, "mod_more", Msg::MoreAbout) {
+            record.add(ui, "mod_description", "label", Label::new(mod_description(&texts, &mod_)).wrap());
+            ui.horizontal_wrapped(|ui| {
+                if record.button(ui, enabled, "mod_select_rar", Button::new(texts.get(Msg::SelectRar))) {
+                    actions.push(Action::Pick(PickTarget::ModArchive));
+                }
+                if record.button(ui, enabled, "mod_select_folder", Button::new(texts.get(Msg::SelectFolder))) {
+                    actions.push(Action::Pick(PickTarget::ModFolder));
+                }
+                let (page, license) = (texts.get(Msg::ModPage), texts.get(Msg::License));
+                record.links(ui, [("mod_page", &page, &mod_.page), ("mod_license", &license, &mod_.license_url)]);
+            });
+        }
     });
 }
 
@@ -598,6 +589,7 @@ fn textures_section(
     let textures = &status["custom_textures"];
     let installed = status["installed"] == true;
     let idle = app.idle() && status["game_running"] != true;
+    crate::theme::divider(ui);
     section(ui, &texts.get(Msg::TexturesHeading), |ui| {
         line(ui, record, "textures_description", texts.get(Msg::TexturesDescription));
         ui.add_space(6.0);
@@ -644,7 +636,7 @@ fn textures_section(
         ui.add_space(6.0);
         let mut choice = enabled;
         let usable = idle && installed && textures["settings_error"].is_null();
-        let check = ui.add_enabled(usable, Checkbox::new(&mut choice, texts.get(Msg::TexturesLoadCheckbox)));
+        let check = crate::theme::tick(ui, usable, &mut choice, texts.get(Msg::TexturesLoadCheckbox));
         record.push("textures_enabled", "checkbox", &check);
         if check.changed() {
             actions.push(Action::Enhancements(EnhancementsAction::SetCustomTextures(choice)));
@@ -659,7 +651,7 @@ fn textures_section(
         }
         if let Some(pending) = &app.enhancements.flat_pending {
             let warn = ui.visuals().warn_fg_color;
-            egui::Frame::group(ui.style()).inner_margin(8.0).stroke(Stroke::new(1.5, warn)).show(ui, |ui| {
+            crate::theme::slot(ui, Some(warn), |ui| {
                 ui.set_width(ui.available_width());
                 line(
                     ui,
@@ -726,6 +718,7 @@ fn custom_romfs_section(
     let installed = status["installed"] == true;
     let idle = app.idle();
     let warn = ui.visuals().warn_fg_color;
+    crate::theme::divider(ui);
     section(ui, &texts.get(Msg::CustomRomfsHeading), |ui| {
         line(
             ui,
@@ -792,7 +785,7 @@ fn custom_romfs_section(
         }
         ui.add_space(6.0);
         let mut choice = enabled;
-        let check = ui.add_enabled(idle, Checkbox::new(&mut choice, texts.get(Msg::CustomRomfsCheckbox)));
+        let check = crate::theme::tick(ui, idle, &mut choice, texts.get(Msg::CustomRomfsCheckbox));
         record.push("custom_romfs_enabled", "checkbox", &check);
         if check.changed() {
             actions.push(Action::Enhancements(if choice {
@@ -802,7 +795,7 @@ fn custom_romfs_section(
             }));
         }
         if app.enhancements.confirm_custom_romfs {
-            egui::Frame::group(ui.style()).inner_margin(8.0).stroke(Stroke::new(1.5, warn)).show(ui, |ui| {
+            crate::theme::slot(ui, Some(warn), |ui| {
                 ui.set_width(ui.available_width());
                 line(ui, record, "custom_romfs_confirm", RichText::new(texts.get(Msg::CustomRomfsConfirm)).strong());
                 ui.horizontal_wrapped(|ui| {
@@ -837,21 +830,19 @@ mod tests {
         assert_eq!(hd_status(&texts, None, &Some(Ok(Status::Ready)), true), texts.get(Msg::NotAvailable));
         assert_eq!(
             hd_status(&texts, Some(&contract), &Some(Ok(Status::Missing)), true),
-            "Not stored yet: the HD textures (451 MB) are downloaded when you prepare the title or apply changes. \
-             Without them the game uses the native textures."
+            "Not downloaded yet (451 MB). It is downloaded when you press Set up or Apply changes."
         );
         assert_eq!(
             hd_status(&texts, Some(&contract), &Some(Ok(Status::Missing)), false),
-            "Not installed: the game uses the native textures."
+            "Off: the game shows its original menus and icons."
         );
         assert!(
             hd_status(&texts, Some(&contract), &Some(Ok(Status::Archive)), false)
-                .starts_with("HD texture archive stored.")
+                .starts_with("Downloaded and ready to use.")
         );
         assert_eq!(
             home_hd_note(&texts, Some(&contract), &Some(Ok(Status::Missing)), true).unwrap(),
-            "HD interface textures (451 MB) are downloaded with the preparation. You can change this under \
-             Enhancements."
+            "Sharper menus and icons are downloaded too (451 MB). You can turn this off under Graphics & mods."
         );
         assert_eq!(home_hd_note(&texts, None, &Some(Ok(Status::Missing)), true), None);
     }
@@ -864,14 +855,14 @@ mod tests {
             mod_status(&texts, Some("bad"), Some(&contract), &missing, true),
             "Cannot read the mod settings: bad"
         );
-        assert_eq!(mod_status(&texts, None, Some(&contract), &missing, false), "Off: the game uses its native models.");
+        assert_eq!(mod_status(&texts, None, Some(&contract), &missing, false), "Off: the game uses its original models.");
         assert_eq!(
             mod_status(&texts, None, Some(&contract), &missing, true),
-            "Not downloaded. It is downloaded when you apply changes or prepare the title."
+            "Not downloaded yet. It is downloaded when you press Set up or Apply changes."
         );
         assert_eq!(
             mod_status(&texts, None, Some(&contract), &Some(Ok(Status::Ready)), false),
-            "Off: the game uses its native models. The downloaded archive is kept."
+            "Off: the game uses its original models. The download is kept."
         );
     }
 

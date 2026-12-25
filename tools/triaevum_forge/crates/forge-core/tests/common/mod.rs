@@ -287,7 +287,7 @@ impl NativeServices for FakeRuntime {
 }
 
 /// The desktop launch profile's name: the installed executable's stem
-/// (`Echoes_of_Time.launch.json` on Windows, `Moonfall_Curse.launch.json` for
+/// (`Hourwood.launch.json` on Windows, `Moonfall_Curse.launch.json` for
 /// the MM3D Forge, `TriAevum.launch.json` on Linux).
 #[allow(dead_code)]
 pub fn launch_profile_name() -> String {

@@ -176,6 +176,7 @@ public:
   // (which starts the panels) and also counts as the reveal.
   bool NativeVersionChoicePrompting() const noexcept;
   void RevealNativeVersionChoice() noexcept;
+  void SelectOcarinaSong(int song) noexcept { mTopScreenOcarina.Select(song); }
   std::optional<oot3d::ui::UiTextureIdentity> NativePauseSharedTextureIdentity(
       oot3d::ui::UiPauseSharedTextureSlot slot) const;
   std::optional<oot3d::ui::UiTextureIdentity>

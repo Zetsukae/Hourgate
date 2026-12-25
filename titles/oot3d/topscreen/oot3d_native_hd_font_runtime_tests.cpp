@@ -34,6 +34,24 @@ int main(int argc, char** argv) {
         NativeHdFontRuntime runtime;
         std::string error;
         Check(runtime.Load(path, &error), "load font pack");
+        {
+            // Painted anew: the painter gets the letter's place, and the old
+            // picture stays, enlarged, where it has nothing.
+            NativeHdFontRuntime painted;
+            Check(!painted.LoadNative({1, 2, 3}, &error) && painted.LoadNative(native, &error), "the game's own font");
+            Check(!painted.Paint(0U, [](auto...) { return true; }), "no density");
+            NativeFontCoverage coverage;
+            Check(coverage.Load(native, hd, &error), "coverage");
+            char32_t asked = 0;
+            Check(coverage.Paint(native, 8U, [&](char32_t code, float, float, std::uint32_t width, std::uint32_t height, std::span<std::uint8_t> out) {
+                asked = code;
+                Check(width == 128U && height == 128U && out.size() == 128U * 128U, "cell of the density");
+                std::fill(out.begin(), out.end(), std::uint8_t{51});
+                return true;
+            }) && asked == 42U && coverage.Density() == 8U && coverage.Glyph(24)[5] == 51U, "painted letter");
+            Check(coverage.Paint(native, 4U, [](auto...) { return false; }) && coverage.Density() == 4U &&
+                      coverage.Glyph(24).size() == 64U * 64U && coverage.Glyph(24)[5] == 51U, "kept letter");
+        }
         NativeA32Memory memory;
         Check(memory.MapRegion({"font-fixture", 0x1000, 0x20000, true, false, {}}, &error), "map fixture");
         Check(memory.WriteBytes(0x2000, native), "native QBF");
@@ -75,7 +93,12 @@ int main(int argc, char** argv) {
         runtime.Reset();
         atlas.assign(128, 0xff);
         Check(memory.WriteBytes(0x4000, atlas), "restore memory");
-        Check(resolve(720).ReplacementWidth == 0, "quickload requires renewed provenance");
+        const auto loaded = resolve(720);
+        Check(loaded.ReplacementWidth == 64 && loaded.ResolvedBytes()[0] == 0x88,
+              "after a quickload the letters are recognised by their pixels");
+        atlas.assign(128, 0x7f);
+        Check(memory.WriteBytes(0x4000, atlas), "another picture");
+        Check(resolve(720).ReplacementWidth == 0, "a picture that is no letter stays native");
         // A static native atlas must not install an OoT blit observer.
         zip = zip_open(path.string().c_str(), ZIP_CREATE | ZIP_TRUNCATE, nullptr);
         Check(zip != nullptr, "create static fixture");

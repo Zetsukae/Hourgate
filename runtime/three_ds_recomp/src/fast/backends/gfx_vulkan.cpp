@@ -104,6 +104,65 @@ void GfxRenderingAPIVulkan::UploadTexture(const uint8_t* rgba32Buf, uint32_t wid
     CreateTextureImage(texture, rgba32Buf, width, height);
 }
 
+bool GfxRenderingAPIVulkan::StreamTexture(uint32_t textureId, const uint8_t* rgba32Buf, uint32_t width,
+                                          uint32_t height) {
+    const auto it = mTextures.find(textureId);
+    // The first pass of a frame clears the screen, so only the overlay's can
+    // be left and entered again.
+    if (!mFrameActive || (mRenderPassActive && !mOverlayRenderPassActive) || rgba32Buf == nullptr ||
+        it == mTextures.end() || !it->second.Uploaded || it->second.ImageBorrowed || it->second.NriOwnedImage ||
+        it->second.Width != width || it->second.Height != height || it->second.UploadedMipLevels != 1) {
+        return false;
+    }
+    auto& texture = it->second;
+    const VkDeviceSize byteCount = static_cast<VkDeviceSize>(width) * height * 4;
+    auto& streamed = mStreamedTextures[textureId];
+    if (streamed.LastFrame == mFrameCounter + 1ULL) {
+        return true; // this frame's copy already reads its buffer; the next one follows
+    }
+    streamed.LastFrame = mFrameCounter + 1ULL;
+    auto& staging = streamed.Staging[mCurrentFrame];
+    if (staging.Buffer != VK_NULL_HANDLE && staging.Size < byteCount) {
+        DestroyBuffer(staging);
+        staging = {};
+    }
+    if (staging.Buffer == VK_NULL_HANDLE) {
+        staging = CreateBuffer(byteCount, VK_BUFFER_USAGE_TRANSFER_SRC_BIT,
+                               VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT, true);
+    }
+    std::memcpy(staging.Mapped, rgba32Buf, static_cast<size_t>(byteCount));
+
+    VkCommandBuffer commandBuffer = mCommandBuffers[mCurrentFrame];
+    if (mRenderPassActive) {
+        vkCmdEndRenderPass(commandBuffer);
+        mRenderPassActive = false;
+        mOverlayRenderPassActive = false;
+    }
+    VkImageMemoryBarrier barrier{ VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER };
+    barrier.oldLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
+    barrier.newLayout = VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL;
+    barrier.srcAccessMask = VK_ACCESS_SHADER_READ_BIT;
+    barrier.dstAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT;
+    barrier.srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+    barrier.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+    barrier.image = texture.Image;
+    barrier.subresourceRange = { VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1 };
+    vkCmdPipelineBarrier(commandBuffer, VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT, VK_PIPELINE_STAGE_TRANSFER_BIT, 0, 0,
+                         nullptr, 0, nullptr, 1, &barrier);
+    VkBufferImageCopy copy{};
+    copy.imageSubresource.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT;
+    copy.imageSubresource.layerCount = 1;
+    copy.imageExtent = { width, height, 1 };
+    vkCmdCopyBufferToImage(commandBuffer, staging.Buffer, texture.Image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1,
+                           &copy);
+    std::swap(barrier.oldLayout, barrier.newLayout);
+    barrier.srcAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT;
+    barrier.dstAccessMask = VK_ACCESS_SHADER_READ_BIT;
+    vkCmdPipelineBarrier(commandBuffer, VK_PIPELINE_STAGE_TRANSFER_BIT, VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT, 0, 0,
+                         nullptr, 0, nullptr, 1, &barrier);
+    return true;
+}
+
 void GfxRenderingAPIVulkan::SetSamplerParameters(int sampler, bool linearFilter, uint32_t cms,
                                                   uint32_t cmt) {
     if (sampler < 0 || static_cast<size_t>(sampler) >= mSelectedTextures.size()) {
@@ -642,6 +701,7 @@ bool GfxRenderingAPIVulkan::PublishSceneView(
     if (view.WorldIdentity != 0U) {
         if (mTitleWorldIdentity != 0U && mTitleWorldIdentity != view.WorldIdentity)
             mTitleWorldChanged = true;
+        if (mTitleWorldIdentity != view.WorldIdentity) mWorldArrival = {mFrameCounter + 600U, 6U, 0U};
         mTitleWorldIdentity = view.WorldIdentity;
     }
     if (view.CameraAvailable) {
@@ -997,6 +1057,10 @@ void GfxRenderingAPIVulkan::DeleteTexture(uint32_t texId) {
     if (mDevice != VK_NULL_HANDLE) {
         CheckVk(vkDeviceWaitIdle(mDevice), "vkDeviceWaitIdle(delete texture)");
         DestroyTexture(it->second);
+        if (const auto streamed = mStreamedTextures.find(texId); streamed != mStreamedTextures.end()) {
+            for (auto& staging : streamed->second.Staging) DestroyBuffer(staging);
+            mStreamedTextures.erase(streamed);
+        }
     }
     mTextures.erase(it);
 }

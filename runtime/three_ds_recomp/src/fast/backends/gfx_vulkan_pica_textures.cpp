@@ -1,5 +1,6 @@
 // Native PICA on Vulkan: texture records, storage, uploads and materials.
 #ifdef ENABLE_OOT3D_VULKAN
+#include "oot3d/renderer/map_texture_redraw.h"
 #include "gfx_vulkan_pica_internal.h"
 #include "fast/extension/grass_gpu_memory.h"
 #include <chrono>
@@ -712,6 +713,10 @@ GfxRenderingAPIVulkan::ResolveNativePicaTexture(
                 }
             }
         }
+        // What the program paints over is never seen as the game has it, not even
+        // while the large picture is loading.
+        if (!shadow2d && mipLevels == 1U)
+            ::Oot3d::Renderer::PaintSheets(pixels, texture.Width, texture.Height, 1U);
         TextureRecord* record = createTexture(
             key, pixels, uploadWidth, uploadHeight, mipLevels, imageFormat,
             replacementResult.NativeHash, false);

@@ -10,6 +10,7 @@
 #include <functional>
 #include "fast/backends/gpu_copy_image_pool.h"
 #include "fast/renderer/spirv_cache.h"
+#include "fast/renderer/memory_range_allocator.h"
 #include "fast/renderer3ds/pica_shader_module_identity.h"
 #include "fast/renderer3ds/pica_temporal_history.h"
 #include "fast/renderer3ds/pica_motion_provenance.h"
@@ -192,6 +193,7 @@ class GfxRenderingAPIVulkan final : public GfxRenderingAPI,
     uint32_t NewTexture() override;
     void SelectTexture(int tile, uint32_t textureId) override;
     void UploadTexture(const uint8_t* rgba32Buf, uint32_t width, uint32_t height) override;
+    bool StreamTexture(uint32_t textureId, const uint8_t* rgba32Buf, uint32_t width, uint32_t height) override;
     void SetSamplerParameters(int sampler, bool linearFilter, uint32_t cms, uint32_t cmt) override;
     bool UploadTextureMipLevel(uint32_t level, const uint8_t* rgba32Buf, uint32_t width,
                                uint32_t height) override;
@@ -467,11 +469,23 @@ class GfxRenderingAPIVulkan final : public GfxRenderingAPI,
         uint64_t LastUsedFrame = 0;
     };
 
+    struct SharedHostMemoryBlock;
     struct BufferAllocation {
         VkBuffer Buffer = VK_NULL_HANDLE;
         VkDeviceMemory Memory = VK_NULL_HANDLE;
         VkDeviceSize Size = 0;
         void* Mapped = nullptr;
+        // Memory of a shared block (CreateSharedHostBuffer) belongs to the block.
+        SharedHostMemoryBlock* Shared = nullptr;
+        VkDeviceSize SharedOffset = 0;
+    };
+
+    // One mapped, host-visible allocation many small buffers are bound in.
+    struct SharedHostMemoryBlock {
+        VkDeviceMemory Memory = VK_NULL_HANDLE;
+        uint8_t* Mapped = nullptr;
+        uint32_t MemoryType = 0;
+        Renderer::MemoryRangeAllocator Ranges;
     };
 
     struct OffscreenFramebufferRecord {
@@ -514,6 +528,12 @@ class GfxRenderingAPIVulkan final : public GfxRenderingAPI,
         // Vertex arenas replaced mid-frame by EnsureFrameVertexCapacity;
         // recorded draws still read them until the frame's fence completes.
         std::vector<BufferAllocation> RetiredVertexBuffers;
+    };
+
+    // What a texture that changes every frame is copied from.
+    struct StreamedTexture {
+        std::array<BufferAllocation, kFramesInFlight> Staging{};
+        uint64_t LastFrame = 0; // one more than the frame counter
     };
 
     struct CachedVertexBuffer {
@@ -1082,6 +1102,8 @@ class GfxRenderingAPIVulkan final : public GfxRenderingAPI,
     BufferAllocation CreateReadbackBuffer(VkDeviceSize size, bool* coherent);
     BufferAllocation CreateBuffer(VkDeviceSize size, VkBufferUsageFlags usage,
                                   VkMemoryPropertyFlags properties, bool persistentlyMapped);
+    // A mapped host-visible, coherent buffer from a shared memory block.
+    BufferAllocation CreateSharedHostBuffer(VkDeviceSize size, VkBufferUsageFlags usage);
     void CopyBufferToImage(VkBuffer buffer, VkImage image, uint32_t width, uint32_t height,
                            uint32_t mipLevel);
     void TransitionImageLayout(VkImage image, uint32_t baseMipLevel, uint32_t levelCount,
@@ -1494,6 +1516,9 @@ class GfxRenderingAPIVulkan final : public GfxRenderingAPI,
     Extension::PicaScenePublicationAdapter mPicaScenePublications;
     Extension::GrassGeometryRegistry mGrassGeometryRegistry;
     Extension::GrassDrawMemo mGrassDrawMemo;
+    std::vector<std::unique_ptr<SharedHostMemoryBlock>> mSharedHostMemory;
+    // Reused by immediate texture uploads, which wait for their copy.
+    BufferAllocation mImmediateUploadStaging;
     std::unordered_map<uint64_t, NativePicaGeometryBuffer> mNativePicaGeometryBuffers;
     // Distance field of the native opaque geometry (global illumination).
     Extension::BrixelizerScene mBrixelizerScene;
@@ -2020,6 +2045,7 @@ class GfxRenderingAPIVulkan final : public GfxRenderingAPI,
     uint32_t mCurrentFrame = 0;
     uint32_t mCurrentImage = 0;
     uint32_t mFrameCounter = 0;
+    std::unordered_map<uint32_t, StreamedTexture> mStreamedTextures;
     Renderer3ds::PicaSurfaceCalibrationTrace mSurfaceCalibrationTrace;
     uint32_t mDrawCallCountThisFrame = 0;
     uint32_t mRequestedWidth = 0;
@@ -2100,6 +2126,17 @@ class GfxRenderingAPIVulkan final : public GfxRenderingAPI,
 #endif
     // Destroyed after the NRI objects whose background creation it runs.
     std::unique_ptr<Renderer3ds::PicaPreparationQueue> mPreparationQueue;
+    // A new world needs up to a hundred programs in its first frames. Without
+    // always-available programs a draw waits for its own, one after the other.
+    // While a world arrives (behind the title's fade), world draws whose
+    // program is missing are left out instead, and their programs are prepared
+    // side by side at the end of that presentation.
+    struct WorldArrivalPreparation {
+        uint64_t ExpiresFrame = 0;
+        uint32_t Passes = 0;       // presentations that may still leave draws out
+        uint32_t DeferredDraws = 0; // of the current presentation
+    } mWorldArrival;
+    void CompleteWorldArrivalPreparation();
     // Persists the NRI pipeline cache while the session runs; stopped before
     // the final store at shutdown.
     Renderer3ds::PipelineCacheFlusher mNriPipelineCacheFlusher;

@@ -37,7 +37,7 @@ struct HelpContent {
 // the save states, the pause, and where the saves are.
 [[nodiscard]] std::vector<std::string> HelpCardLines(const HelpContent& content);
 
-inline constexpr const char* kHelpCardTitle = "Welcome to TriAevum";
+inline constexpr const char* kHelpCardTitle = "Welcome to Hourwood";
 
 // The first-play help card: a notice with one button. `onDismiss` runs when
 // it is dismissed (OK or Back), for example to remember it was shown.

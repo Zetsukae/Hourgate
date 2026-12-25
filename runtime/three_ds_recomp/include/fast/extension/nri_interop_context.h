@@ -38,6 +38,11 @@ struct NriOwnedTexture2DDesc {
     uint32_t Layers = 1;
     VkSampleCountFlagBits Samples = VK_SAMPLE_COUNT_1_BIT;
     bool CubeSampledView = false;
+    // Take the image from a shared memory block instead of an allocation of
+    // its own: the driver call costs up to a millisecond, and a new scene
+    // creates its textures in one frame. For images that are written before
+    // they are read; the memory is not cleared.
+    bool SharedMemory = false;
 };
 
 // Shared scene inputs for temporal NRI upscalers. Provider-specific settings

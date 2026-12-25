@@ -110,7 +110,7 @@ fn rejects_changed_plugin_and_profile() {
     assert!(fixture.error().starts_with("Installed runtime identity mismatch: "));
     std::fs::write(&fixture.plugin, b"title").unwrap();
     atomic_write_json(&fixture.profile, &json!({})).unwrap();
-    assert_eq!(fixture.error(), "The launch profile changed after activation; run Forge again");
+    assert_eq!(fixture.error(), "The launch profile changed after activation; run Hourwood again");
 }
 
 #[test]
@@ -132,7 +132,7 @@ fn routed_resources_are_hash_checked() {
     fixture.add_arguments(&["--topscreen-texture-overrides".into(), pack.to_string_lossy().into_owned()]);
     fixture.validate().unwrap();
     std::fs::write(&pack, b"corrupt").unwrap();
-    assert_eq!(fixture.error(), "Installed TopScreen textures changed or are missing; run Forge again");
+    assert_eq!(fixture.error(), "Installed TopScreen textures changed or are missing; run Hourwood again");
 }
 
 #[test]
@@ -163,7 +163,7 @@ fn ui_pack_receipt_and_renderer_cache_routing() {
     // The mutable cache need not exist.
     fixture.validate().unwrap();
     std::fs::write(ui.join("source.json"), b"{\"changed\": 1}").unwrap();
-    assert_eq!(fixture.error(), "Installed HD UI textures changed or are missing; run Forge again");
+    assert_eq!(fixture.error(), "Installed HD UI textures changed or are missing; run Hourwood again");
 }
 
 #[test]

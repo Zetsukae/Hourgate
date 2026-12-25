@@ -16,10 +16,10 @@ use crate::pyjson::py_str;
 /// decision 2026-11-08): a title fact, `windows_executable` of
 /// `titles/<title>/product.json`. The Forge is built per title, so the MM3D
 /// Forge (feature `title-mm3d`) installs "Moonfall_Curse.exe" and the OoT3D
-/// Forge "Echoes_of_Time.exe". The package keeps the build output
+/// Forge "Hourwood.exe". The package keeps the build output
 /// `runtime/TriAevum.exe`; Forge's install step renames it.
 #[cfg(not(feature = "title-mm3d"))]
-pub const WINDOWS_PRODUCT_EXECUTABLE: &str = "Echoes_of_Time.exe";
+pub const WINDOWS_PRODUCT_EXECUTABLE: &str = "Hourwood.exe";
 #[cfg(feature = "title-mm3d")]
 pub const WINDOWS_PRODUCT_EXECUTABLE: &str = "Moonfall_Curse.exe";
 /// The installed Linux game binary takes the product name too (owner
@@ -27,7 +27,7 @@ pub const WINDOWS_PRODUCT_EXECUTABLE: &str = "Moonfall_Curse.exe";
 /// `titles/<title>/product.json`. The Linux package keeps the build output
 /// `TriAevum` at its root; Forge's install step renames it in place.
 #[cfg(not(feature = "title-mm3d"))]
-pub const LINUX_PRODUCT_EXECUTABLE: &str = "Echoes_of_Time";
+pub const LINUX_PRODUCT_EXECUTABLE: &str = "Hourwood";
 #[cfg(feature = "title-mm3d")]
 pub const LINUX_PRODUCT_EXECUTABLE: &str = "Moonfall_Curse";
 /// The root runtime of Windows installations made before the product names:
@@ -73,7 +73,7 @@ pub const WINDOWS_TARGET: &str = "x86_64-pc-windows-msvc";
 pub const WINDOWS: ReleasePlatform = ReleasePlatform {
     target: WINDOWS_TARGET,
     runtime: "runtime/TriAevum.exe",
-    forge: "TriAevumForge.exe",
+    forge: "HourwoodLauncher.exe",
     native_module: "forge/oot3d_game_module.dll",
     title_module: "triaevum_title_aot.dll",
     profile: "x86_64-windows-thinlto-release-v1",
@@ -87,7 +87,7 @@ pub const WINDOWS: ReleasePlatform = ReleasePlatform {
 pub const LINUX: ReleasePlatform = ReleasePlatform {
     target: "x86_64-unknown-linux-gnu",
     runtime: "TriAevum",
-    forge: "TriAevumForge",
+    forge: "HourwoodLauncher",
     native_module: "forge/oot3d_game_module.so",
     title_module: "triaevum_title_aot.so",
     profile: "x86_64-linux-thinlto-release-v1",
@@ -121,7 +121,7 @@ pub const ANDROID: ReleasePlatform = ReleasePlatform {
 pub const MACOS: ReleasePlatform = ReleasePlatform {
     target: "aarch64-apple-darwin",
     runtime: "TriAevum",
-    forge: "TriAevumForge",
+    forge: "HourwoodLauncher",
     native_module: "forge/oot3d_game_module.dylib",
     title_module: "triaevum_title_aot.dylib",
     profile: "aarch64-macos-release-v1",
@@ -244,7 +244,7 @@ mod tests {
     #[test]
     fn windows_executable_is_the_title_product_name() {
         #[cfg(not(feature = "title-mm3d"))]
-        let (facts, expected) = (include_str!("../../../../../titles/oot3d/product.json"), "Echoes_of_Time.exe");
+        let (facts, expected) = (include_str!("../../../../../titles/oot3d/product.json"), "Hourwood.exe");
         #[cfg(feature = "title-mm3d")]
         let (facts, expected) = (include_str!("../../../../../titles/mm3d/product.json"), "Moonfall_Curse.exe");
         let facts: Value = serde_json::from_str(facts).unwrap();
@@ -259,7 +259,7 @@ mod tests {
         assert_eq!(format!("{linux}.exe"), expected);
         assert_eq!(LINUX.installed_runtime, linux);
         assert_eq!(LINUX.runtime, "TriAevum");
-        assert_eq!(LINUX.forge, "TriAevumForge");
+        assert_eq!(LINUX.forge, "HourwoodLauncher");
         assert_eq!(launch_profile_name(LINUX.installed_runtime), expected.replace(".exe", ".launch.json"));
         assert_ne!(launch_profile_name(LINUX.installed_runtime), LEGACY_LAUNCH_PROFILE);
     }

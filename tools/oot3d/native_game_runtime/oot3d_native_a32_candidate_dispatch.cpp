@@ -656,6 +656,28 @@ bool ExecuteTopScreenUiSourcePortBlock(
         *blocksConsumed = 1U;
       return true;
     };
+    // Link's head to the eye about to be shown (a CamColChk of 0x28 bytes).
+    auto checkSight = [&]() {
+      const auto scratch = dispatch.TopScreenCamera.ScratchAddress;
+      return branchToNative(
+          Oot3dNativeGame::kTopScreenCameraBgCheckInfo,
+          dispatch.TopScreenCamera.CameraAddress, scratch + 0x20U,
+          scratch + Oot3dNativeGame::kTopScreenCameraShownEyeOffset);
+    };
+    // From the eye about to be shown to the end of its clearance line.
+    auto checkClearance = [&]() {
+      const auto scratch = dispatch.TopScreenCamera.ScratchAddress;
+      return branchToNative(
+          Oot3dNativeGame::kTopScreenCameraEntityLineTest,
+          dispatch.TopScreenCamera.GlobalContextAddress + 0xA98U,
+          scratch + Oot3dNativeGame::kTopScreenCameraShownEyeOffset,
+          scratch + Oot3dNativeGame::kTopScreenCameraWallPreviousOffset,
+          scratch + Oot3dNativeGame::kTopScreenCameraFloorResultOffset);
+    };
+    auto setFloatArguments = [&](float first, float second) {
+      state.vfp[0] = std::bit_cast<std::uint32_t>(first);
+      state.vfp[1] = std::bit_cast<std::uint32_t>(second);
+    };
     auto finishUpdate = [&]() {
       const uint32_t stack = dispatch.TopScreenCamera.OriginalStackAddress;
       for (uint32_t index = 0U; index < 8U; ++index) {
@@ -751,6 +773,42 @@ bool ExecuteTopScreenUiSourcePortBlock(
               Oot3dNativeGame::kTopScreenCameraFloorResultOffset);
     case Oot3dNativeGame::TopScreenCameraGuestPhase::FloorCheck:
       if (!Oot3dNativeGame::ApplyTopScreenFreeCameraFloorCheck(
+              memory, &dispatch.TopScreenCamera, state.r[0] != 0U) ||
+          !Oot3dNativeGame::PrepareTopScreenFreeCameraSightCheck(
+              memory, &dispatch.TopScreenCamera))
+        return false;
+      return checkSight();
+    case Oot3dNativeGame::TopScreenCameraGuestPhase::SightCheck: {
+      float margin = 0.0F;
+      if (!Oot3dNativeGame::PrepareTopScreenFreeCameraWallCheck(
+              memory, &dispatch.TopScreenCamera, &margin))
+        return false;
+      const auto scratch = dispatch.TopScreenCamera.ScratchAddress;
+      setFloatArguments(margin, 0.0F);
+      return branchToNative(
+          Oot3dNativeGame::kTopScreenCameraEntitySphVsWall3,
+          dispatch.TopScreenCamera.GlobalContextAddress + 0xA98U,
+          scratch + Oot3dNativeGame::kTopScreenCameraShownEyeOffset,
+          scratch + Oot3dNativeGame::kTopScreenCameraWallPreviousOffset,
+          scratch + Oot3dNativeGame::kTopScreenCameraWallPreviousOffset);
+    }
+    case Oot3dNativeGame::TopScreenCameraGuestPhase::WallCheck:
+      if (!Oot3dNativeGame::PrepareTopScreenFreeCameraWallSightCheck(
+              memory, &dispatch.TopScreenCamera))
+        return false;
+      return checkSight();
+    case Oot3dNativeGame::TopScreenCameraGuestPhase::WallSightCheck:
+      if (!Oot3dNativeGame::PrepareTopScreenFreeCameraFloorClearance(
+              memory, &dispatch.TopScreenCamera))
+        return false;
+      return checkClearance();
+    case Oot3dNativeGame::TopScreenCameraGuestPhase::FloorClearance:
+      if (!Oot3dNativeGame::PrepareTopScreenFreeCameraCeilingClearance(
+              memory, &dispatch.TopScreenCamera, state.r[0] != 0U))
+        return false;
+      return checkClearance();
+    case Oot3dNativeGame::TopScreenCameraGuestPhase::CeilingClearance:
+      if (!Oot3dNativeGame::ApplyTopScreenFreeCameraClearance(
               memory, &dispatch.TopScreenCamera, state.r[0] != 0U) ||
           !Oot3dNativeGame::CommitTopScreenFreeCameraCollision(
               memory, &dispatch.TopScreenCamera))
@@ -914,6 +972,13 @@ bool ExecuteTopScreenUiSourcePortBlock(
     return true;
   }
   switch (pc) {
+  case Oot3dNativeGame::kOot3dGameplayDrawEntry: {
+    // Drawing also tells the game which actors are near enough to act, so a
+    // hidden scene is still drawn now and then.
+    if (!dispatch.SceneHidden || dispatch.HiddenDraws++ % 8U == 0U) return false;
+    nextPc = state.r[14];
+    break;
+  }
   case kMessageWindowDraw: {
     // The text's own "next" triangle stays hidden for this draw only; the
     // native code never sees the cleared byte.
@@ -922,6 +987,7 @@ bool ExecuteTopScreenUiSourcePortBlock(
       (void)memory.Write8(dispatch.TopScreenTextboxIconRestoreAddress, dispatch.TopScreenTextboxIconRestoreValue);
       dispatch.TopScreenTextboxIconRestoreAddress = 0U;
     }
+    if (dispatch.PaintedMessages) dispatch.MessageLayout.Begin(memory, state.r[0]);
     if (!dispatch.TopScreenSuppressTextboxIcon) return false;
     // Without its active byte (+4) the window returns before its entries.
     uint8_t active = 0U;
@@ -937,6 +1003,7 @@ bool ExecuteTopScreenUiSourcePortBlock(
     return false;
   }
   case kMessageWindowEntriesDrawn:
+    dispatch.MessageLayout.End(memory);
     if (dispatch.TopScreenTextboxIconRestoreAddress != 0U) {
       (void)memory.Write8(dispatch.TopScreenTextboxIconRestoreAddress, dispatch.TopScreenTextboxIconRestoreValue);
       dispatch.TopScreenTextboxIconRestoreAddress = 0U;

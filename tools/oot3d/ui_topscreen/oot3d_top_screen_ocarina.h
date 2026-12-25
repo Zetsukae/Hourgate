@@ -20,6 +20,11 @@ public:
   void Advance(const TopScreenOcarinaState &state, bool left, bool right,
                bool leftPressed = false, bool rightPressed = false,
                bool togglePressed = false) noexcept;
+  // Shows a song chosen elsewhere (the song sheet).
+  void Select(int song) noexcept {
+    mSong = song;
+    mGuideHidden = false;
+  }
   bool GuideHidden() const noexcept { return mGuideHidden; }
   std::uint32_t TakeGuideSound() noexcept {
     const auto sound = mGuideSound;

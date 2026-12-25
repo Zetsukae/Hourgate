@@ -65,7 +65,7 @@ def visual_cpp_runtime_artifacts(directory: Path) -> dict[str, Path]:
 # from a parent folder, so every directory that holds an executable or a module
 # with non-system imports carries its own copies: the root (the installed game
 # executable, role root_runtime_library), runtime/ (runtime/TriAevum.exe, which
-# Forge's preflight starts before installing, and iMMERSE) and forge/ (the game
+# Forge's preflight starts before installing) and forge/ (the game
 # module). The loader maps one module per base name, so a process still shares
 # one C++ runtime. Forge executables link libunwind statically and need neither.
 MINGW_RUNTIME_LIBRARIES = ("libc++.dll", "libunwind.dll")
@@ -245,12 +245,6 @@ def prepare(args) -> dict:
     for item in layout["files"]:
         if item["source"].startswith("build-release/"):
             item["source"] = str(artifacts[Path(item["source"]).name].resolve())
-    # The separately licensed iMMERSE module (MXAO), its own library beside the
-    # runtime in runtime/; its licences are already in the layout.
-    if "immerse" in targets:
-        layout["files"].append({"source": str(Path(targets["immerse"]).resolve()),
-                                "path": "runtime/" + Path(targets["immerse"]).name,
-                                "role": "separately_licensed_module"})
     # The separately licensed DLSS module, the only binary that links NVIDIA's
     # NGX SDK, beside NVIDIA's own DLSS runtime and the SDK licence they are
     # distributed under (runtime/three_ds_recomp/src/fast/dlss/LICENSE.md).

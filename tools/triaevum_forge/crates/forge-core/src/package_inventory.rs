@@ -44,7 +44,7 @@ pub const SIGNATURE_NAME: &str = "release-signature.json";
 ///
 /// The three DLLs are the gnu Windows product's root runtime libraries
 /// (`crate::layout::root_runtime_libraries`, release_policy.json role
-/// root_runtime_library): that package ships them beside TriAevumForge.exe.
+/// root_runtime_library): that package ships them beside HourwoodLauncher.exe.
 pub const OWNED_ROOTS: [&str; 16] = [
     "runtime",
     "forge",
@@ -57,7 +57,7 @@ pub const OWNED_ROOTS: [&str; 16] = [
     "config",
     "README.md",
     "LICENSE",
-    "TriAevumForge.exe",
+    "HourwoodLauncher.exe",
     "gamecontrollerdb.txt",
     "libc++.dll",
     "libunwind.dll",
@@ -87,11 +87,10 @@ pub const FORBIDDEN_EXTENSIONS: [&str; 38] = [
 ];
 
 /// `release_policy.json` `forbidden_extension_role_exceptions`.
-pub const EXTENSION_ROLE_EXCEPTIONS: [(&str, &[&str]); 5] = [
+pub const EXTENSION_ROLE_EXCEPTIONS: [(&str, &[&str]); 4] = [
     (".o3ps", &["portable_shader_corpus"]),
     (".lib", &["forge_link_library", "forge_tool_resource"]),
-    (".ctxb", &["topscreen_singlescreen_asset", "restoration_original_member"]),
-    (".zar", &["topscreen_singlescreen_asset"]),
+    (".ctxb", &["topscreen_interface_asset", "restoration_original_member"]),
     (".bps", &["restoration_patch"]),
 ];
 
@@ -355,7 +354,7 @@ impl ChangeSet {
 pub fn held_file(path: &Path) -> ForgeError {
     let holders = forge_base::file_holders::processes_using(path);
     let by = if holders.is_empty() { "another program".to_string() } else { holders.join(", ") };
-    ForgeError::new(ErrorKind::Busy, format!("Close TriAevum before updating: {} is in use by {by}", path.display()))
+    ForgeError::new(ErrorKind::Busy, format!("Close Hourwood before updating: {} is in use by {by}", path.display()))
         .with_path(path)
         .during(Operation::PackageReplace)
         .because(forge_base::Reason::VerifiedFileHolder)
@@ -455,7 +454,7 @@ pub fn derive_changes(root: &Path, old: &ReleaseManifest, new: &ReleaseManifest)
     set.changes.sort_by_key(|change| {
         let rank = match change.path.as_str() {
             "runtime/TriAevum.exe" => 0,
-            "TriAevumForge.exe" => 3,
+            "HourwoodLauncher.exe" => 3,
             path if path.starts_with("runtime/") => 1,
             _ => 2,
         };
@@ -528,7 +527,7 @@ mod tests {
         assert!(check_public_member("resources/savedata/x.json", "title_neutral_resource").is_err());
         assert!(check_public_member("forge/shader-corpus/portable.o3ps", "title_neutral_resource").is_err());
         check_public_member("forge/shader-corpus/portable.o3ps", "portable_shader_corpus").unwrap();
-        check_public_member("resources/topscreen/singlescreen-3.0/custom_ui01.ctxb", "topscreen_singlescreen_asset")
+        check_public_member("resources/topscreen/hourwood/custom_ui01.ctxb", "topscreen_interface_asset")
             .unwrap();
     }
 
@@ -567,7 +566,7 @@ mod tests {
         let target = "x86_64-w64-windows-gnu";
         let gnu = |extra: Vec<Value>| {
             let mut files = vec![
-                entry("TriAevumForge.exe", "forge_executable"),
+                entry("HourwoodLauncher.exe", "forge_executable"),
                 entry("runtime/TriAevum.exe", "runtime_executable"),
                 entry("recipes/precompiled-titles.json", "precompiled_title_recipe"),
                 entry(forge_catalog::title::ACTIVE.packaged_recipes, "recipe"),
@@ -615,13 +614,13 @@ mod tests {
         assert!(preserved("data/savedata/x") && preserved("TriAevum.exe") && preserved(".update-1-2/x"));
         let product = crate::layout::WINDOWS.installed_runtime;
         assert!(preserved(product) && preserved(&product.replace(".exe", ".launch.json")));
-        assert!(!preserved("Moonfall_Curse.exe") || !preserved("Echoes_of_Time.exe"));
+        assert!(!preserved("Moonfall_Curse.exe") || !preserved("Hourwood.exe"));
         assert!(!preserved("runtime/TriAevum.exe"));
         // Linux: the installed product binary and its profile, never the
         // packaged build output TriAevum or the other title's name.
         let linux = crate::layout::LINUX.installed_runtime;
         assert!(preserved(linux) && preserved(&format!("{linux}.launch.json")));
-        assert!(!preserved("TriAevum") && !preserved("TriAevumForge"));
-        assert!(!preserved("Moonfall_Curse") || !preserved("Echoes_of_Time"));
+        assert!(!preserved("TriAevum") && !preserved("HourwoodLauncher"));
+        assert!(!preserved("Moonfall_Curse") || !preserved("Hourwood"));
     }
 }

@@ -363,6 +363,7 @@ bool WithOot3dPicaVulkanDrawView(
     draw.ViewportWidth = viewport.HalfWidth * 2.0F;
     draw.ViewportHeight = viewport.HalfHeight * 2.0F;
     draw.UiFrameExtensionY = plan.UiFrameExtensionY;
+    draw.UiFramePlaced = plan.UiFramePlaced;
     draw.DepthRange = viewport.DepthRange;
     draw.NearPlane = viewport.NearPlane;
     draw.WBuffering = !viewport.ZBuffering;

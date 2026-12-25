@@ -1,6 +1,7 @@
 #include "oot3d_in_game_menu.h"
 
 #include "oot3d_menu_audio.h"
+#include "oot3d_menu_motion.h"
 #include "oot3d_menu_presentation.h"
 #include "oot3d_menu_textures.h"
 #include "oot3d_top_screen_controls.h"
@@ -458,9 +459,10 @@ void InGameMenu::BuildVideoTab(Menu::Document &document) {
       "VSync", "Waits for the display refresh: no tearing, a little more latency.",
       [](const auto &s) { return s.VSync; }, [](auto &s, bool value) { s.VSync = value; }, true));
   tab.Rows.push_back(graphicsChoice(
-      "Frame rate", "The game runs at its original 30 frames per second; the interpolated modes present 60 or 90 by "
-                    "interpolating the rendered frames. Uncapped presents every rendered frame as it is ready.",
-      {"Original 30 FPS", "Interpolated 2x (60 FPS)", "Interpolated 3x (90 FPS)", "Uncapped"},
+      "Frame rate", "The game runs at its original 30 frames per second; the interpolated modes present 60, 90 or 120 by "
+                    "interpolating the rendered frames. 60 and 120 are the smoothest on 120 and 240 Hz screens. "
+                    "Uncapped presents every frame as it is ready, at an uneven pace.",
+      {"Original 30 FPS", "Interpolated 2x (60 FPS)", "Interpolated 3x (90 FPS)", "Interpolated 4x (120 FPS)", "Uncapped"},
       [](const auto &s) { return static_cast<int>(s.FrameRate); },
       [](auto &s, int value) { s.FrameRate = static_cast<FrameRateMode>(value); }));
   {
@@ -643,10 +645,10 @@ void InGameMenu::BuildGraphicsTab(Menu::Document &document) {
       [](const auto &s) { return static_cast<int>(s.Effects.GlobalIllumination.Mode); },
       [](auto &s, int value) { s.Effects.GlobalIllumination.Mode = static_cast<GlobalIlluminationMode>(value); }));
   tab.Rows.push_back(choice(
-      "Ambient occlusion", "Darkens creases and contact areas. Multiscale GTAO is the lightest, CACAO and MXAO are "
+      "Ambient occlusion", "Darkens creases and contact areas. Multiscale GTAO is the lightest, CACAO is "
                            "the most detailed; their fine parameters are in F1.",
-      {"Off", "Multiscale GTAO", "FidelityFX CACAO", "iMMERSE MXAO"},
-      [](const auto &s) { return static_cast<int>(s.Effects.AmbientOcclusion); },
+      {"Off", "Multiscale GTAO", "FidelityFX CACAO"},
+      [](const auto &s) { return std::min(static_cast<int>(s.Effects.AmbientOcclusion), 2); },
       [](auto &s, int value) { s.Effects.AmbientOcclusion = static_cast<AmbientOcclusionMode>(value); }));
   {
     auto row = choice("Shadows", "Virtual shadow maps cast the scene's sun or moon light from every actor and the "
@@ -973,6 +975,10 @@ void InGameMenu::BuildControlsTab(Menu::Document &document) {
 
   if (mOwners.TopScreen) {
     tab.Rows.push_back(Heading("Camera"));
+    tab.Rows.push_back(topScreenToggle("Modern controls",
+                                       "One item button with a quick change bar, songs on screen while playing the ocarina, and the "
+                                       "pause menu with four tabs. Off: the buttons and pages of the original.",
+                                       &TopScreenUiConfig::ModernControls));
     tab.Rows.push_back(topScreenToggle("Gameplay camera", "The right stick orbits the camera around Link during gameplay (the free camera).",
                                        &TopScreenUiConfig::FreeCameraEnabled));
     tab.Rows.push_back(topScreenLevel("Gameplay camera speed", "How fast the gameplay camera turns.", &TopScreenUiConfig::FreeCameraSpeedLevel,
@@ -1129,7 +1135,7 @@ void InGameMenu::BuildGameTab(Menu::Document &document) {
                                        &TopScreenUiConfig::QuickPutAway));
     tab.Rows.push_back(topScreenToggle("Landing roll", "Roll when holding forward after a fall, as on the N64.",
                                        &TopScreenUiConfig::LandingRollFix));
-    tab.Rows.push_back(topScreenToggle("Roll dash", "Hold the action button after a roll to dash.", &TopScreenUiConfig::RollDash));
+    tab.Rows.push_back(topScreenToggle("Roll dash", "Hold the roll button to sprint after a roll.", &TopScreenUiConfig::RollDash));
     tab.Rows.push_back(topScreenToggle("Aiming reticle", "Show a reticle while aiming the bow or slingshot.",
                                        &TopScreenUiConfig::AimingReticle));
     tab.Rows.push_back(topScreenToggle("3D rain", "Rain falls in the world around the camera and stops at roofs.",
@@ -1377,6 +1383,22 @@ void InGameMenu::UpdateSavestateOutcome() {
 }
 
 void InGameMenu::Update(const InGameMenuHostInput &input, bool hostGuiOwnsInput, double elapsedSeconds) {
+  Operate(input, hostGuiOwnsInput, elapsedSeconds);
+  constexpr float kClosing = 0.12F;
+  const float seconds = Menu::MotionStep(elapsedSeconds);
+  if (mModel.IsOpen()) {
+    mFading = 1.0F;
+    mMotion.Instant = false;
+    mMotion.Seconds = seconds;
+    return;
+  }
+  const auto tab = mModel.TabIndex();
+  mMotion = {.Tab = tab};
+  mFading = std::max(0.0F, mFading - seconds / kClosing);
+  if (mFading <= 0.0F) mLastPresentation.clear();
+}
+
+void InGameMenu::Operate(const InGameMenuHostInput &input, bool hostGuiOwnsInput, double elapsedSeconds) {
   const bool toggle = input.Toggle && !mToggleHeld;
   mToggleHeld = input.Toggle;
   if (hostGuiOwnsInput) {
@@ -1452,10 +1474,23 @@ void InGameMenu::Update(const InGameMenuHostInput &input, bool hostGuiOwnsInput,
   }
 }
 
+float InGameMenu::ColumnShare() const noexcept {
+  if (!mModel.IsOpen() || mModel.CardOnly() || mCanvasWidth <= 0.0F) return 0.0F;
+  const auto column = Menu::MenuColumn(mCanvasWidth, kCanvasHeight, mMetrics);
+  return (column.x + column.width) / mCanvasWidth;
+}
+
 std::vector<oot3d::ui::UiPrimitive> InGameMenu::BuildPresentation() {
+  if (!mModel.IsOpen()) {
+    // The last picture, as it fades.
+    auto fading = mLastPresentation;
+    Menu::MoveDrawing(fading, 0U, {.Alpha = mFading, .X = (mFading - 1.0F) * 24.0F * mMetrics.Dp});
+    return fading;
+  }
   std::vector<oot3d::ui::UiPrimitive> primitives;
   Menu::AppendMenuPresentation(mModel, mCanvasWidth, kCanvasHeight, primitives, {}, Menu::HintsFor(mPrompts),
-                               mMetrics);
+                               mMetrics, &mMotion);
+  mLastPresentation = primitives;
   return primitives;
 }
 

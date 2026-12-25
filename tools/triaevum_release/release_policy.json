@@ -5,7 +5,7 @@
     "forge_clang_header": ["forge/clang/include/*.h", "forge/clang/include/**/*.h", "forge/clang/include/*.modulemap", "forge/clang/include/**/*.modulemap", "forge/clang/include/cuda_wrappers/algorithm", "forge/clang/include/cuda_wrappers/bits/basic_string.tcc", "forge/clang/include/cuda_wrappers/cmath", "forge/clang/include/cuda_wrappers/complex", "forge/clang/include/cuda_wrappers/new", "forge/clang/include/openmp_wrappers/cmath", "forge/clang/include/openmp_wrappers/complex", "forge/clang/include/openmp_wrappers/new", "forge/clang/include/profile/InstrProfData.inc"],
     "default_environment_profile": ["resources/environments/*.environment.json"],
     "title_neutral_resource": ["resources/*", "resources/**/*", "gamecontrollerdb.txt"],
-    "topscreen_singlescreen_asset": ["resources/topscreen/singlescreen-3.0/custom_ui01.ctxb", "resources/topscreen/singlescreen-3.0/zelda_link_ext.zar", "resources/topscreen/singlescreen-3.1/ltn16.qbf"], "restoration_layout_recipe": ["resources/*/project-restoration/layout.recipe.json"], "restoration_patch": ["resources/*/project-restoration/layout/patches/*.bps"], "restoration_original_member": ["resources/*/project-restoration/layout/members/*"],
+    "topscreen_interface_asset": ["resources/topscreen/hourwood/custom_ui01.ctxb", "resources/topscreen/hourwood/ui_atlas.png", "resources/topscreen/hourwood/ltn16.qbf"], "restoration_layout_recipe": ["resources/*/project-restoration/layout.recipe.json"], "restoration_patch": ["resources/*/project-restoration/layout/patches/*.bps"], "restoration_original_member": ["resources/*/project-restoration/layout/members/*"],
     "configuration": ["config/*", "config/**/*"],
     "license": ["LICENSE", "LICENSES/*", "LICENSES/**/*"],
     "revision_recipe": ["recipes/*.json"],
@@ -31,19 +31,17 @@
     "LICENSES/Aurora-MIT.txt",
     "LICENSES/shaderc-Apache-2.0.txt",
     "LICENSES/LLVM-exception.txt",
-    "LICENSES/iMMERSE-MXAO.md",
-    "LICENSES/iMMERSE-LICENSE.txt",
-    "LICENSES/SingleScreen-3.0.md",
-    "LICENSES/FiraSans-OFL.txt",
-    "resources/topscreen/singlescreen-3.0/custom_ui01.ctxb",
-    "resources/topscreen/singlescreen-3.0/zelda_link_ext.zar",
-    "resources/topscreen/singlescreen-3.1/ltn16.qbf"
+    "LICENSES/Hourwood-artwork.md",
+    "LICENSES/AlegreyaSans-OFL.txt",
+    "resources/topscreen/hourwood/custom_ui01.ctxb",
+    "resources/topscreen/hourwood/ui_atlas.png",
+    "resources/topscreen/hourwood/ltn16.qbf"
   ],
   "pinned_role_sha256": {
-    "topscreen_singlescreen_asset": [
-      "20290e417c56973cd19daa1f61a6c3963f075d61776db3d996954ee3296d07d8",
-      "06d60e05c493e86677497eb935b49951d613249c43f896816ae898bb8b005902",
-      "8b83e081f721c6e1842b0a9cd90b71a3fb2849674d2b1040f3dc5c3221594169"
+    "topscreen_interface_asset": [
+      "5936746a308455ebddf46c6332536d304e458d438c1bd3e6029e6f1053c8a8af",
+      "24e16ae6c1c19f9facc9fc20dfe5b839136da445ecd741ce27a70ad05c90af4f",
+      "6a6d7a523108f1732f4d8bfd02386d59372c93558993331e5e07a9939b64d216"
     ], "restoration_layout_recipe": ["bd1e6820126405c48e2f89e30f87fd5df34f1ae5aab9dccc9cfc3c94755fde70"], "restoration_patch": ["4dc95d1a920db24c9fdb3b636ef0c15202f341658db7a92d210f25fc909660c5", "4fa3a63a836296999d74651ac3d816d623c5ae6b44aaeb476d11c8983687f322", "7496fe3589fa8f7d2e56b9ae690ebb719334567f3093d05b5d2ea459ebf76ce2", "752f66f30721191b2f9a6fb11995821f8130635219fd849a3aa93b705e2ca586", "8c817c05553cac5e19f47d7020be9ded6c56c0b26e5d10ff2c96f377ca9ddd4b", "a2f5c94ab872fcfb964cc74cd1a5977108e2b536c7ebfb3ca399ca783bf7b45f", "bdf12bef65868c3b0d35fec3c1fadf93f34a97bf79b9c47fb5280710a1094206"], "restoration_original_member": ["0f3079d21d0a848289ed90e94336a9f6b68704c77ac9f9b7d04a321e22707add", "19814f879d8944ff9cd8ca7e30eb7bed3e55285ee79e6af4c4c9420f9b5feb0e", "6bc5ef3e6d7d3d24571a3a9a3cb7b70a858499e0ccf0af2ae7087fcddd1894b6", "6fab0d7e2519344fe7df8a901d44d38a5e4d0e7eee50e5f90fe537f19b828e2c", "8ee7d8087bccdcd51f986512f655aa9659631041b725e28edd09eaaaff3d7ac5", "c3dc8693bc6359686dee07fb96dc4be1404c728dddbc7d170388a5626ba35ae9", "d61e3c7e90afba082b9b00859328f2e060e3fbee66239dc51042b4d1bb2011da"]
   },
   "platforms": {
@@ -53,7 +51,7 @@
           "runtime/TriAevum.exe"
         ],
         "forge_executable": [
-          "TriAevumForge.exe"
+          "HourwoodLauncher.exe"
         ],
         "forge_tool": [
           "forge/*.exe"
@@ -81,7 +79,6 @@
           "runtime/*.dll"
         ],
         "separately_licensed_module": [
-          "runtime/triaevum_immerse.dll",
           "runtime/triaevum_dlss.dll",
           "runtime/nvngx_dlss.dll"
         ],
@@ -104,7 +101,7 @@
       },
       "required_paths": [
         "runtime/TriAevum.exe",
-        "TriAevumForge.exe",
+        "HourwoodLauncher.exe",
         "forge/oot3d_game_module.dll",
         "docs/LICENSE_SCOPE.md",
         "docs/THIRD_PARTY_NOTICES.md",
@@ -216,7 +213,7 @@
     "x86_64-pc-windows-msvc": {
       "allowed_roles": {
         "runtime_executable": ["runtime/TriAevum.exe"],
-        "forge_executable": ["TriAevumForge.exe"],
+        "forge_executable": ["HourwoodLauncher.exe"],
         "forge_tool": ["forge/*.exe"],
         "shader_preparation_tool": ["forge/oot3d_native_pica_aot_compiler.exe", "forge/oot3d_native_nri_pipeline_prepare.exe"],
         "forge_toolchain_setup": ["forge/toolchain-setup.json", "forge/toolchain-plan.json", "forge/toolchain-license.txt"],
@@ -224,12 +221,12 @@
         "forge_tool_resource": ["lib/clang/*", "lib/clang/**/*"],
         "forge_runtime_module": ["forge/*.dll"],
         "runtime_library": ["runtime/*.dll"],
-        "separately_licensed_module": ["runtime/triaevum_immerse.dll", "runtime/triaevum_dlss.dll", "runtime/nvngx_dlss.dll"],
+        "separately_licensed_module": [ "runtime/triaevum_dlss.dll", "runtime/nvngx_dlss.dll"],
         "optional_vulkan_runtime": ["runtime/amd_fidelityfx_vk.dll"],
         "precompiled_title": ["titles/*/triaevum_title_aot.dll"],
         "documentation": ["README.md", "docs/*", "docs/**/*"]
       },
-      "required_paths": ["runtime/TriAevum.exe", "TriAevumForge.exe", "forge/oot3d_game_module.dll", "runtime/msvcp140.dll", "runtime/vcruntime140.dll", "runtime/vcruntime140_1.dll", "docs/LICENSE_SCOPE.md", "docs/THIRD_PARTY_NOTICES.md", "docs/SOURCE_OFFER.md", "LICENSES/Microsoft-Visual-Cpp-Runtime.md"],
+      "required_paths": ["runtime/TriAevum.exe", "HourwoodLauncher.exe", "forge/oot3d_game_module.dll", "runtime/msvcp140.dll", "runtime/vcruntime140.dll", "runtime/vcruntime140_1.dll", "docs/LICENSE_SCOPE.md", "docs/THIRD_PARTY_NOTICES.md", "docs/SOURCE_OFFER.md", "LICENSES/Microsoft-Visual-Cpp-Runtime.md"],
       "forge_profiles": {
         "python_pyinstaller": {
           "required_paths": ["LICENSES/Python-3.13.txt"]
@@ -246,13 +243,13 @@
     "aarch64-apple-darwin": {
       "allowed_roles": {
         "runtime_executable": ["TriAevum"],
-        "forge_executable": ["TriAevumForge"],
+        "forge_executable": ["HourwoodLauncher"],
         "forge_runtime_module": ["forge/oot3d_game_module.dylib"],
         "shader_preparation_tool": ["forge/oot3d_native_pica_aot_compiler", "forge/oot3d_native_nri_pipeline_prepare"],
         "precompiled_title": ["titles/*/triaevum_title_aot.dylib"],
         "documentation": ["README.md", "docs/*", "docs/**/*"]
       },
-      "required_paths": ["TriAevum", "TriAevumForge", "forge/oot3d_game_module.dylib", "forge/oot3d_native_pica_aot_compiler", "forge/oot3d_native_nri_pipeline_prepare", "config/vulkan/MoltenVK_icd.json", "docs/macos-bundle.json", "docs/TRIAEVUM_MACOS_INSTALL.md", "docs/LICENSE_SCOPE.md", "docs/THIRD_PARTY_NOTICES.md", "docs/SOURCE_OFFER.md", "LICENSES/MoltenVK-Apache-2.0.txt", "LICENSES/Vulkan-Loader-LICENSE.txt", "LICENSES/MacOS-donor-notices.json", "docs/TRIAEVUM_CONTRIBUTIONS.md", "docs/AZAHAR_AUDIO_PROVENANCE.md", "docs/TRIAEVUM_RELEASE_APPROVAL_RECORD.md", "docs/TRIAEVUM_PRECOMPILED_RELEASE.md"],
+      "required_paths": ["TriAevum", "HourwoodLauncher", "forge/oot3d_game_module.dylib", "forge/oot3d_native_pica_aot_compiler", "forge/oot3d_native_nri_pipeline_prepare", "config/vulkan/MoltenVK_icd.json", "docs/macos-bundle.json", "docs/TRIAEVUM_MACOS_INSTALL.md", "docs/LICENSE_SCOPE.md", "docs/THIRD_PARTY_NOTICES.md", "docs/SOURCE_OFFER.md", "LICENSES/MoltenVK-Apache-2.0.txt", "LICENSES/Vulkan-Loader-LICENSE.txt", "LICENSES/MacOS-donor-notices.json", "docs/TRIAEVUM_CONTRIBUTIONS.md", "docs/AZAHAR_AUDIO_PROVENANCE.md", "docs/TRIAEVUM_RELEASE_APPROVAL_RECORD.md", "docs/TRIAEVUM_PRECOMPILED_RELEASE.md"],
       "source_archive_required_paths": ["docs/TRIAEVUM_MACOS_INSTALL.md", "docs/TRIAEVUM_CONTRIBUTIONS.md", "docs/AZAHAR_AUDIO_PROVENANCE.md", "docs/TRIAEVUM_RELEASE_APPROVAL_RECORD.md", "docs/TRIAEVUM_PRECOMPILED_RELEASE.md", "LICENSES/MacOS-donor-notices.json"],
       "forbidden_extensions": [".dll", ".exe", ".so", ".lib"],
       "forge_profiles": {
@@ -265,15 +262,15 @@
     "x86_64-unknown-linux-gnu": {
       "allowed_roles": {
         "runtime_executable": ["TriAevum"],
-        "forge_executable": ["TriAevumForge"],
+        "forge_executable": ["HourwoodLauncher"],
         "forge_runtime_module": ["forge/oot3d_game_module.so", "forge/libshaderc.so.1", "forge/libshaderc_shared.so", "forge/libshaderc_shared.so.*", "forge/libglslang.so", "forge/libglslang.so.*", "forge/libSPIRV-Tools.so", "forge/libSPIRV-Tools.so.*", "forge/libSPIRV-Tools-opt.so", "forge/libSPIRV-Tools-opt.so.*"],
         "shader_preparation_tool": ["forge/oot3d_native_pica_aot_compiler", "forge/oot3d_native_nri_pipeline_prepare"],
         "runtime_library": ["triaevum_title_aot.so", "lib/*.so", "lib/*.so.*", "lib/compat-cxx/*.so.*"],
-        "separately_licensed_module": ["libtriaevum_immerse.so", "lib/libtriaevum_immerse.so", "libtriaevum_dlss.so", "lib/libtriaevum_dlss.so", "libnvidia-ngx-dlss.so.*", "lib/libnvidia-ngx-dlss.so.*"],
+        "separately_licensed_module": [  "libtriaevum_dlss.so", "lib/libtriaevum_dlss.so", "libnvidia-ngx-dlss.so.*", "lib/libnvidia-ngx-dlss.so.*"],
         "precompiled_title": ["titles/*/triaevum_title_aot.so"],
         "documentation": ["README.md", "LICENSE_SCOPE.md", "THIRD_PARTY_NOTICES.md", "SOURCE_OFFER.md", "docs/*", "docs/**/*"]
       },
-      "required_paths": ["TriAevum", "TriAevumForge", "forge/oot3d_game_module.so", "triaevum_title_aot.so", "LICENSE_SCOPE.md", "THIRD_PARTY_NOTICES.md", "SOURCE_OFFER.md"],
+      "required_paths": ["TriAevum", "HourwoodLauncher", "forge/oot3d_game_module.so", "triaevum_title_aot.so", "LICENSE_SCOPE.md", "THIRD_PARTY_NOTICES.md", "SOURCE_OFFER.md"],
       "forbidden_basenames": ["libc.so.6", "libpthread.so.0", "libdl.so.2", "ld-linux-x86-64.so.2", "libvulkan.so.1"],
       "forbidden_extensions": [".dll", ".exe", ".lib"],
       "forge_profiles": {
@@ -338,7 +335,7 @@
     "revision_recipe",
     "corresponding_source"
   ],
-  "separately_licensed_modules": ["triaevum_immerse.dll", "libtriaevum_immerse.so", "triaevum_dlss.dll", "libtriaevum_dlss.so", "nvngx_dlss.dll", "libnvidia-ngx-dlss.so.*"],
+  "separately_licensed_modules": [  "triaevum_dlss.dll", "libtriaevum_dlss.so", "nvngx_dlss.dll", "libnvidia-ngx-dlss.so.*"],
   "vulkan_import_exempt_roles": ["optional_vulkan_runtime"],
   "proprietary_sdk_markers": {
     "markers": ["NVSDK_NGX_"],
@@ -363,8 +360,8 @@
   "forbidden_extension_role_exceptions": {
     ".o3ps": ["portable_shader_corpus"],
     ".lib": ["forge_link_library", "forge_tool_resource"],
-    ".ctxb": ["topscreen_singlescreen_asset", "restoration_original_member"],
-    ".zar": ["topscreen_singlescreen_asset"], ".bps": ["restoration_patch"]
+    ".ctxb": ["topscreen_interface_asset", "restoration_original_member"],
+    ".bps": ["restoration_patch"]
   },
   "forbidden_path_components": [
     "captures", "evidence", "exefs", "game", "generated", "mod",
@@ -381,8 +378,6 @@
     "CMakeLists.txt",
     "tools/oot3d/ui_contract/CMakeLists.txt",
     "tools/oot3d/ui_contract/README.md",
-    "runtime/three_ds_recomp/src/fast/immerse/LICENSE.md",
-    "runtime/three_ds_recomp/src/fast/immerse/LICENSE-iMMERSE.txt",
     "runtime/three_ds_recomp/src/fast/dlss/LICENSE.md"
   ],
   "source_archive_required_manifests": [

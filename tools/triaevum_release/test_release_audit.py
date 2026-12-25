@@ -18,12 +18,12 @@ from ui_texture_pack import VANILLA_UI_HUD
 # The Windows package root holds only Forge, README.md and LICENSE.
 MANIFEST = "docs/release-manifest.json"
 
-# The SingleScreen 3.0 assets are pinned by hash: the fixture ships the real files.
-SINGLESCREEN = Path(__file__).resolve().parents[2] / "runtime/triaevum_resources/topscreen/singlescreen-3.0"
+# The interface assets are pinned by hash: the fixture ships the real files.
+INTERFACE = Path(__file__).resolve().parents[2] / "runtime/triaevum_resources/topscreen/hourwood"
 
 FILES = {
     "runtime/TriAevum.exe": ("runtime_executable", b"MZ generic runtime"),
-    "TriAevumForge.exe": ("forge_executable", b"MZ generic forge"),
+    "HourwoodLauncher.exe": ("forge_executable", b"MZ generic forge"),
     "runtime/triaevum_title_aot.dll": ("runtime_library", b"MZ generic AOT stub"),
     "forge/oot3d_game_module.dll": (
         "forge_runtime_module",
@@ -51,15 +51,15 @@ FILES = {
     "LICENSES/zstd-BSD-3-Clause.txt": ("license", b"zstd BSD test fixture\n"),
     "LICENSES/Aurora-MIT.txt": ("license", b"Aurora MIT test fixture\n"),
     "resources/gamecontrollerdb.txt": ("title_neutral_resource", b"# Controller DB fixture\n"),
-    "resources/topscreen/singlescreen-3.0/custom_ui01.ctxb": (
-        "topscreen_singlescreen_asset", (SINGLESCREEN / "custom_ui01.ctxb").read_bytes()),
-    "resources/topscreen/singlescreen-3.0/zelda_link_ext.zar": (
-        "topscreen_singlescreen_asset", (SINGLESCREEN / "zelda_link_ext.zar").read_bytes()),
-    "resources/topscreen/singlescreen-3.1/ltn16.qbf": (
-        "topscreen_singlescreen_asset", (SINGLESCREEN.parent / "singlescreen-3.1/ltn16.qbf").read_bytes()),
-    "LICENSES/SingleScreen-3.0.md": ("license", b"SingleScreen 3.0 permission fixture\n"),
+    "resources/topscreen/hourwood/custom_ui01.ctxb": (
+        "topscreen_interface_asset", (INTERFACE / "custom_ui01.ctxb").read_bytes()),
+    "resources/topscreen/hourwood/ui_atlas.png": (
+        "topscreen_interface_asset", (INTERFACE / "ui_atlas.png").read_bytes()),
+    "resources/topscreen/hourwood/ltn16.qbf": (
+        "topscreen_interface_asset", (INTERFACE / "ltn16.qbf").read_bytes()),
+    "LICENSES/Hourwood-artwork.md": ("license", b"Hourwood artwork fixture\n"),
     # The in-game menu's font atlases are compiled into the runtime.
-    "LICENSES/FiraSans-OFL.txt": ("license", b"SIL Open Font License fixture\n"),
+    "LICENSES/AlegreyaSans-OFL.txt": ("license", b"SIL Open Font License fixture\n"),
     "runtime/msvcp140.dll": ("runtime_library", b"MZ C++ library fixture"),
     "runtime/vcruntime140.dll": ("runtime_library", b"MZ runtime fixture"),
     "runtime/vcruntime140_1.dll": ("runtime_library", b"MZ exception runtime fixture"),
@@ -72,9 +72,7 @@ FILES = {
         b"PyInstaller test fixture\n",
     ),
     "LICENSES/LLVM-exception.txt": ("license", b"LLVM exception fixture\n"),
-    "LICENSES/iMMERSE-MXAO.md": ("license", b"iMMERSE module exception fixture\n"),
-    "LICENSES/iMMERSE-LICENSE.txt": ("license", b"iMMERSE license fixture\n"),
-    "runtime/triaevum_immerse.dll": ("separately_licensed_module", b"MZ iMMERSE module fixture"),
+    "runtime/triaevum_dlss.dll": ("separately_licensed_module", b"MZ separately licensed module fixture"),
     # The DLSS module is the one binary allowed to contain NGX code.
     "runtime/triaevum_dlss.dll": ("separately_licensed_module", b"MZ DLSS module fixture NVSDK_NGX_VULKAN_Init"),
     "runtime/nvngx_dlss.dll": ("separately_licensed_module", b"MZ NVIDIA DLSS runtime fixture"),
@@ -202,7 +200,7 @@ class PublicReleaseAuditTests(unittest.TestCase):
             manifest_path = root / MANIFEST
             manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
             for item in manifest["files"]:
-                if item["path"] == "runtime/triaevum_immerse.dll":
+                if item["path"] == "runtime/triaevum_dlss.dll":
                     item["role"] = "runtime_library"
             atomic_write_json(manifest_path, manifest)
             result = audit_release(root)
@@ -316,7 +314,7 @@ class PublicReleaseAuditTests(unittest.TestCase):
         errors = audit_with("resources/mm3d/extra.bps", "title_neutral_resource", b"BPS1")
         self.assertTrue(any("forbidden extension" in e for e in errors), errors)
 
-    def test_singlescreen_assets_are_pinned_and_hd_graphics_excluded(self) -> None:
+    def test_interface_assets_are_pinned_and_hd_graphics_excluded(self) -> None:
         def audit_with(relative: str, role: str, data: bytes):
             with tempfile.TemporaryDirectory() as temporary:
                 root = Path(temporary)
@@ -332,12 +330,12 @@ class PublicReleaseAuditTests(unittest.TestCase):
                 atomic_write_json(manifest_path, manifest)
                 return audit_release(root).errors
 
-        atlas = "resources/topscreen/singlescreen-3.0/custom_ui01.ctxb"
-        errors = audit_with(atlas, "topscreen_singlescreen_asset", b"ctxb another atlas")
-        self.assertTrue(any("not a pinned topscreen_singlescreen_asset" in e for e in errors), errors)
+        atlas = "resources/topscreen/hourwood/custom_ui01.ctxb"
+        errors = audit_with(atlas, "topscreen_interface_asset", b"ctxb another atlas")
+        self.assertTrue(any("not a pinned topscreen_interface_asset" in e for e in errors), errors)
         # Only the pinned role may carry these extensions.
         errors = audit_with("resources/topscreen/extra.ctxb", "title_neutral_resource",
-                            (SINGLESCREEN / "custom_ui01.ctxb").read_bytes())
+                            (INTERFACE / "custom_ui01.ctxb").read_bytes())
         self.assertTrue(any("forbidden extension" in e for e in errors), errors)
         # The SingleScreen archives and HD UI atlases stay out, and so do the HD
         # UI texture pack's archive and textures; the HD font ships, pinned.
@@ -350,12 +348,12 @@ class PublicReleaseAuditTests(unittest.TestCase):
                          "9c401a41d142d153b7dfef9208f3a7982a018f89f729eece441cce0470aacb42",
                          "5ff478db312c3f57f54263cd84f4caef15bbb391fd1dda3bdd3c25c4917938a1"} <= forbidden)
         self.assertTrue({digest for _size, digest in VANILLA_UI_HUD.members.values()} <= forbidden)
-        font = "8b83e081f721c6e1842b0a9cd90b71a3fb2849674d2b1040f3dc5c3221594169"
+        font = sha256_file(INTERFACE / "ltn16.qbf")
         self.assertNotIn(font, forbidden)
-        self.assertIn(font, policy["pinned_role_sha256"]["topscreen_singlescreen_asset"])
-        errors = audit_with("resources/topscreen/singlescreen-3.1/ltn16.qbf", "topscreen_singlescreen_asset",
+        self.assertIn(font, policy["pinned_role_sha256"]["topscreen_interface_asset"])
+        errors = audit_with("resources/topscreen/hourwood/ltn16.qbf", "topscreen_interface_asset",
                             b"QBF1 another font")
-        self.assertTrue(any("not a pinned topscreen_singlescreen_asset" in e for e in errors), errors)
+        self.assertTrue(any("not a pinned topscreen_interface_asset" in e for e in errors), errors)
 
     def test_runtime_contract_excludes_experimental_global_illumination(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
@@ -655,27 +653,9 @@ class TitleAwareAuditTests(unittest.TestCase):
         extra = {path: ("license" if path.startswith("LICENSES/") else
                         "separately_licensed_module" if path.endswith(".dll") else "documentation",
                         b"MZ fixture" if path.endswith(".dll") else b"text fixture\n")
-                 for path in self.COMPOSITION["require"] + self.windows_only() if path not in FILES}
+                 for path in self.COMPOSITION["require"] if path not in FILES}
         topscreen = [path for path in FILES if _matches_any(path, self.COMPOSITION["refuse"])]
         return extra, topscreen
-
-    def windows_only(self):
-        return self.COMPOSITION["require_by_target"]["x86_64-pc-windows-msvc"]
-
-    def test_immerse_dll_is_required_only_on_windows(self):
-        # The iMMERSE DLL name is Windows-only: a Linux MC package must not be refused for it.
-        others = list(self.COMPOSITION["require"])
-        self.assertNotIn("runtime/triaevum_immerse.dll", others)
-        self.assertEqual(self.windows_only(), ["runtime/triaevum_immerse.dll"])
-        with tempfile.TemporaryDirectory() as temporary:
-            root = Path(temporary)
-            (root / "README.md").write_text("# Moonfall Curse\n", encoding="utf-8")
-            linux = list(_title_composition_errors(root, "mm3d", self.COMPOSITION, others,
-                                                   "x86_64-unknown-linux-gnu"))
-            self.assertEqual(linux, [])
-            windows = list(_title_composition_errors(root, "mm3d", self.COMPOSITION, others,
-                                                     "x86_64-pc-windows-msvc"))
-            self.assertEqual(windows, ["mm3d package is missing runtime/triaevum_immerse.dll"])
 
     def title_errors(self, errors):
         return [error for error in errors if error.startswith("mm3d package")]
@@ -700,8 +680,8 @@ class TitleAwareAuditTests(unittest.TestCase):
                                                            else "documentation", b"planted\n")}
             errors = self.audit("recipes/mm3d.json", {**extra, **plant}, drop=kept, readme=b"# Moonfall Curse\n")
             self.assertIn(f"mm3d package must not contain {planted}", errors, planted)
-        # A missing title licence (and the iMMERSE module, owner Q2).
-        for required in ("LICENSES/mm3d-dekui.md", "LICENSES/Project-Restoration.md", "runtime/triaevum_immerse.dll"):
+        # A missing title licence.
+        for required in ("LICENSES/mm3d-dekui.md", "LICENSES/Project-Restoration.md"):
             less = {path: value for path, value in extra.items() if path != required}
             gone = tuple(topscreen) + ((required,) if required in FILES else ())
             errors = self.audit("recipes/mm3d.json", less, drop=gone, readme=b"# Moonfall Curse\n")

@@ -118,7 +118,7 @@ fn zip_error(pack: &UiTexturePack, error: zip::result::ZipError) -> ForgeError {
         | zip::result::ZipError::InvalidPassword) => ForgeError::new(
             ErrorKind::UnsupportedFormat,
             format!(
-                "The {} archive uses a ZIP feature this Forge cannot read ({unsupported}). Extract it with any tool and choose \"Select extracted folder...\".",
+                "The {} archive uses a ZIP feature this Hourwood cannot read ({unsupported}). Extract it with any tool and choose \"Select extracted folder...\".",
                 pack.title
             ),
         ),

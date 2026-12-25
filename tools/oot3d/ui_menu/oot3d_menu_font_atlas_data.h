@@ -1,7 +1,7 @@
 #pragma once
 
-// The baked in-game menu fonts (tools/oot3d/ui_menu/font): Fira Sans
-// Condensed, SIL Open Font License 1.1, rasterized once into coverage atlases
+// The baked in-game menu fonts (tools/oot3d/ui_menu/font): Alegreya Sans,
+// SIL Open Font License 1.1, rasterized once into coverage atlases
 // stored as PNG with their glyph tables. The generator writes
 // oot3d_menu_font_atlas_data.cpp; nothing here reads a font file at run time.
 

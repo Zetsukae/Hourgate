@@ -34,14 +34,6 @@ target_include_directories(triaevum_f1_settings_smoke PRIVATE
     ${PROJECT_SOURCE_DIR}/runtime/three_ds_recomp/src/fast/renderer)
 target_link_libraries(triaevum_f1_settings_smoke PRIVATE
     three_ds_recomp_runtime oot3d_ui_topscreen oot3d_native_control_config)
-# The MXAO controls are labelled by the iMMERSE module, a separate library the
-# runtime loads from beside the executable: copied beside the smoke test.
-if(TARGET triaevum_immerse)
-    target_compile_definitions(triaevum_f1_settings_smoke PRIVATE ENABLE_OOT3D_IMMERSE)
-    add_dependencies(triaevum_f1_settings_smoke triaevum_immerse)
-    add_custom_command(TARGET triaevum_f1_settings_smoke POST_BUILD COMMAND ${CMAKE_COMMAND} -E copy_if_different
-        "$<TARGET_FILE:triaevum_immerse>" "$<TARGET_FILE_DIR:triaevum_f1_settings_smoke>")
-endif()
 if(WIN32)
     target_compile_definitions(triaevum_f1_settings_smoke PRIVATE NOMINMAX)
     set_property(TARGET triaevum_f1_settings_smoke PROPERTY MSVC_RUNTIME_LIBRARY

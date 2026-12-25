@@ -514,7 +514,7 @@ impl<'a> Context<'a> {
             && receipt.get("plugin_sha256")
                 != prepared.state.get("module").and_then(|module| module.get("title_aot_image_sha256"))
         {
-            return Ok(repair(RepairReason::ReceiptMismatch, "The installed title receipt changed; run Forge again"));
+            return Ok(repair(RepairReason::ReceiptMismatch, "The installed title receipt changed; run Hourwood again"));
         }
         if !runtime.is_file() {
             return Ok(repair(RepairReason::RuntimeMissing, "The installed game runtime is missing"));
@@ -613,7 +613,7 @@ impl<'a> Context<'a> {
             if resolve_reference(text(&receipt, "plugin"), title)? != plugin {
                 return Ok(Verdict::State(repair(
                     RepairReason::ReceiptMismatch,
-                    "The bundled title path changed; run Forge again",
+                    "The bundled title path changed; run Hourwood again",
                 )));
             }
             receipt.insert("plugin_sha256".into(), candidate["plugin"]["sha256"].clone());

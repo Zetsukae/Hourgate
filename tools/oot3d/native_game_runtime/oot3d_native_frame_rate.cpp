@@ -187,15 +187,32 @@ void NativeGameplayClock::ResolveContext() {
         mContext.LogicalFrameIndex > previousFrameIndex;
 }
 
-float ResolveDelayedVisualSampleAlpha(
-    bool selectedNewVisualFrame, float schedulerInterpolationAlpha) {
-    if (selectedNewVisualFrame) {
-        return 0.0F;
-    }
-    if (!std::isfinite(schedulerInterpolationAlpha)) {
-        return 0.0F;
-    }
-    return std::clamp(schedulerInterpolationAlpha, 0.0F, 1.0F);
+void NativeVisualTransitionClock::Elapse(double seconds) noexcept {
+    if (!std::isfinite(seconds) || seconds <= 0.0) return;
+    mSinceFrame += seconds;
+    mPosition += seconds * static_cast<double>(kOot3dNativeTimeUnitsPerSecond) /
+                 static_cast<double>(mPeriodRefreshes);
+}
+
+void NativeVisualTransitionClock::BeginTransition() noexcept {
+    // A scene the game itself runs slower keeps its transitions as long as
+    // its frames; one late frame alone does not change the speed.
+    const auto refreshes = static_cast<uint32_t>(std::clamp(
+        std::round(mSinceFrame * static_cast<double>(kOot3dNativeTimeUnitsPerSecond)), 1.0, 6.0));
+    if (refreshes == mLastRefreshes) mPeriodRefreshes = refreshes;
+    mLastRefreshes = refreshes;
+    mSinceFrame = 0.0;
+    // A frame a little late has its transition join in where time already is,
+    // so motion keeps its speed; what remains fades over the next frames. After
+    // a stall there is nothing to catch up with.
+    constexpr double kLongestCarry = 0.5;
+    constexpr double kCarryKept = 0.75;
+    const double carry = mPosition - 1.0;
+    mPosition = carry > 0.0 && carry < kLongestCarry ? carry * kCarryKept : 0.0;
+}
+
+float NativeVisualTransitionClock::Alpha() const noexcept {
+    return static_cast<float>(std::clamp(mPosition, 0.0, 1.0));
 }
 
 NativeVisualSampleCadence::NativeVisualSampleCadence(
@@ -217,18 +234,19 @@ void NativeVisualSampleCadence::Configure(
 
 float NativeVisualSampleCadence::Resolve(
     bool selectedNewVisualFrame,
-    float schedulerInterpolationAlpha) noexcept {
+    float transitionAlpha) noexcept {
     if (selectedNewVisualFrame) {
         mHasSourceFrame = true;
         mStats.SampleOrdinal = 0U;
         ++mStats.NewSourceFrames;
-        return mFixedSampleMultiplier == 0U
-                   ? 0.0F
-                   : 1.0F / static_cast<float>(mFixedSampleMultiplier);
     }
     if (mFixedSampleMultiplier == 0U) {
-        return ResolveDelayedVisualSampleAlpha(
-            false, schedulerInterpolationAlpha);
+        return std::isfinite(transitionAlpha)
+                   ? std::clamp(transitionAlpha, 0.0F, 1.0F)
+                   : 0.0F;
+    }
+    if (selectedNewVisualFrame) {
+        return 1.0F / static_cast<float>(mFixedSampleMultiplier);
     }
     if (!mHasSourceFrame) {
         return 0.0F;

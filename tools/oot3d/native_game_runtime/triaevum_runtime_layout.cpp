@@ -149,9 +149,9 @@ TriAevumRuntimeLayout ResolveTriAevumRuntimeLayout(
   std::string contentKey = result.TitleDirectory.filename().string();
   if (needsForgeState) {
     forgeState = ReadJsonObject(result.TitleDirectory / "forge-state.json",
-                                "Forge state");
+                                "Hourwood state");
     if (forgeState.value("format", "") != "triaevum_forge_state_v1") {
-      throw std::runtime_error("unsupported Forge state format");
+      throw std::runtime_error("unsupported Hourwood state format");
     }
     contentKey = forgeState.value("content_key", contentKey);
   }
@@ -163,11 +163,11 @@ TriAevumRuntimeLayout ResolveTriAevumRuntimeLayout(
     if (module == forgeState.end() || !module->is_object() ||
         module->value("status", "") != "ready") {
       throw std::runtime_error(
-          "the active title has no verified private module; run TriAevum Forge");
+          "the active title has no verified private module; run Hourwood");
     }
     result.ModulePath = ResolvePrivateChild(
         result.TitleDirectory,
-        RequiredString(*module, "container", "Forge module state"),
+        RequiredString(*module, "container", "Hourwood module state"),
         "private module path");
   }
 
@@ -181,7 +181,7 @@ TriAevumRuntimeLayout ResolveTriAevumRuntimeLayout(
     }
     result.ContentIndexPath = ResolvePrivateChild(
         result.TitleDirectory,
-        RequiredString(*content, "index", "Forge content state"),
+        RequiredString(*content, "index", "Hourwood content state"),
         "private content index");
   }
 

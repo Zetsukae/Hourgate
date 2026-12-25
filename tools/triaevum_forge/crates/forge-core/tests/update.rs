@@ -51,7 +51,7 @@ const PREFIX: &str = "TriAevum-0.8.1-windows";
 fn extra_files(new: bool) -> Vec<(&'static str, &'static str, Vec<u8>)> {
     let tag = if new { "new" } else { "old" };
     let mut files = vec![
-        ("TriAevumForge.exe", "forge_executable", format!("{tag} forge window").into_bytes()),
+        ("HourwoodLauncher.exe", "forge_executable", format!("{tag} forge window").into_bytes()),
         ("forge/triaevum-forge.exe", "forge_command_line", format!("{tag} command line").into_bytes()),
         ("forge/triaevum-update-helper.exe", "forge_update_helper", format!("{tag} helper").into_bytes()),
         ("docs/shared.md", "documentation", b"unchanged documentation".to_vec()),
@@ -675,7 +675,7 @@ fn run_update(site: &Site, run: &Run) -> Outcome {
     command.env_remove(DELEGATION_VARIABLE).env_remove(PROPOSAL_VARIABLE);
     let status = command.status().unwrap();
     if run.parent_abort.is_none() {
-        assert!(status.success(), "Forge child failed: {status:?}");
+        assert!(status.success(), "Hourwood child failed: {status:?}");
     }
     // The helper writes its marker as soon as it starts.
     let started = Instant::now();
@@ -907,7 +907,7 @@ fn engine_failure_and_failed_final_validation_roll_back() {
 #[test]
 fn a_relocated_installation_updates_in_its_new_folder() {
     let mut site = Site::new();
-    let moved = site.fixture.package.with_file_name("moved TriAevum");
+    let moved = site.fixture.package.with_file_name("moved Hourwood");
     std::fs::rename(&site.fixture.package, &moved).unwrap();
     site.fixture.package = moved.clone();
     site.kept = site
@@ -975,7 +975,7 @@ fn a_permanently_held_package_file_refuses_without_changes() {
         let error = refused(&site, &site.archive_request(), &site.options());
         assert_eq!(error.kind, ErrorKind::Busy, "{}", error.message);
         assert_eq!(explain(&error).id, "package_replace.file_holder");
-        assert!(error.message.starts_with("Close TriAevum before updating"), "{}", error.message);
+        assert!(error.message.starts_with("Close Hourwood before updating"), "{}", error.message);
     }
     // Held after staging: the helper names it and changes nothing.
     let Planned::Ready(planned) = plan(&site.archive_request(), &site.options()).unwrap() else { panic!() };
@@ -992,7 +992,7 @@ fn a_permanently_held_package_file_refuses_without_changes() {
     let result = result(&site);
     assert_eq!(result["status"], "refused", "{result:?}");
     assert_eq!(result["explanation"]["id"], "package_replace.file_holder");
-    assert!(result["error"].as_str().unwrap().starts_with("Close TriAevum before updating"), "{result:?}");
+    assert!(result["error"].as_str().unwrap().starts_with("Close Hourwood before updating"), "{result:?}");
     let unchanged = |files: BTreeMap<String, Vec<u8>>| -> BTreeMap<String, Vec<u8>> {
         files
             .into_iter()

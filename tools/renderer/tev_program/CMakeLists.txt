@@ -330,12 +330,6 @@ endif()
 add_test(NAME builtin_pass_artifacts COMMAND build_pass_artifacts --check)
 set_tests_properties(builtin_pass_artifacts PROPERTIES TIMEOUT 120)
 
-# The iMMERSE module's GPU tests and pass artifacts live with the module, under
-# its own licence (runtime/three_ds_recomp/src/fast/immerse/LICENSE.md).
-option(THREE_DS_RECOMP_ENABLE_IMMERSE "Build the iMMERSE module's tests (MXAO), under its own licence" ON)
-if(THREE_DS_RECOMP_ENABLE_IMMERSE)
-    include("${runtime}/src/fast/immerse/tests/gpu_tests.cmake")
-endif()
 
 add_executable(grass_motion_gpu_tests grass_motion_gpu_tests.cpp
     "${runtime}/src/fast/extension/grass_gpu_instance_compactor.cpp"

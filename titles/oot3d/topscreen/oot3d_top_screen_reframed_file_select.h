@@ -27,6 +27,12 @@ inline constexpr std::uint32_t kReframedFileLogoCall = 0x00300520U;       // pas
 inline constexpr std::uint32_t kReframedFileFinishCall = 0x0030055CU;     // pass stage 5
 inline constexpr std::uint32_t kReframedFileLeatherBlock = 0x0041EE38U;   // board draw at 0x0041EE50
 inline constexpr std::uint32_t kReframedFileBoardReturn = 0x00433810U;    // after 0x002F9A1C
+// FileChoose_Init (0x00450B60) builds Link's pedestal, the logo and the caption
+// only when system.dat says the game was finished (0x003487EC at 0x00450E48):
+// before that the 3DS shows a bare sky. The single screen is laid out around
+// them, so they are always built. Only this answer changes: the title's
+// Master Quest choice asks again for itself, and the save is not written.
+inline constexpr std::uint32_t kReframedFileFinishedReturn = 0x00450E4CU; // after 0x003487EC
 
 // The lower file interface replay's viewport on the rotated upper target (x,
 // y, width, height; 480-texel doubled height): the touch screen is drawn there.

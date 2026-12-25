@@ -245,7 +245,7 @@ std::optional<uint64_t> ParseAzaharTitleFolderName(const std::string& name) {
 
 AzaharTexturePackImportResult ImportAzaharTexturePack(const AzaharTexturePackImportRequest& request) {
     const auto& limits = request.Limits;
-    if (request.Destination.empty()) return Refuse("Start the game from Forge to use the managed texture folder");
+    if (request.Destination.empty()) return Refuse("Start the game from Hourwood to use the managed texture folder");
     fs::path source = request.Source.lexically_normal();
     if (!source.has_filename() && source.has_parent_path()) source = source.parent_path();
     std::error_code error;

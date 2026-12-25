@@ -251,7 +251,7 @@ class RustForgeProfileTests(unittest.TestCase):
             with tarfile.open(archive["archive"]) as tar:
                 modes = {member.name.split("/", 1)[1]: member.mode for member in tar.getmembers() if "/" in member.name}
             self.assertEqual(modes["forge/triaevum-forge"], 0o755)
-            self.assertEqual(modes["TriAevumForge"], 0o755)
+            self.assertEqual(modes["HourwoodLauncher"], 0o755)
 
     def test_flatpak_drops_the_python_file_chooser_helper(self):
         with tempfile.TemporaryDirectory() as directory:

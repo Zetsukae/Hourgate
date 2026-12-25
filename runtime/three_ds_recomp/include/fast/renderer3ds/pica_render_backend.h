@@ -79,6 +79,7 @@ struct PicaDrawView {
     // (ResolvePicaRasterCanvas): 1 keeps the native screen as the UI canvas.
     // Only a whole-screen draw that stays UI uses it.
     float UiFrameExtensionY = 1.0F;
+    bool UiFramePlaced = false; // never taken for full-frame screen content
     float DepthRange = 0.0F;
     float NearPlane = 0.0F;
     bool WBuffering = false;

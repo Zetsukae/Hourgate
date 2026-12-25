@@ -15,8 +15,9 @@ use serde_json::{json, Value};
 /// The fake helper `cargo test` builds next to the test binaries.
 pub fn fake_helper_binary() -> PathBuf {
     let current = std::env::current_exe().unwrap();
-    let profile = current.parent().unwrap().parent().unwrap();
-    profile.join("examples").join(format!("fake_native_helper{}", std::env::consts::EXE_SUFFIX))
+    // Newer Cargo versions keep test programs some folders deeper.
+    let name = Path::new("examples").join(format!("fake_native_helper{}", std::env::consts::EXE_SUFFIX));
+    current.ancestors().map(|folder| folder.join(&name)).find(|path| path.is_file()).expect("fake_native_helper is built")
 }
 
 /// Copies the fake helper to `directory/name` (the executable suffix is

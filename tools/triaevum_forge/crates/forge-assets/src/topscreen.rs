@@ -1,10 +1,9 @@
 // Copyright TriAevum contributors
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! `topscreen_assets.py`: the SingleScreen assets TriAevum ships (the 3.0
-//! low-resolution UI atlas and Link animations, the 3.1 HD Latin font), never
-//! executable patches, and the HD UI atlas from the user's prepared HD UI
-//! texture pack when there is one.
+//! `topscreen_assets.py`: Hourwood's own interface assets (the button sheet at
+//! both sizes and the message letters), and the HD UI atlas from the user's
+//! prepared HD UI texture pack when there is one.
 
 use std::path::{Path, PathBuf};
 
@@ -18,30 +17,29 @@ use crate::pyvalue::{identity_key, py_eq};
 use crate::texture_pack::build_texture_pack;
 use crate::Report;
 
-/// 6: the HD UI atlas comes from the HD UI texture pack.
-pub const IMPORT_VERSION: i64 = 6;
-/// 4: the HD font comes from the package.
-pub const FONT_IMPORT_VERSION: i64 = 4;
+/// 7: Hourwood draws the button sheet; the added Link animations are gone.
+pub const IMPORT_VERSION: i64 = 7;
+/// 5: Hourwood draws the message letters.
+pub const FONT_IMPORT_VERSION: i64 = 5;
 pub const TITLE: &str = "The Legend of Zelda: Ocarina of Time 3D";
 pub const UI_ATLAS: &str = "custom_ui01.ctxb";
 pub const LINK_ANIMATIONS: &str = "zelda_link_ext.zar";
 pub const HD_FONT: &str = "ltn16.qbf";
+/// The same drawing at four times its size, used without an HD UI pack.
+pub const UI_ATLAS_SHARP: &str = "ui_atlas.png";
 pub const UI_ATLAS_HD: &str = "ui_atlas_hd.png";
-pub const MOD_PAGE: &str = "https://gamebanana.com/mods/695893";
-/// Package directories of the shipped assets.
-pub const BUNDLED_DIRECTORY: [&str; 3] = ["resources", "topscreen", "singlescreen-3.0"];
-pub const BUNDLED_FONT_DIRECTORY: [&str; 3] = ["resources", "topscreen", "singlescreen-3.1"];
-pub const UI_ATLAS_IDENTITY: (u64, &str) =
-    (131_144, "20290e417c56973cd19daa1f61a6c3963f075d61776db3d996954ee3296d07d8");
-pub const LINK_ANIMATIONS_IDENTITY: (u64, &str) =
-    (186_404, "06d60e05c493e86677497eb935b49951d613249c43f896816ae898bb8b005902");
-pub const HD_FONT_IDENTITY: (u64, &str) = (427_592, "8b83e081f721c6e1842b0a9cd90b71a3fb2849674d2b1040f3dc5c3221594169");
+/// Package directory of the shipped assets.
+pub const BUNDLED_DIRECTORY: [&str; 3] = ["resources", "topscreen", "hourwood"];
+pub const UI_ATLAS_IDENTITY: (u64, &str) = (524_360, "5936746a308455ebddf46c6332536d304e458d438c1bd3e6029e6f1053c8a8af");
+pub const UI_ATLAS_SHARP_IDENTITY: (u64, &str) =
+    (299_011, "24e16ae6c1c19f9facc9fc20dfe5b839136da445ecd741ce27a70ad05c90af4f");
+pub const HD_FONT_IDENTITY: (u64, &str) = (409_160, "6a6d7a523108f1732f4d8bfd02386d59372c93558993331e5e07a9939b64d216");
 
-/// The package's verified SingleScreen assets.
+/// The package's verified interface assets.
 #[derive(Clone, Debug)]
 pub struct BundledAssets {
     pub ui_atlas: PathBuf,
-    pub link_animations: PathBuf,
+    pub ui_atlas_sharp: PathBuf,
     pub hd_font: PathBuf,
 }
 
@@ -64,19 +62,19 @@ fn bundled(
         && sha256_hex_file(&path, cancel)? == expected.1;
     if !valid {
         return Err(ForgeError::integrity(format!(
-            "The TriAevum package is incomplete or modified: {}. Extract the release again.",
+            "The Hourwood package is incomplete or modified: {}. Extract the release again.",
             relative.display()
         )));
     }
     Ok(path)
 }
 
-/// `bundled_assets`: the package's SingleScreen assets, verified.
+/// `bundled_assets`: the package's interface assets, verified.
 pub fn bundled_assets(root: &Path, cancel: &CancelToken) -> Result<BundledAssets> {
     Ok(BundledAssets {
         ui_atlas: bundled(root, BUNDLED_DIRECTORY, UI_ATLAS, UI_ATLAS_IDENTITY, cancel)?,
-        link_animations: bundled(root, BUNDLED_DIRECTORY, LINK_ANIMATIONS, LINK_ANIMATIONS_IDENTITY, cancel)?,
-        hd_font: bundled(root, BUNDLED_FONT_DIRECTORY, HD_FONT, HD_FONT_IDENTITY, cancel)?,
+        ui_atlas_sharp: bundled(root, BUNDLED_DIRECTORY, UI_ATLAS_SHARP, UI_ATLAS_SHARP_IDENTITY, cancel)?,
+        hd_font: bundled(root, BUNDLED_DIRECTORY, HD_FONT, HD_FONT_IDENTITY, cancel)?,
     })
 }
 
@@ -103,7 +101,8 @@ pub fn topscreen_ui_atlas_hd(pack: Option<&Path>) -> Option<PathBuf> {
     beside(pack, UI_ATLAS_HD)
 }
 
-/// The installed `zelda_link_ext.zar` beside a prepared texture pack.
+/// The added Link animations beside a texture pack: only a player's own file,
+/// Hourwood has none.
 pub fn topscreen_link_animations(pack: Option<&Path>) -> Option<PathBuf> {
     beside(pack, LINK_ANIMATIONS)
 }
@@ -130,9 +129,9 @@ fn receipt_matches(path: &Path, identity: &Value, pack: &Path, cancel: &CancelTo
     Ok(receipt.get("pack_sha256").and_then(Value::as_str) == Some(digest.as_str()))
 }
 
-/// `prepare_topscreen_assets`: the TopScreen texture overrides with the Link
-/// animations, the HD font coverage and, from the prepared HD UI texture
-/// pack, the HD UI atlas beside them. Other titles get `None`.
+/// `prepare_topscreen_assets`: the interface texture overrides with the HD
+/// font coverage and the sharp button sheet beside them: the one of the
+/// prepared HD UI texture pack, or Hourwood's own. Other titles get `None`.
 ///
 /// `romfs` is the retained RomFS image (the font pack reads the native fonts
 /// from it). The RomFS identity is the recipe's, as in Python.
@@ -149,18 +148,17 @@ pub fn prepare_topscreen_assets(
         return Ok(None);
     }
     let assets = bundled_assets(root, cancel)?;
-    let hd_atlas_sha256 = ui_atlas_hd.map(|path| sha256_hex_file(path, cancel)).transpose()?;
+    let sharp = ui_atlas_hd.unwrap_or(&assets.ui_atlas_sharp);
+    let hd_atlas_sha256 = sha256_hex_file(sharp, cancel)?;
     let romfs_sha256 = recipe_romfs_sha256(recipe)?.clone();
     let mut identity = Map::new();
     identity.insert("import_version".into(), json!(IMPORT_VERSION));
     identity.insert("ui_atlas_sha256".into(), json!(UI_ATLAS_IDENTITY.1));
-    identity.insert("link_animations_sha256".into(), json!(LINK_ANIMATIONS_IDENTITY.1));
     identity.insert("ui_atlas_hd_sha256".into(), json!(hd_atlas_sha256));
     identity.insert("romfs_sha256".into(), romfs_sha256.clone());
     let directory = data_root.join("mods").join("topscreen").join(identity_key(&identity)?);
     let identity = Value::Object(identity);
     let pack = directory.join("atlas_overrides.o3tu");
-    let animations = directory.join(LINK_ANIMATIONS);
     let atlas_hd = directory.join(UI_ATLAS_HD);
     let font_pack = directory.join("font_coverage.zip");
     let font_receipt_path = directory.join("fonts_import.json");
@@ -169,12 +167,8 @@ pub fn prepare_topscreen_assets(
     let textures_valid = pack.is_file()
         && receipt_path.is_file()
         && receipt_matches(&receipt_path, &identity, &pack, cancel)?
-        && animations.is_file()
-        && sha256_hex_file(&animations, cancel)? == LINK_ANIMATIONS_IDENTITY.1
-        && match &hd_atlas_sha256 {
-            None => true,
-            Some(expected) => atlas_hd.is_file() && sha256_hex_file(&atlas_hd, cancel)? == *expected,
-        };
+        && atlas_hd.is_file()
+        && sha256_hex_file(&atlas_hd, cancel)? == hd_atlas_sha256;
     let font_identity = json!({
         "font_import_version": FONT_IMPORT_VERSION,
         "font_sha256": HD_FONT_IDENTITY.1,
@@ -190,30 +184,23 @@ pub fn prepare_topscreen_assets(
     std::fs::create_dir_all(&directory)
         .map_err(|error| ForgeError::io(format!("Cannot create {}", directory.display()), error))?;
     if !textures_valid {
-        report("topscreen", "Installing the SingleScreen UI textures and Link animations...");
+        report("topscreen", "Installing the interface's pictures...");
         let atlas = std::fs::read(&assets.ui_atlas)
             .map_err(|error| ForgeError::io(format!("Cannot read {}", assets.ui_atlas.display()), error))?;
         atomic_write_bytes(&pack, &build_texture_pack(&atlas)?)?;
-        std::fs::copy(&assets.link_animations, &animations)
-            .map_err(|error| ForgeError::io(format!("Cannot write {}", animations.display()), error))?;
         let mut receipt = Map::new();
         receipt.insert("source".into(), identity.clone());
         receipt.insert("pack_sha256".into(), json!(sha256_hex_file(&pack, cancel)?));
-        receipt.insert("attribution".into(), json!("TopScreen / Single Screen Experience by M-1"));
-        receipt.insert("source_url".into(), json!(MOD_PAGE));
-        if let Some(source) = ui_atlas_hd {
+        receipt.insert("attribution".into(), json!("Hourwood; the places follow TopScreen / Single Screen Experience by M-1"));
+        atomic_write_bytes(&atlas_hd, &checked_ui_atlas_hd(sharp)?)?;
+        if ui_atlas_hd.is_some() {
             report("topscreen", "Installing the HD UI atlas from the HD UI texture pack...");
-            atomic_write_bytes(&atlas_hd, &checked_ui_atlas_hd(source)?)?;
             receipt.insert("ui_atlas_hd_attribution".into(), json!("chubbycubby, OoT3D Vanilla UI/HUD"));
-        } else if let Err(error) = std::fs::remove_file(&atlas_hd) {
-            if error.kind() != std::io::ErrorKind::NotFound {
-                return Err(ForgeError::io(format!("Cannot remove {}", atlas_hd.display()), error));
-            }
         }
         atomic_write_json(&receipt_path, &Value::Object(receipt))?;
     }
     if !fonts_valid {
-        report("topscreen", "Preparing the SingleScreen HD font...");
+        report("topscreen", "Preparing the message letters...");
         let manifest = prepare_font_pack(&assets.hd_font, romfs, &font_pack)?;
         let font_count = manifest.get("fonts").and_then(Value::as_array).map_or(0, Vec::len);
         atomic_write_json(
@@ -226,7 +213,6 @@ pub fn prepare_topscreen_assets(
                 "status": "native_atlas_coverage_ready",
                 "font_count": font_count,
                 "attribution": FONT_ATTRIBUTION,
-                "source_url": MOD_PAGE,
             }),
         )?;
     }

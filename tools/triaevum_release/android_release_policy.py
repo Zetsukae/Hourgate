@@ -247,7 +247,7 @@ def _release_policy() -> dict:
 def _pinned_package_files(archive, names) -> set:
     """Forge-package files that are release data by role, not by extension: the
     signed inventory lists them under a role the release policy pins by SHA-256
-    (topscreen_singlescreen_asset), and their bytes are the pinned ones."""
+    (topscreen_interface_asset), and their bytes are the pinned ones."""
     if FORGE_INVENTORY not in names:
         return set()
     pins = _release_policy().get("pinned_role_sha256", {})

@@ -115,9 +115,9 @@ class BrandingAssetTests(unittest.TestCase):
 
     def test_artwork_provenance_ships(self):
         layout = json.loads((RELEASE / "runtime_release_layout.example.json").read_text(encoding="utf-8"))
-        self.assertIn({"source": "LICENSES/TriAevum-artwork.md", "path": "LICENSES/TriAevum-artwork.md",
+        self.assertIn({"source": "LICENSES/Hourwood-artwork.md", "path": "LICENSES/Hourwood-artwork.md",
                        "role": "license"}, layout["files"])
-        self.assertIn("supplied by\nthe project owner", (ROOT / "LICENSES/TriAevum-artwork.md").read_text())
+        self.assertIn("drawn for Hourwood", (ROOT / "LICENSES/Hourwood-artwork.md").read_text())
 
 
 MM3D_BRANDING = ROOT / "titles/mm3d/branding"

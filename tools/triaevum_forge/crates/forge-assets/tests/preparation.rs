@@ -62,9 +62,9 @@ fn package() -> Package {
     let root = directory.path().join("package");
     let shipped = repository().join("runtime/triaevum_resources/topscreen");
     for (folder, name) in [
-        ("singlescreen-3.0", topscreen::UI_ATLAS),
-        ("singlescreen-3.0", topscreen::LINK_ANIMATIONS),
-        ("singlescreen-3.1", topscreen::HD_FONT),
+        ("hourwood", topscreen::UI_ATLAS),
+        ("hourwood", topscreen::UI_ATLAS_SHARP),
+        ("hourwood", topscreen::HD_FONT),
     ] {
         let target = root.join("resources/topscreen").join(folder).join(name);
         std::fs::create_dir_all(target.parent().unwrap()).unwrap();
@@ -72,7 +72,7 @@ fn package() -> Package {
     }
     // A native font the shipped HD font covers: its first characters.
     let hd =
-        qbf::parse_qbf(&std::fs::read(shipped.join("singlescreen-3.1").join(topscreen::HD_FONT)).unwrap()).unwrap();
+        qbf::parse_qbf(&std::fs::read(shipped.join("hourwood").join(topscreen::HD_FONT)).unwrap()).unwrap();
     let characters: Vec<(u16, u16, [u8; 4])> = hd
         .characters
         .iter()
@@ -119,26 +119,28 @@ fn topscreen_assets_install_reuse_and_repair() {
     let pack = prepare(&package, &package.romfs, None, &mut messages).unwrap().unwrap();
     assert_eq!(&std::fs::read(&pack).unwrap()[..16], b"O3TU\x02\0\0\0\0\0\0\0\x01\0\0\0");
     assert!(pack.with_file_name("font_coverage.zip").is_file());
-    assert!(topscreen::topscreen_ui_atlas_hd(Some(&pack)).is_none());
+    // Without an HD UI pack the package's own sharp button sheet is used.
+    let sharp = topscreen::topscreen_ui_atlas_hd(Some(&pack)).unwrap();
+    assert_eq!(std::fs::metadata(&sharp).unwrap().len(), topscreen::UI_ATLAS_SHARP_IDENTITY.0);
+    assert!(topscreen::topscreen_link_animations(Some(&pack)).is_none());
     let receipt: Value = serde_json::from_slice(&std::fs::read(pack.with_file_name("import.json")).unwrap()).unwrap();
-    assert_eq!(receipt["source"]["ui_atlas_hd_sha256"], Value::Null);
+    assert_eq!(receipt["source"]["ui_atlas_hd_sha256"], topscreen::UI_ATLAS_SHARP_IDENTITY.1);
     assert_eq!(messages.len(), 2);
 
     // Reused while the receipts match.
     assert_eq!(prepare(&package, &package.romfs, None, &mut messages).unwrap().unwrap(), pack);
     assert_eq!(messages.len(), 2);
 
-    // Tampered animations are reinstalled; the font stays.
-    let animations = topscreen::topscreen_link_animations(Some(&pack)).unwrap();
-    std::fs::write(&animations, b"ZAR\x01 tampered").unwrap();
+    // A tampered button sheet is reinstalled; the font stays.
+    std::fs::write(&sharp, b"tampered").unwrap();
     prepare(&package, &package.romfs, None, &mut messages).unwrap();
-    assert_eq!(messages[2..], ["Installing the SingleScreen UI textures and Link animations...".to_string()]);
-    assert_eq!(std::fs::metadata(&animations).unwrap().len(), topscreen::LINK_ANIMATIONS_IDENTITY.0);
+    assert_eq!(messages[2..], ["Installing the interface's pictures...".to_string()]);
+    assert_eq!(std::fs::metadata(&sharp).unwrap().len(), topscreen::UI_ATLAS_SHARP_IDENTITY.0);
 
     // A corrupt font pack is prepared again; the textures stay.
     std::fs::write(pack.with_file_name("font_coverage.zip"), b"corrupt").unwrap();
     prepare(&package, &package.romfs, None, &mut messages).unwrap();
-    assert_eq!(messages[3..], ["Preparing the SingleScreen HD font...".to_string()]);
+    assert_eq!(messages[3..], ["Preparing the message letters...".to_string()]);
 
     // The HD UI atlas from the texture pack makes another folder.
     let atlas = package.root.join("pack/ui.png");
@@ -165,7 +167,7 @@ fn topscreen_font_failure_is_not_cached_and_package_damage_is_fatal() {
     assert!(!receipts.iter().any(|path| path.ends_with("fonts_import.json")));
     prepare(&package, &package.romfs, None, &mut Vec::new()).unwrap();
 
-    let atlas = package.root.join("resources/topscreen/singlescreen-3.0").join(topscreen::UI_ATLAS);
+    let atlas = package.root.join("resources/topscreen/hourwood").join(topscreen::UI_ATLAS);
     std::fs::write(&atlas, b"tampered").unwrap();
     let error = prepare(&package, &package.romfs, None, &mut Vec::new()).unwrap_err();
     assert!(error.message.contains("package is incomplete or modified"));

@@ -283,7 +283,21 @@ TopScreenFreeCameraOrbit BuildTopScreenFreeCameraOrbit(
   result.At = input.PlayerPosition;
   const float headHeight = input.ChildLink ? 38.0F : 50.0F;
   result.At.Y += headHeight * (input.Hanging ? 0.5F : 1.0F);
+  // The title moves a climbing player onto the ledge at once and lets the
+  // animation catch up: the view rises with the body.
+  if (input.Climbing)
+    result.At.Y = input.CurrentAt.Y + (result.At.Y - input.CurrentAt.Y) * 0.15F;
   result.IntendedEye = result.At;
+
+  // Looking up, the eye comes closer along the ground instead of going into
+  // it, and stops before it reaches the player's legs.
+  constexpr float kGroundRoom = 18.0F, kLegRoom = 60.0F;
+  const float drop =
+      std::max(0.0F, result.At.Y - input.FloorHeight - kGroundRoom);
+  if (!input.Climbing)
+    state.Pitch = static_cast<std::int16_t>(
+        std::min(static_cast<float>(state.Pitch),
+                 std::atan(drop / kLegRoom) * (32768.0F / 3.14159265F)));
 
   const auto pitch = static_cast<std::uint16_t>(state.Pitch);
   const auto yaw = static_cast<std::uint16_t>(state.Yaw);
@@ -293,12 +307,60 @@ TopScreenFreeCameraOrbit BuildTopScreenFreeCameraOrbit(
   const float targetDistance = nativeTargetDistance *
       static_cast<float>(state.ZoomPercent) * 0.01F;
   state.Distance += (targetDistance - state.Distance) * 0.5F;
+  const float rise = TopScreenBinarySine(pitch);
+  const float distance = !input.Climbing && rise * state.Distance > drop ? drop / rise : state.Distance;
   result.IntendedEye.X -=
-      state.Distance * TopScreenBinaryCosine(pitch) * TopScreenBinarySine(yaw);
-  result.IntendedEye.Y -= state.Distance * TopScreenBinarySine(pitch);
-  result.IntendedEye.Z -= state.Distance * TopScreenBinaryCosine(pitch) *
+      distance * TopScreenBinaryCosine(pitch) * TopScreenBinarySine(yaw);
+  result.IntendedEye.Y -= distance * rise;
+  result.IntendedEye.Z -= distance * TopScreenBinaryCosine(pitch) *
                           TopScreenBinaryCosine(yaw);
   return result;
+}
+
+float ResolveTopScreenFreeCameraWallMargin(float nearPlane, float fovDegrees,
+                                           float aspect) noexcept {
+  constexpr float kNativeNearPlane = 10.0F;
+  constexpr float kNativeFovDegrees = 60.0F;
+  if (!(nearPlane > 0.0F && nearPlane < 100.0F)) nearPlane = kNativeNearPlane;
+  if (!(fovDegrees > 1.0F && fovDegrees < 170.0F)) fovDegrees = kNativeFovDegrees;
+  if (!(aspect > 0.1F && aspect < 10.0F)) aspect = 16.0F / 9.0F;
+  const float halfHeight = std::tan(fovDegrees * 0.5F * 0.01745329F);
+  // Narrow places must keep room for the camera.
+  return std::min(30.0F, nearPlane * std::sqrt(1.0F + halfHeight * halfHeight *
+                                                         (1.0F + aspect * aspect)) + 1.0F);
+}
+
+float ResolveTopScreenFreeCameraHeight(
+    float eye, float margin, const TopScreenCameraSurface &floor,
+    const TopScreenCameraSurface &ceiling) noexcept {
+  // On a slope the same distance takes more height.
+  const auto clearance = [margin](const TopScreenCameraSurface &surface) {
+    return margin / std::clamp(std::abs(surface.NormalY), 0.5F, 1.0F);
+  };
+  const float lowest = floor.Height + clearance(floor);
+  const float highest = ceiling.Height - clearance(ceiling);
+  if (floor.Found && ceiling.Found && lowest > highest)
+    return (floor.Height + ceiling.Height) * 0.5F;
+  if (floor.Found) eye = std::max(eye, lowest);
+  if (ceiling.Found) eye = std::min(eye, highest);
+  return eye;
+}
+
+TopScreenCameraVec3
+RaiseTopScreenFreeCameraOverPlayer(const TopScreenCameraVec3 &at,
+                                   TopScreenCameraVec3 eye) noexcept {
+  const float x = eye.X - at.X;
+  const float y = eye.Y - at.Y;
+  // An eye below the head, held close by rising ground, may stay there: the
+  // body is narrower than the hair and the cap.
+  const float room = 60.0F - std::clamp(-y, 0.0F, 15.0F);
+  const float z = eye.Z - at.Z;
+  const float distance = std::sqrt(x * x + y * y + z * z);
+  if (distance >= room) return eye;
+  const float height = std::sqrt(std::max(0.0F, room * room - x * x - z * z));
+  // Growing with the missing room keeps the way up free of jumps.
+  eye.Y += std::min(height - y, 4.0F * (room - distance));
+  return eye;
 }
 
 TopScreenCameraVec3

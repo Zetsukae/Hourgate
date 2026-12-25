@@ -587,6 +587,10 @@ bool BuildOot3dPicaVulkanDrawPlanImpl(
         if (resource->ReplacementWidth && resource->ReplacementHeight) {
             textureBinding.State.Width = resource->ReplacementWidth;
             textureBinding.State.Height = resource->ReplacementHeight;
+            // Pixels finer than the original's are drawn smaller than one to
+            // one; picking the nearest would make their edges ragged.
+            textureBinding.State.MinLinear = true;
+            textureBinding.State.MagLinear = true;
         }
         if (resource->SharedBytes != nullptr) {
             if constexpr (ConsumeResources) {

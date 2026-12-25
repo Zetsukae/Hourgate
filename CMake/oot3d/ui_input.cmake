@@ -272,6 +272,19 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Windows")
 endif()
 set_property(TARGET oot3d_top_screen_visions_runtime_tests PROPERTY FOLDER Tests)
 
+add_executable(oot3d_message_layout_tests EXCLUDE_FROM_ALL
+    titles/oot3d/topscreen/oot3d_message_layout.cpp
+    titles/oot3d/topscreen/oot3d_message_layout_tests.cpp)
+target_link_libraries(oot3d_message_layout_tests PRIVATE
+    oot3d_native_a32_process)
+target_compile_options(oot3d_message_layout_tests PRIVATE "${WARNING_OVERRIDE}")
+if(CMAKE_SYSTEM_NAME STREQUAL "Windows")
+    target_compile_definitions(oot3d_message_layout_tests PRIVATE NOMINMAX)
+    set_property(TARGET oot3d_message_layout_tests PROPERTY
+        MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
+endif()
+set_property(TARGET oot3d_message_layout_tests PROPERTY FOLDER Tests)
+
 add_executable(oot3d_top_screen_reframed_file_select_tests EXCLUDE_FROM_ALL
     titles/oot3d/topscreen/oot3d_top_screen_reframed_file_select.cpp
     titles/oot3d/topscreen/oot3d_top_screen_reframed_file_select_tests.cpp)
@@ -289,6 +302,7 @@ find_package(libzip REQUIRED)
 add_library(oot3d_top_screen_texture_runtime STATIC EXCLUDE_FROM_ALL
     titles/oot3d/topscreen/oot3d_top_screen_texture_runtime.cpp
     titles/oot3d/topscreen/oot3d_native_hd_font_runtime.cpp
+    titles/oot3d/topscreen/oot3d_system_font_redraw.cpp
 )
 target_include_directories(oot3d_top_screen_texture_runtime PUBLIC
     tools/oot3d/native_game_runtime
@@ -309,6 +323,11 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Windows")
         "MultiThreaded$<$<CONFIG:Debug>:Debug>")
 endif()
 oot3d_target_defaults(oot3d_top_screen_texture_runtime NO_WARNING_OVERRIDE FOLDER Tools)
+
+add_executable(oot3d_system_font_redraw_tests EXCLUDE_FROM_ALL
+    titles/oot3d/topscreen/oot3d_system_font_redraw_tests.cpp)
+target_link_libraries(oot3d_system_font_redraw_tests PRIVATE oot3d_top_screen_texture_runtime)
+oot3d_target_defaults(oot3d_system_font_redraw_tests FOLDER Tests)
 
 add_executable(oot3d_top_screen_texture_runtime_tests EXCLUDE_FROM_ALL
     titles/oot3d/topscreen/oot3d_top_screen_texture_runtime_tests.cpp

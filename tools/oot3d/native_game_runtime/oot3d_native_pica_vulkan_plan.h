@@ -106,6 +106,8 @@ struct Oot3dPicaVulkanDrawPlan {
     // The title's interface frame along native Y relative to the screen
     // (Oot3d::Renderer::ResolvePicaRasterCanvas); 1 = the screen itself.
     float UiFrameExtensionY = 1.0F;
+    // Placed interface, though its viewport is the whole target.
+    bool UiFramePlaced = false;
     std::shared_ptr<const std::string> SharedVertexShaderSource;
     std::shared_ptr<const std::string> SharedFragmentShaderSource;
     // The parametric program of the same draw (hybrid preparation); no source

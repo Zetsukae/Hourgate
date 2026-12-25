@@ -176,7 +176,7 @@ fn old_plugin_and_profile_damage_is_not_laundered() {
     let original = std::fs::read(&profile).unwrap();
     std::fs::write(&profile, b"{}").unwrap();
     let error = refresh(&fixture).unwrap_err();
-    assert_eq!(error.message, "The launch profile changed after activation; run Forge again");
+    assert_eq!(error.message, "The launch profile changed after activation; run Hourwood again");
     assert_eq!(error.kind, ErrorKind::RecoveryRequired);
     // Nothing was installed or placed.
     std::fs::write(&profile, original).unwrap();
@@ -192,7 +192,7 @@ fn an_interrupted_activation_is_refused() {
     let journal = forge_core::transaction::journal_path(&fixture.package, forge_core::layout::HostOs::current());
     std::fs::write(&journal, b"{}").unwrap();
     let error = refresh(&fixture).unwrap_err();
-    assert_eq!(error.message, "An activation was interrupted; run Forge before updating");
+    assert_eq!(error.message, "An activation was interrupted; run Hourwood before updating");
     assert_eq!(error.kind, ErrorKind::RecoveryRequired);
     assert!(matches!(
         state(&fixture),

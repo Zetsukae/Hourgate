@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstdint>
+#include <functional>
 #include <memory>
 #include <span>
 #include <string>
@@ -16,6 +17,12 @@ class NativeFontCoverage {
   public:
     bool Load(std::span<const std::uint8_t> native,
               std::span<const std::uint8_t> replacement, std::string* error);
+    // Draws the font's letters anew, `density` times their native size, into the
+    // place and the advance (native pixels) the game's layout gives them. What
+    // the painter has no letter for is enlarged from what there was.
+    using Painter = std::function<bool(char32_t code, float left, float advance, std::uint32_t width, std::uint32_t height,
+                                       std::span<std::uint8_t> coverage)>;
+    bool Paint(std::span<const std::uint8_t> native, std::uint32_t density, const Painter& painter);
     std::span<const std::uint8_t> Glyph(std::uint32_t nativeByteOffset) const;
     std::uint32_t LogicalWidth() const { return mWidth; }
     std::uint32_t LogicalHeight() const { return mHeight; }

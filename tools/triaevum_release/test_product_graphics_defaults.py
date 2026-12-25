@@ -41,7 +41,8 @@ class ProductGraphicsDefaultsTests(unittest.TestCase):
         self.assertEqual((config["dpad_offset_x"], config["dpad_offset_y"]), (0, -1))
         self.assertEqual(config["hud_layout"], "normal")
         self.assertTrue(config["minimap_visible"])
-        self.assertFalse(config["free_camera_enabled"])
+        self.assertTrue(config["free_camera_enabled"])
+        self.assertTrue(config["modern_controls"])
         self.assertEqual(config["dpad_child"], ["view", "ocarina", "item_zr", "item_zl"])
         self.assertTrue(all(config[option] for option in
                             ("quick_put_away", "landing_roll_fix", "roll_dash", "aiming_reticle", "rain_3d")))
@@ -65,7 +66,7 @@ class ProductGraphicsDefaultsTests(unittest.TestCase):
         self.assertEqual(graphics["Effects"]["SurfaceLighting"], "PerPixelPBR")
         self.assertEqual(graphics["Effects"]["DirectionalShadows"]["Mode"], "VirtualShadowMaps")
         self.assertEqual(graphics["Effects"]["PointShadows"]["Mode"], "CubeMaps")
-        self.assertEqual(graphics["Effects"]["AO"]["Mode"], "MXAO")
+        self.assertEqual(graphics["Effects"]["AO"]["Mode"], "CACAO")
         self.assertEqual(graphics["Effects"]["GlobalIllumination"]["Mode"], "Off")
         self.assertEqual(graphics["Effects"]["Reflections"]["Mode"], "Off")
         self.assertEqual(graphics["Effects"]["Toon"]["Mode"], "Off")

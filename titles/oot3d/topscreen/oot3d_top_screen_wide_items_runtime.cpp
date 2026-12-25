@@ -5,6 +5,7 @@
 
 #include <algorithm>
 #include <array>
+#include <utility>
 #include <bit>
 #include <cmath>
 #include <cstdio>
@@ -98,6 +99,7 @@ bool ReadTopScreenWidePageState(NativeA32Memory &memory,
   if (map != 0U && !memory.Read32(kMapMode, &mode)) return false;
   page->ItemsActive = items != 0U;
   page->DungeonMapActive = map != 0U && mode == 1U;
+  page->MapActive = map != 0U;
   page->SystemActive = system != 0U; // PauseSystemMenu_IsActive, 0x004392B0.
   return true;
 }
@@ -1153,6 +1155,25 @@ bool TopScreenWideItemsRuntime::ExecutePageProjection(oot3d::recomp::a32::GuestS
   TopScreenWidePageState page;
   if (!ReadTopScreenWidePageState(mMemory, &page))
     throw std::runtime_error("TopScreen cannot read the wide page state");
+  if (page.OnlyMap() && mMapExtension > 0.0F) {
+    // The map alone: its rows down to the tabs fill the height, and its 320
+    // columns the picture's width, at most a tenth wider than they are tall.
+    // A dungeon's keys and floors stand beside those and reach the last row.
+    const float kFirstRow = page.DungeonMapActive ? 0.0F : 1.0F, kRows = page.DungeonMapActive ? 240.0F : 196.0F;
+    const float columns = page.DungeonMapActive ? 200.0F : 160.0F;
+    const float edge = std::min(mMapExtension, columns / 200.0F * 240.0F / kRows * 1.1F);
+    const float half = edge * 160.0F / columns;
+    const std::array<std::pair<std::uint32_t, float>, 4> words{{{0x04U, -2.0F / kRows},
+                                                                {0x0CU, 1.0F + 2.0F * kFirstRow / kRows},
+                                                                {0x10U, -half / 160.0F},
+                                                                {0x1CU, half}}};
+    for (const auto &[offset, value] : words)
+      if (!mMemory.Write32(state.r[1] + offset, std::bit_cast<std::uint32_t>(value)))
+        throw std::runtime_error("TopScreen cannot write the map's projection");
+    ++mMapPages;
+    mPageOnTop = true;
+    return false;
+  }
   if (!page.Wide()) {
     mPageOnTop = true;
     return false;

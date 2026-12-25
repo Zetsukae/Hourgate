@@ -526,7 +526,7 @@ fn recover_beside() -> i32 {
         }
     };
     let forge =
-        activation.join(crate::layout::host_platform().map(|platform| platform.forge).unwrap_or("TriAevumForge.exe"));
+        activation.join(crate::layout::host_platform().map(|platform| platform.forge).unwrap_or("HourwoodLauncher.exe"));
     if forge.is_file() {
         let arguments: Vec<OsString> = vec!["--update-result".into(), result_path(&activation).into()];
         relaunch_forge(&activation, &Program { program: forge, arguments });
@@ -647,7 +647,7 @@ mod platform {
         // handle that is not that process fails the identity check.
         let identity = unsafe { GetProcessId(handle) };
         if identity != pid {
-            return Err(ForgeError::new(ErrorKind::InvalidInput, "The update helper was not started by Forge"));
+            return Err(ForgeError::new(ErrorKind::InvalidInput, "The update helper was not started by Hourwood"));
         }
         // SAFETY: a valid process handle checked above.
         let waited = unsafe { WaitForSingleObject(handle, timeout.as_millis().min(u32::MAX as u128) as u32) };
@@ -655,9 +655,9 @@ mod platform {
         unsafe { CloseHandle(handle) };
         match waited {
             WAIT_OBJECT_0 => Ok(()),
-            WAIT_TIMEOUT => Err(ForgeError::new(ErrorKind::Busy, "Forge did not close, so the update did not start")
+            WAIT_TIMEOUT => Err(ForgeError::new(ErrorKind::Busy, "Hourwood did not close, so the update did not start")
                 .during(Operation::Update)),
-            _ => Err(ForgeError::io("Cannot wait for Forge to close", std::io::Error::last_os_error())),
+            _ => Err(ForgeError::io("Cannot wait for Hourwood to close", std::io::Error::last_os_error())),
         }
     }
 
@@ -708,7 +708,7 @@ mod platform {
         let started = Instant::now();
         while Path::new(&format!("/proc/{pid}")).exists() {
             if started.elapsed() > timeout {
-                return Err(ForgeError::new(ErrorKind::Busy, "Forge did not close, so the update did not start")
+                return Err(ForgeError::new(ErrorKind::Busy, "Hourwood did not close, so the update did not start")
                     .during(Operation::Update));
             }
             std::thread::sleep(Duration::from_millis(100));

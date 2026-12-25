@@ -120,7 +120,12 @@ public:
   // Once per presented frame. `hostGuiOwnsInput` is the ImGui surface (F1)
   // being open: the menu closes and ignores its controls while it is.
   void Update(const InGameMenuHostInput &input, bool hostGuiOwnsInput, double elapsedSeconds);
+  // Open, or closed and still fading.
+  [[nodiscard]] bool Visible() const noexcept { return mModel.IsOpen() || !mLastPresentation.empty(); }
   [[nodiscard]] bool IsOpen() const noexcept { return mModel.IsOpen(); }
+  // The share of the picture's width, from its left edge, that the open
+  // menu's column covers (none for a card alone): the HUD leaves it free.
+  [[nodiscard]] float ColumnShare() const noexcept;
   // The game holds while the menu (or the help card) is up: the window host
   // advances no guest frame then (decision 3b of the UX plan).
   [[nodiscard]] bool HoldsGame() const noexcept { return mModel.IsOpen(); }
@@ -185,6 +190,10 @@ private:
   // finger drives the menu (larger targets, tap on release, drag to scroll).
   float mCanvasWidth = 1280.0F / 3.0F;
   Menu::Metrics mMetrics;
+  void Operate(const InGameMenuHostInput &input, bool hostGuiOwnsInput, double elapsedSeconds);
+  Menu::MenuMotion mMotion;
+  std::vector<oot3d::ui::UiPrimitive> mLastPresentation;
+  float mFading = 0.0F;
   bool mToggleHeld = false;
   bool mConfirmationModal = false;
   double mRefreshTimer = 0.0;

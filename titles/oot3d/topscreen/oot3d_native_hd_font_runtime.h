@@ -5,6 +5,8 @@
 #include "oot3d_native_a32_memory.h"
 
 #include <filesystem>
+#include <string>
+#include <unordered_map>
 
 namespace Oot3dNativeGame {
 
@@ -14,6 +16,10 @@ inline constexpr std::uint32_t kNativeQbfA4Blit = 0x002d2504;
 class NativeHdFontRuntime {
   public:
     bool Load(const std::filesystem::path& path, std::string* error);
+    // The game's own font instead of a prepared pack.
+    bool LoadNative(std::vector<std::uint8_t> qbf, std::string* error);
+    // Draws every letter anew (NativeFontCoverage::Paint).
+    bool Paint(std::uint32_t density, const NativeFontCoverage::Painter& painter);
     void ObserveBlit(const oot3d::recomp::a32::GuestState& state, NativeA32Memory& memory);
     void Reset();
     bool NeedsBlitObserver() const noexcept { return !mFonts.empty(); }
@@ -23,9 +29,15 @@ class NativeHdFontRuntime {
     std::uint64_t Blits = 0, Rebuilds = 0, Replacements = 0;
 
   private:
+    struct Surface;
+    // Letters nobody saw being drawn (a state was loaded): the sheet's cells
+    // that hold exactly the pixels of a letter of the font.
+    void RecogniseLetters(Surface& surface, std::span<const std::uint8_t> native) const;
     struct Font {
         std::vector<std::uint8_t> Native;
         NativeFontCoverage Coverage;
+        // Every drawn letter's native cell, row by row, with its offset.
+        std::unordered_map<std::string, std::uint32_t> Letters;
     };
     struct Placement {
         std::size_t FontIndex;

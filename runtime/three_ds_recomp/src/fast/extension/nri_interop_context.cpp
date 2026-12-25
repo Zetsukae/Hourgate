@@ -128,7 +128,7 @@ struct NriInteropContext::Impl {
         if (library == nullptr)
             return error == ERROR_PROC_NOT_FOUND
                 ? "FSR's FidelityFX runtime needs a newer Vulkan loader (update the graphics driver)"
-                : "FSR needs amd_fidelityfx_vk.dll beside TriAevum";
+                : "FSR needs amd_fidelityfx_vk.dll beside Hourwood";
         FreeLibrary(library);
         return {};
 #else
@@ -848,10 +848,16 @@ bool NriInteropContext::CreateOwnedTexture2D(
     textureDesc.sampleNum =
         static_cast<nri::Sample_t>(desc.Samples);
     nri::Texture* texture = nullptr;
-    if (mImpl->Core.CreateCommittedTexture(
-            *mImpl->Device, nri::MemoryLocation::DEVICE, 0.0F,
-            textureDesc, texture) != nri::Result::SUCCESS)
+    // Without a memory object, NRI places the texture in its allocator's blocks.
+    const auto created = desc.SharedMemory
+        ? mImpl->Core.CreatePlacedTexture(
+              *mImpl->Device, nullptr, static_cast<uint64_t>(nri::MemoryLocation::DEVICE), textureDesc, texture)
+        : mImpl->Core.CreateCommittedTexture(
+              *mImpl->Device, nri::MemoryLocation::DEVICE, 0.0F, textureDesc, texture);
+    if (created != nri::Result::SUCCESS) {
+        if (texture != nullptr) mImpl->Core.DestroyTexture(texture);
         return false;
+    }
 
     Impl::WrappedTexture record;
     record.Texture = texture;

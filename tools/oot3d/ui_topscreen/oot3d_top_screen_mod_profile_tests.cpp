@@ -4667,6 +4667,7 @@ int main() {
   guestCamera.Camera.Enabled = true;
   guestCamera.Camera.FovPercent = 115U;
   bool guestCameraActive = false;
+  float wallMargin = 0.0F;
   Require(BeginTopScreenFreeCameraGuestUpdate(
               cameraMemory, outAddress, cameraAddress, stackAddress, 31, 0,
               false,
@@ -4683,6 +4684,20 @@ int main() {
               guestCamera.Phase == TopScreenCameraGuestPhase::FloorCheck &&
               ApplyTopScreenFreeCameraFloorCheck(cameraMemory, &guestCamera,
                                                  false, &error) &&
+              PrepareTopScreenFreeCameraSightCheck(cameraMemory, &guestCamera,
+                                                   &error) &&
+              guestCamera.Phase == TopScreenCameraGuestPhase::SightCheck &&
+              PrepareTopScreenFreeCameraWallCheck(cameraMemory, &guestCamera,
+                                                  &wallMargin, &error) &&
+              guestCamera.Phase == TopScreenCameraGuestPhase::WallCheck &&
+              PrepareTopScreenFreeCameraWallSightCheck(
+                  cameraMemory, &guestCamera, &error) &&
+              PrepareTopScreenFreeCameraFloorClearance(
+                  cameraMemory, &guestCamera, &error) &&
+              PrepareTopScreenFreeCameraCeilingClearance(
+                  cameraMemory, &guestCamera, false, &error) &&
+              ApplyTopScreenFreeCameraClearance(cameraMemory, &guestCamera,
+                                                false, &error) &&
               CommitTopScreenFreeCameraCollision(cameraMemory, &guestCamera,
                                                  &error) &&
               ApplyTopScreenFreeCameraQuake(cameraMemory, &guestCamera, false,
@@ -4691,6 +4706,131 @@ int main() {
                                            &error) &&
               guestCamera.Phase == TopScreenCameraGuestPhase::Idle,
           "TopScreen staged native camera guest contract failed");
+  // No corner of the near plane may reach a wall: at 60 degrees in 16:9 the
+  // corners are 15.4 units from the eye; a wide view needs more room, and an
+  // unusable near plane falls back to the native one.
+  Require(std::abs(ResolveTopScreenFreeCameraWallMargin(10.0F, 60.0F,
+                                                        16.0F / 9.0F) -
+                   16.45F) < 0.1F &&
+              ResolveTopScreenFreeCameraWallMargin(10.0F, 78.0F, 16.0F / 9.0F) >
+                  wallMargin &&
+              ResolveTopScreenFreeCameraWallMargin(90.0F, 78.0F,
+                                                   16.0F / 9.0F) == 30.0F &&
+              ResolveTopScreenFreeCameraWallMargin(0.0F, 60.0F, 16.0F / 9.0F) ==
+                  ResolveTopScreenFreeCameraWallMargin(10.0F, 60.0F,
+                                                       16.0F / 9.0F),
+          "TopScreen camera wall margin does not cover the near plane");
+  {
+    const TopScreenCameraVec3 head{0.0F, 50.0F, 0.0F};
+    const auto far = RaiseTopScreenFreeCameraOverPlayer(head, {0.0F, 60.0F, 150.0F});
+    const auto edge = RaiseTopScreenFreeCameraOverPlayer(head, {0.0F, 40.0F, 59.0F});
+    const auto close = RaiseTopScreenFreeCameraOverPlayer(head, {0.0F, 50.0F, 20.0F});
+    const auto low = RaiseTopScreenFreeCameraOverPlayer(head, {0.0F, 30.0F, 45.0F});
+    Require(low.Y == 30.0F && far.Y == 60.0F && std::abs(edge.Y - 40.0F) < 1.0F &&
+                close.Z == 20.0F &&
+                std::abs(std::hypot(close.Y - 50.0F, close.Z) - 60.0F) < 0.01F,
+            "TopScreen camera does not rise over the player when it has no room");
+  }
+  // Held down, the camera comes closer over the ground and stays in front of
+  // the player's legs; far above a floor nothing holds it.
+  {
+    TopScreenFreeCameraOrbitInput low;
+    low.ChildLink = true;
+    low.RightStickY = 100;
+    low.FloorHeight = 0.0F;
+    TopScreenFreeCameraState held, free;
+    float lowest = 1000.0F, nearest = 1000.0F, deepest = 0.0F;
+    for (int frame = 0; frame < 200; ++frame) {
+      const auto eye = BuildTopScreenFreeCameraOrbit(held, low).IntendedEye;
+      if (frame > 20) {
+        lowest = std::min(lowest, eye.Y);
+        nearest = std::min(nearest, std::hypot(eye.X, eye.Z));
+      }
+    }
+    low.FloorHeight = -500.0F;
+    for (int frame = 0; frame < 200; ++frame)
+      deepest = std::min(deepest, BuildTopScreenFreeCameraOrbit(free, low).IntendedEye.Y);
+    Require(lowest > 17.5F && nearest > 59.0F && nearest < 62.0F &&
+                deepest < -20.0F,
+            "TopScreen camera does not stay over the ground when held down");
+    // On top of a ledge at once: the view starts up from where it was and
+    // keeps its angle.
+    TopScreenFreeCameraOrbitInput climb;
+    climb.ChildLink = true;
+    climb.PlayerPosition.Y = 100.0F;
+    climb.FloorHeight = 100.0F;
+    climb.CurrentAt.Y = 38.0F;
+    climb.Climbing = true;
+    const auto angle = held.Pitch;
+    const auto view = BuildTopScreenFreeCameraOrbit(held, climb);
+    Require(view.At.Y > 38.0F && view.At.Y < 58.0F && held.Pitch == angle,
+            "TopScreen camera leaves a climbing player behind");
+  }
+  {
+    const TopScreenCameraSurface none;
+    const auto height = ResolveTopScreenFreeCameraHeight;
+    Require(height(50.0F, 16.0F, none, none) == 50.0F &&
+                height(50.0F, 16.0F, {true, 20.0F, 1.0F}, none) == 50.0F &&
+                height(25.0F, 16.0F, {true, 20.0F, 1.0F}, none) == 36.0F &&
+                height(25.0F, 16.0F, {true, 20.0F, 0.8F}, none) == 40.0F &&
+                height(50.0F, 16.0F, none, {true, 60.0F, -1.0F}) == 44.0F &&
+                height(22.0F, 16.0F, {true, 20.0F, 1.0F},
+                       {true, 40.0F, -1.0F}) == 30.0F,
+            "TopScreen camera does not stay clear of floors and ceilings");
+  }
+  // A floor hit five units under the shown eye lifts it to the margin.
+  {
+    constexpr std::uint32_t scratch = stackAddress - 0x100U;
+    constexpr std::uint32_t floorPoly = 0x08020000U;
+    guestCamera.ScratchAddress = scratch;
+    guestCamera.Phase = TopScreenCameraGuestPhase::WallSightCheck;
+    guestCamera.Margin = 16.0F;
+    std::uint32_t lineEnd = 0U, checkFloor = 0U, checkCeiling = 0U, height = 0U;
+    Require(writeFloat(scratch + 0xB0U, 5.0F) &&
+                writeFloat(scratch + 0xB4U, 25.0F) &&
+                writeFloat(scratch + 0xB8U, 70.0F) &&
+                PrepareTopScreenFreeCameraFloorClearance(
+                    cameraMemory, &guestCamera, &error) &&
+                cameraMemory.Read32(scratch + 0xE4U, &lineEnd) &&
+                std::bit_cast<float>(lineEnd) == -7.0F &&
+                cameraMemory.Read32(scratch + 8U, &checkFloor) &&
+                cameraMemory.Read32(scratch + 0xCU, &checkCeiling) &&
+                checkFloor == 1U && checkCeiling == 0U &&
+                writeFloat(scratch + 0x8CU, 20.0F) &&
+                cameraMemory.Write32(scratch + 0x94U, floorPoly) &&
+                cameraMemory.Write16(floorPoly + 0xCU, 0x7FFFU) &&
+                PrepareTopScreenFreeCameraCeilingClearance(
+                    cameraMemory, &guestCamera, true, &error) &&
+                cameraMemory.Read32(scratch + 0xE4U, &lineEnd) &&
+                std::bit_cast<float>(lineEnd) == 89.0F &&
+                cameraMemory.Read32(scratch + 8U, &checkFloor) &&
+                cameraMemory.Read32(scratch + 0xCU, &checkCeiling) &&
+                checkFloor == 0U && checkCeiling == 1U &&
+                ApplyTopScreenFreeCameraClearance(cameraMemory, &guestCamera,
+                                                  false, &error) &&
+                cameraMemory.Read32(scratch + 0xB4U, &height) &&
+                std::bit_cast<float>(height) == 36.0F,
+            "TopScreen camera floor clearance contract failed");
+  }
+  // What the wall check leaves at the shown eye is what the camera shows.
+  {
+    constexpr std::uint32_t scratch = stackAddress - 0x100U;
+    guestCamera.ScratchAddress = scratch;
+    guestCamera.CameraAddress = cameraAddress;
+    guestCamera.GlobalContextAddress = globalContext;
+    guestCamera.Phase = TopScreenCameraGuestPhase::CeilingClearance;
+    std::uint32_t shown = 0U;
+    Require(writeFloat(scratch + 0xB0U, 5.0F) &&
+                writeFloat(scratch + 0xB4U, 60.0F) &&
+                writeFloat(scratch + 0xB8U, 70.0F) &&
+                CommitTopScreenFreeCameraCollision(cameraMemory, &guestCamera,
+                                                   &error) &&
+                cameraMemory.Read32(cameraAddress + 0x94U, &shown) &&
+                std::bit_cast<float>(shown) == 70.0F &&
+                cameraMemory.Read32(globalContext + 0x1B8U, &shown) &&
+                std::bit_cast<float>(shown) == 5.0F,
+            "TopScreen camera did not show the wall-checked eye");
+  }
   // BgCheck_EntityLineTest1 staging: outPoly, no walls, floors, no ceilings,
   // one face, bgId. A floor hit puts the eye on the hit point plus the
   // polygon's unit normal (issue #106: camera-ignored floors).

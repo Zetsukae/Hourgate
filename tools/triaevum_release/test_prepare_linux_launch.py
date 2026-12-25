@@ -36,7 +36,7 @@ class LinuxLaunchTests(unittest.TestCase):
         # the installed product executable; the legacy one is a fallback only.
         self.save()
         product = dict(self.profile, arguments=["--title-plugin", "product.dll"])
-        (self.root / "Echoes_of_Time.launch.json").write_text(json.dumps(product), encoding="utf-8")
+        (self.root / "Hourwood.launch.json").write_text(json.dumps(product), encoding="utf-8")
         result = json.loads(prepare(self.root, self.plugin).read_text())
         self.assertEqual(result["arguments"], ["--title-plugin", str(self.plugin.resolve())])
 

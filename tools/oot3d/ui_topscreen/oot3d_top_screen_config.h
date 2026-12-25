@@ -30,8 +30,12 @@ inline constexpr bool kTopScreenFreeCameraDefault = true;
 #else
 inline constexpr float kTopScreenHudScaleDefault = kTopScreenHudScaleOptimized;
 inline constexpr bool kTopScreenTouchLayoutDefault = false;
-inline constexpr bool kTopScreenFreeCameraDefault = false;
+inline constexpr bool kTopScreenFreeCameraDefault = true;
 #endif
+// The controls of a two-stick pad: one item button and a bar that changes its
+// item, the right stick for the camera, and TriAevum's own pause menu and song
+// sheet. A touch screen keeps a control for every console button.
+inline constexpr bool kTopScreenModernControlsDefault = !kTopScreenTouchLayoutDefault;
 inline constexpr std::int8_t kTopScreenHudMarginMinimum = -3;
 inline constexpr std::int8_t kTopScreenHudMarginMaximum = 16;
 // SingleScreen 3.0 D-pad Placement and Button Group Placement (settings
@@ -125,6 +129,17 @@ inline constexpr std::array<TopScreenDpadAction, 4>
                                 TopScreenDpadAction::Ocarina,
                                 TopScreenDpadAction::ItemZr,
                                 TopScreenDpadAction::ItemZl};
+// With the modern controls, unless the player chose other actions.
+inline constexpr std::array<TopScreenDpadAction, 4>
+    kTopScreenModernChildDpad{TopScreenDpadAction::MinimapToggle,
+                              TopScreenDpadAction::None,
+                              TopScreenDpadAction::Ocarina,
+                              TopScreenDpadAction::View};
+inline constexpr std::array<TopScreenDpadAction, 4>
+    kTopScreenModernAdultDpad{TopScreenDpadAction::TunicToggle,
+                              TopScreenDpadAction::AllBootsToggle,
+                              TopScreenDpadAction::Ocarina,
+                              TopScreenDpadAction::View};
 inline constexpr std::array<TopScreenDpadAction, 4>
     kTopScreenAdultDpadDefaults{TopScreenDpadAction::View,
                                 TopScreenDpadAction::Ocarina,
@@ -164,6 +179,10 @@ struct TopScreenUiConfig {
       kTopScreenChildDpadDefaults;
   std::array<TopScreenDpadAction, 4> AdultDpad =
       kTopScreenAdultDpadDefaults;
+  // A file without this key was written when the right stick had nothing to
+  // do by default: reading it turns the gameplay camera on once. The key is
+  // always written, so what the player chooses afterwards stays.
+  bool ModernControls = kTopScreenModernControlsDefault;
   bool FreeCameraEnabled = kTopScreenFreeCameraDefault;
   std::uint8_t FreeCameraSpeedLevel = 3U;
   TopScreenFreeCameraSmoothing FreeCameraSmoothing =
@@ -186,6 +205,11 @@ struct TopScreenUiConfig {
 
   bool operator==(const TopScreenUiConfig &) const = default;
 };
+
+// What the game runs with: the saved configuration with the modern controls'
+// D-pad in place of the untouched default one. Never saved.
+[[nodiscard]] TopScreenUiConfig
+ResolveTopScreenPlayConfig(TopScreenUiConfig config) noexcept;
 
 bool ParseTopScreenUiConfigText(std::string_view text,
                                 TopScreenUiConfig *config,

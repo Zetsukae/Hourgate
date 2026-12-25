@@ -130,7 +130,7 @@ bool GraphicsSettingsPanel::DrawMotionSettings(GraphicsSettings& settings,
     ImGui::SeparatorText("Motion and camera");
     const char* const frameRates[] = {
         "Original 30 FPS", "Interpolated 2x (60 FPS)",
-        "Interpolated 3x (90 FPS)", "Uncapped"};
+        "Interpolated 3x (90 FPS)", "Interpolated 4x (120 FPS)", "Uncapped"};
     changed |= EnumCombo("Frame rate", settings.FrameRate, frameRates);
     // The title applies the FOV to its own projection; without that, the
     // stored value is kept and has no effect.

@@ -1,13 +1,17 @@
 // Copyright TriAevum contributors
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! The window's font comes from the operating system, so Forge ships no font
-//! files or font licences (egui's bundled fonts are disabled).
+//! The window's font is the in-game menu's Alegreya Sans (SIL Open Font
+//! License 1.1, LICENSES/AlegreyaSans-OFL.txt); the operating system's fonts
+//! follow it for the scripts and symbols it lacks.
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use eframe::egui::{FontData, FontDefinitions, FontFamily};
+
+const REGULAR: &[u8] = include_bytes!("../../../../oot3d/ui_menu/font/AlegreyaSans-Medium.ttf");
+const BOLD: &[u8] = include_bytes!("../../../../oot3d/ui_menu/font/AlegreyaSans-Bold.ttf");
 
 /// The first readable primary font, then every readable fallback (symbols,
 /// CJK file names).
@@ -63,7 +67,11 @@ pub fn system_fonts() -> Result<FontDefinitions, String> {
             add(path.to_string_lossy().into_owned(), bytes);
         }
     }
-    definitions.families.insert(FontFamily::Proportional, names.clone());
+    definitions.font_data.insert("alegreya".into(), Arc::new(FontData::from_static(REGULAR)));
+    definitions.font_data.insert("alegreya-bold".into(), Arc::new(FontData::from_static(BOLD)));
+    let after = |first: &str| std::iter::once(first.to_string()).chain(names.iter().cloned()).collect::<Vec<_>>();
+    definitions.families.insert(FontFamily::Proportional, after("alegreya"));
+    definitions.families.insert(crate::theme::bold(), after("alegreya-bold"));
     definitions.families.insert(FontFamily::Monospace, names);
     Ok(definitions)
 }

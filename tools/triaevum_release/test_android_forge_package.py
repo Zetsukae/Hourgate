@@ -52,7 +52,7 @@ class Fixture:
         write("LICENSE", b"license", "license")
         write("recipes/oot3d.json", b"{}", "revision_recipe")
         write("resources/gamecontrollerdb.txt", b"pads", "title_neutral_resource")
-        write("resources/topscreen/singlescreen-3.0/custom_ui01.ctxb", b"atlas", "topscreen_singlescreen_asset")
+        write("resources/topscreen/hourwood/custom_ui01.ctxb", b"atlas", "topscreen_interface_asset")
         write("config/TriAevum.json", b"{}", "configuration")
         pipelines = write("forge/shader-corpus/pipelines-0.json", b"{\"pipelines\": []}", "portable_pipeline_recipes")
         pack = write("forge/shader-corpus/portable.o3ps", b"O3PS pack", "portable_shader_corpus")
@@ -144,7 +144,7 @@ class AndroidForgePackageTests(unittest.TestCase):
             copied = sorted(path.relative_to(package).as_posix() for path in package.rglob("*") if path.is_file())
             self.assertEqual(copied, sorted([
                 CATALOG, INVENTORY, "recipes/oot3d.json", "resources/gamecontrollerdb.txt",
-                "resources/topscreen/singlescreen-3.0/custom_ui01.ctxb",
+                "resources/topscreen/hourwood/custom_ui01.ctxb",
                 "forge/shader-corpus/pipelines-0.json", "forge/shader-corpus/portable.o3ps",
                 "forge/precomputed/scene-lights.json"]))
             self.assertEqual(json.loads((package / INVENTORY).read_text()), inventory)
@@ -223,21 +223,21 @@ class AndroidForgePackageTitleTests(unittest.TestCase):
             self.assertFalse(fixture.output.exists())
 
     def test_policy_pinned_topscreen_asset_is_release_data(self):
-        # The SingleScreen 3.0 .zar of the desktop release (manifest role
-        # topscreen_singlescreen_asset, pinned by the release policy) is copied.
-        real = Path(__file__).resolve().parents[2] / "runtime/triaevum_resources/topscreen/singlescreen-3.0/zelda_link_ext.zar"
-        name = "resources/topscreen/singlescreen-3.0/zelda_link_ext.zar"
+        # A file whose bytes the release policy pins for its role is copied,
+        # even under an extension that is refused otherwise.
+        real = Path(__file__).resolve().parents[2] / "runtime/triaevum_resources/topscreen/hourwood/ltn16.qbf"
+        name = "resources/topscreen/hourwood/pinned.zar"
         with tempfile.TemporaryDirectory() as directory:
             fixture = Fixture(Path(directory))
             path = fixture.reference / name
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_bytes(real.read_bytes())
-            fixture.files.append(dict(artifact(path, name), role="topscreen_singlescreen_asset"))
+            fixture.files.append(dict(artifact(path, name), role="topscreen_interface_asset"))
             fixture.write_manifest()
             fixture.create()
-            self.assertTrue(any(p.name == "zelda_link_ext.zar" for p in fixture.output.rglob("*")))
+            self.assertTrue(any(p.name == "pinned.zar" for p in fixture.output.rglob("*")))
         # A .zar that is not the pinned asset (other bytes, or another role) is still refused.
-        for role, data in (("topscreen_singlescreen_asset", b"other zar"), ("title_neutral_resource", real.read_bytes())):
+        for role, data in (("topscreen_interface_asset", b"other zar"), ("title_neutral_resource", real.read_bytes())):
             with self.subTest(role=role), tempfile.TemporaryDirectory() as directory:
                 fixture = Fixture(Path(directory))
                 path = fixture.reference / name

@@ -278,13 +278,14 @@ bool Oot3dNativeUiLifecycleBridge::ApplyTopScreenGuestHook(uint32_t guestPc,
   const bool touchA = mTopScreenConfig.TouchLayout && mTopScreenConfig.RenderHud &&
                       ThreeDsRecomp::Input::OverlayTouchAnchors().Snapshot()[static_cast<std::size_t>(
                           ThreeDsRecomp::Input::TouchAnchor::A)].Present;
-  if (touchA && !CaptureTopScreenQuestActionCopies(mMemory, renderBuffer, mTopScreenConfig,
-                                                   &mTopScreenQuestActionCopies, &error)) {
-    ++mStats.topscreen_quest_hook_failures;
-  }
   // The HUD button labels: where the native ring draws its A (read only).
   if (!touchA && mTopScreenConfig.HudButtonLabels == TopScreenHudButtonLabels::Controller &&
       !ReadTopScreenActionLetter(mMemory, renderBuffer, mTopScreenConfig, &mTopScreenActionLetter, &error)) {
+    ++mStats.topscreen_quest_hook_failures;
+  }
+  // The modern controls draw A themselves too, only while it does something.
+  if ((touchA || (mTopScreenConfig.ModernControls && mTopScreenConfig.RenderHud)) &&
+      !CaptureTopScreenQuestActionCopies(mMemory, renderBuffer, mTopScreenConfig, &mTopScreenQuestActionCopies, &error)) {
     ++mStats.topscreen_quest_hook_failures;
   }
   ++mStats.topscreen_quest_transforms;

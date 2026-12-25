@@ -21,7 +21,7 @@ from tools.oot3d.decomp_support.scripts.qbf_font import MAX_FONT_BYTES, pair_fon
 # RomFS (its EUR and USA layouts carry the same bytes). Its sys8.qbf is not an
 # A4 coverage font and stays native.
 NATIVE_FONTS = ("message/eu/ltn16.qbf", "message/us/ltn16.qbf")
-ATTRIBUTION = "SingleScreen (TopScreen / Single Screen Experience) by M-1 / rlgcarrot"
+ATTRIBUTION = "Hourwood message letters, drawn from Alegreya Sans (SIL OFL 1.1)"
 
 
 def prepare_font_pack(*, font: Path, romfs: Path, output: Path) -> dict:
@@ -72,7 +72,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--font", required=True, type=Path,
                         help="the HD ltn16.qbf, e.g. runtime/triaevum_resources/topscreen/"
-                             "singlescreen-3.1/ltn16.qbf")
+                             "hourwood/ltn16.qbf")
     parser.add_argument("--romfs", required=True, type=Path)
     parser.add_argument("--output", required=True, type=Path)
     args = parser.parse_args()

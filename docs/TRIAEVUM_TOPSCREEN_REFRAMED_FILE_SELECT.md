@@ -32,6 +32,7 @@ module needs no new sites.
 | Site | Reframed site | Behavior |
 | --- | --- | --- |
 | `0x00300400` | `0x00300404` | Scene at viewport (119,-33,300,250): Link to the right. |
+| `0x00300400` | `0x00300408` | Name entry and version choice: the scene is skipped, Link would stand behind the keyboard. |
 | `0x0030046C` | `0x00300468` | Full viewport after the scene. |
 | `0x003004C8` | `0x003004D0` | Caption board at (56,2,264,192), composited 4x while the caption shows. |
 | `0x003004D4` | `0x003004DC` | Presentation at (290,114,324,324). |
@@ -39,6 +40,7 @@ module needs no new sites.
 | `0x00300520` | `0x00300520` | Logo at (290 or 392,114,324,324), logo and fade split. |
 | `0x0030055C` | `0x0030055C` | Lower file interface replayed at (56,164,336,224). |
 | `0x0041EE38` | `0x0041EE50` | Leather base board under the slots not drawn. |
+| `0x00450E4C` | `0x00450E4C` | "Game finished" answered with yes: Link, logo and caption are built for every save. Nothing is written to the save. |
 | `0x00433810` | `0x0043380C` | Board geometry after the native regeneration (below). |
 
 The interface replay draws `PauseUi_Draw` (`0x0041EC50`), the overlay groups

@@ -33,6 +33,12 @@ bool ReadTopScreenChildLink(const NativeA32Memory &memory, bool *childLink,
 bool PlayTopScreenUiSound(NativeA32Process &process, std::uint32_t sound,
                          std::uint32_t returnAddress, std::string *error);
 
+// Puts on a sword (0), shield, tunic or boots, 1 to 3, as the game's gear page
+// does. `buttonItem` goes on B (0xFF: leave B alone).
+bool ChangeTopScreenEquipment(NativeA32Process &process, std::uint32_t playState, std::uint32_t player, std::uint8_t type,
+                              std::uint8_t value, std::uint8_t buttonItem, std::uint32_t directCallReturnAddress,
+                              std::string *error);
+
 // Application-side sink for TopScreen gameplay intents. It is the only new
 // 2.1.1 layer that may invoke original guest actions; the UI planner and the
 // renderer remain independent of guest addresses and A32 execution.

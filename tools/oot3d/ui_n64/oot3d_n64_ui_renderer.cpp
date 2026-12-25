@@ -206,6 +206,8 @@ void N64UiFast3dRenderer::Release() noexcept {
     prepared_keys_.clear();
     provisional_keys_.clear();
     staged_textures_.clear();
+    live_versions_.clear();
+    live_updates_.clear();
 }
 
 void N64UiFast3dRenderer::SetTextureProvider(
@@ -297,6 +299,18 @@ bool DrawsPrimitive(const UiPrimitive& primitive) {
 void N64UiFast3dRenderer::Stage(PreparedUiTextures prepared) {
     for (auto& texture : prepared) {
         std::string key = texture.key;
+        if (texture.pixels.live_version != 0U &&
+            texture.status == PreparedUiTexture::Status::Resolved) {
+            const auto resident = textures_.find(key);
+            if (resident != textures_.end() &&
+                resident->second.width == texture.pixels.width &&
+                resident->second.height == texture.pixels.height) {
+                live_updates_.insert_or_assign(std::move(key),
+                                               std::move(texture.pixels));
+                continue;
+            }
+            live_updates_.erase(key);
+        }
         // A payload prepared again (final pixels for a provisional one, or a
         // new provider revision) supersedes the texture uploaded before.
         if (const auto resident = textures_.find(key);
@@ -309,6 +323,29 @@ void N64UiFast3dRenderer::Stage(PreparedUiTextures prepared) {
         failed_textures_.erase(key);
         staged_textures_.insert_or_assign(std::move(key), std::move(texture));
     }
+}
+
+void N64UiFast3dRenderer::UpdateLiveTextures() {
+    for (auto& [key, pixels] : live_updates_) {
+        const auto resident = textures_.find(key);
+        if (resident == textures_.end()) {
+            continue;
+        }
+        if (rendering_api_.UpdateUiTexture(resident->second.renderer_id,
+                                           pixels.rgba8, pixels.width,
+                                           pixels.height)) {
+            ++stats_.texture_uploads;
+            continue;
+        }
+        rendering_api_.DeleteUiTexture(resident->second.renderer_id);
+        textures_.erase(resident);
+        PreparedUiTexture texture;
+        texture.key = key;
+        texture.status = PreparedUiTexture::Status::Resolved;
+        texture.pixels = std::move(pixels);
+        staged_textures_.insert_or_assign(key, std::move(texture));
+    }
+    live_updates_.clear();
 }
 
 PreparedUiTextures N64UiFast3dRenderer::PrepareTextures(
@@ -357,7 +394,14 @@ PreparedUiTextures N64UiFast3dRenderer::PrepareTextures(
                     pixels.rgba8[texel + 2U] = 0xFFU;
                 }
             }
-            if (resolved && pixels.provisional) {
+            if (resolved && pixels.live_version != 0U) {
+                provisional_keys_.insert(texture.key);
+                auto& version = live_versions_[texture.key];
+                if (again && version == pixels.live_version) {
+                    continue;
+                }
+                version = pixels.live_version;
+            } else if (resolved && pixels.provisional) {
                 provisional_keys_.insert(texture.key);
                 // The provisional pixels handed earlier are still current.
                 if (again) {
@@ -427,6 +471,8 @@ bool N64UiFast3dRenderer::Render(std::span<const UiPrimitive> primitives,
     // from either end of the framebuffer's Y axis.
     const auto viewport = Oot3d::Renderer::FitUiPresentationViewport(
         width, height, canvasWidth, kCanvasHeight);
+    // Outside the overlay's own pass, which this one opens.
+    UpdateLiveTextures();
     if (!rendering_api_.PrepareUiOverlay(
             {region.X + viewport.X, region.Y + viewport.Y, viewport.Width,
              viewport.Height},

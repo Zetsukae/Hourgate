@@ -121,7 +121,7 @@ class AppImageTests(unittest.TestCase):
 
     def test_desktop_actions_match_the_forge_launcher(self):
         # Play and "Prepare or repair game" (UX plan WP-11) reach
-        # `TriAevumForge --play [--forge]`, the only options --play accepts.
+        # `HourwoodLauncher --play [--forge]`, the only options --play accepts.
         apprun = (ASSETS / "AppRun").read_text()
         self.assertIn('exec "$package/TriAevumForge" --play "$@"\n', apprun)
         flatpak = ASSETS.parent / "flatpak"

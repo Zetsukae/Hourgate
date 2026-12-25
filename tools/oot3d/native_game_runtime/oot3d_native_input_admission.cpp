@@ -47,7 +47,7 @@ bool NativeInputAdmissionController::Admitting() const noexcept {
     switch (mMode) {
         case NativeInputAdmissionMode::On: return true;
         case NativeInputAdmissionMode::Off: return false;
-        case NativeInputAdmissionMode::Auto: return !mOverlapping;
+        case NativeInputAdmissionMode::Auto: return mPaced && !mOverlapping;
     }
     return true;
 }
@@ -106,7 +106,7 @@ void NativeInputAdmissionController::ObserveRefreshFrame(bool late) noexcept {
 }
 
 bool NativeInputAdmissionController::BeginFrame() noexcept {
-    if (mMode == NativeInputAdmissionMode::Auto && mOverlapping) {
+    if (mMode == NativeInputAdmissionMode::Auto && mPaced && mOverlapping) {
         if (mHoldRemaining > 0U) --mHoldRemaining;
         if (mHoldRemaining == 0U) {
             mOverlapping = false;

@@ -750,13 +750,6 @@ foreach(_pack renderer/builtin_pass renderer3ds/pica_native_fragment extension/p
 endforeach()
 triaevum_add_spirv_pack(renderer_spirv_pack_tests ../src/fast/extension/pica_uber_fragment_binaries.cpp
     ../src/fast/extension/pica_native_lighting_uber.spvpack)
-# The iMMERSE module's pack, when the module is built (src/fast/immerse/LICENSE.md).
-if(THREE_DS_RECOMP_ENABLE_IMMERSE)
-    triaevum_add_spirv_pack(renderer_spirv_pack_tests ../src/fast/immerse/mxao_pass_binaries.cpp
-        ../src/fast/immerse/mxao_pass.spvpack)
-    target_include_directories(renderer_spirv_pack_tests PRIVATE ../src)
-    target_compile_definitions(renderer_spirv_pack_tests PRIVATE ENABLE_OOT3D_IMMERSE)
-endif()
 triaevum_add_spirv_pack(renderer_spirv_pack_tests
     ../../../tools/oot3d/native_pica_frontend/oot3d_native_vertex_binaries.cpp
     ../../../tools/oot3d/native_pica_frontend/oot3d_native_vertex.spvpack)
@@ -782,6 +775,7 @@ add_executable(oot3d_graphics_foundation_tests
     oot3d_graphics_foundation_tests.cpp
     ../src/fast/renderer3ds/shadow_caster_view_lag_probe.cpp
     oot3d_azahar_texture_pack_tests.cpp
+    oot3d_map_texture_redraw_tests.cpp
     oot3d_graphics_settings_persistence_tests.cpp
     oot3d_graphics_settings_runtime_tests.cpp
     oot3d_grass_overlay_mask_tests.cpp
@@ -801,6 +795,7 @@ add_executable(oot3d_graphics_foundation_tests
     ../src/fast/extension/display_effect_resources.cpp
     ../src/fast/extension/ambient_occlusion_composite.cpp
     ../src/fast/extension/azahar_texture_pack.cpp
+    ../src/fast/extension/map_texture_redraw.cpp
     ../src/fast/extension/azahar_texture_pack_import.cpp
     ../src/fast/extension/azahar_pbr_materials.cpp
     ../src/fast/extension/grass_persistent_placement_cache.cpp

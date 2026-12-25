@@ -84,9 +84,9 @@ pub fn start(request: &[u8]) -> Result<Job> {
 
 fn start_job(request: &[u8]) -> Result<Job> {
     let request = crate::legacy_json::load_object(request)
-        .map_err(|error| ForgeError::invalid(format!("Invalid Forge request: {error}")))?;
+        .map_err(|error| ForgeError::invalid(format!("Invalid Hourwood request: {error}")))?;
     if request.get("format").and_then(Value::as_str) != Some(REQUEST_FORMAT) {
-        return Err(ForgeError::invalid(format!("Forge request format must be {REQUEST_FORMAT}")));
+        return Err(ForgeError::invalid(format!("Hourwood request format must be {REQUEST_FORMAT}")));
     }
     match request.get("job").and_then(Value::as_str) {
         Some("spool_copy") => {
@@ -141,8 +141,8 @@ fn start_job(request: &[u8]) -> Result<Job> {
         Some(name) if enhancements::JOBS.contains(&name) => enhancements::start(name, &request),
         // Data & backups (UX plan WP-05B).
         Some(other) => crate::data_actions::start(other, &request)?
-            .ok_or_else(|| ForgeError::invalid(format!("Unknown Forge job: {other}"))),
-        None => Err(ForgeError::invalid("Forge request has no job")),
+            .ok_or_else(|| ForgeError::invalid(format!("Unknown Hourwood job: {other}"))),
+        None => Err(ForgeError::invalid("Hourwood request has no job")),
     }
 }
 
@@ -713,7 +713,7 @@ fn fetch_archive(
     _: &EventSink,
     _: &CancelToken,
 ) -> Result<()> {
-    Err(ForgeError::new(crate::ErrorKind::UnsupportedFormat, "This Forge build cannot download."))
+    Err(ForgeError::new(crate::ErrorKind::UnsupportedFormat, "This Hourwood build cannot download."))
 }
 
 fn temporary_sibling(destination: &Path) -> Result<PathBuf> {
