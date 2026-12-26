@@ -16,7 +16,7 @@ from pathlib import Path
 
 def main(repo, package, rom, data_root, result_path):
     sys.frozen = True
-    sys.executable = str(Path(package) / "HourwoodLauncher.exe")
+    sys.executable = str(Path(package) / "Hourgate.exe")
     sys.path.insert(0, repo)
     from tools.triaevum_release.forge_gui import InstallRequest, install_private_title
 

@@ -7,4 +7,4 @@ esac
 mkdir -p "$XDG_DATA_HOME/TriAevum"
 cd "$XDG_DATA_HOME/TriAevum"
 export LD_LIBRARY_PATH="/app/lib/triaevum/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
-exec /app/lib/triaevum/HourwoodLauncher --play "$@"
+exec /app/lib/triaevum/Hourgate --play "$@"

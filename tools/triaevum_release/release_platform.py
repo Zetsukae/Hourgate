@@ -54,7 +54,7 @@ def product_executable(title: str, titles_root: Path = TITLES_ROOT, *, os_name: 
 # to the product name ("Hourwood.exe" for OoT3D, the Python Forge's title;
 # the MM3D Forge is the Rust one built with title-mm3d: for_title("mm3d")).
 WINDOWS = ReleasePlatform("x86_64-pc-windows-msvc", "runtime/TriAevum.exe",
-                          "HourwoodLauncher.exe", "forge/oot3d_game_module.dll",
+                          "Hourgate.exe", "forge/oot3d_game_module.dll",
                           "triaevum_title_aot.dll", "x86_64-windows-thinlto-release-v1",
                           "clang-cl.exe", "llvm-lib.exe", "triaevum_title_whole_aot_support.lib", ".zip",
                           "Hourwood.exe")
@@ -66,14 +66,14 @@ WINDOWS_GNU = replace(WINDOWS, target="x86_64-w64-windows-gnu",
                       profile="x86_64-windows-gnu-release-v1", compiler="clang++",
                       archiver="llvm-ar", support_library="libtriaevum_title_whole_aot_support.a")
 LINUX = ReleasePlatform("x86_64-unknown-linux-gnu", "TriAevum",
-                        "HourwoodLauncher", "forge/oot3d_game_module.so",
+                        "Hourgate", "forge/oot3d_game_module.so",
                         "triaevum_title_aot.so", "x86_64-linux-thinlto-release-v1",
                         "clang++", "llvm-ar", "libtriaevum_title_whole_aot_support.a", ".tar.gz",
                         "Hourwood")
 # Catalog paths are relative to TriAevum.app/Contents/Resources. The signed
 # executables remain there; only user data is activated outside the bundle.
 MACOS = ReleasePlatform("aarch64-apple-darwin", "TriAevum",
-                        "HourwoodLauncher", "forge/oot3d_game_module.dylib",
+                        "Hourgate", "forge/oot3d_game_module.dylib",
                         "triaevum_title_aot.dylib", "aarch64-macos-release-v1",
                         "clang++", "llvm-ar", "libtriaevum_title_whole_aot_support.a", ".zip",
                         "TriAevum")

@@ -31,7 +31,7 @@ fn update_reports_as_json() {
     assert_eq!(forge(&["update", "--package-root", &root, "--result"]), (true, json!({"result": null})));
     let (success, result) = forge(&["update"]);
     assert!(!success);
-    assert!(result["error"].as_str().unwrap().starts_with("Choose the downloaded Hourwood ZIP"), "{result}");
+    assert!(result["error"].as_str().unwrap().starts_with("Choose the downloaded Hourgate ZIP"), "{result}");
 
     // A folder that is no TriAevum installation cannot be updated.
     let zip = directory.path().join("download.zip");

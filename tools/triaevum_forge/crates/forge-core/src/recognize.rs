@@ -112,7 +112,7 @@ fn read_executable(source: InstallSource, cancel: &CancelToken) -> Result<Execut
             if !forge_rom::is_supported_rom_path(&path) {
                 return Err(ForgeError::new(
                     ErrorKind::UnsupportedFormat,
-                    "Hourwood accepts decrypted ROMs with .3ds or .cci extension",
+                    "Hourgate accepts decrypted ROMs with .3ds or .cci extension",
                 ));
             }
             let file =

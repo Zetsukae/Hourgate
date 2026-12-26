@@ -138,7 +138,7 @@ fn a_held_activation_lock_is_preparing() {
 #[test]
 fn a_removed_runtime_needs_repair() {
     let fixture = installed();
-    std::fs::remove_file(fixture.package.join(host().installed_runtime)).unwrap();
+    std::fs::remove_file(fixture.package.join(host().installed_runtime())).unwrap();
     let state = inspected(&fixture);
     assert!(matches!(state, InstallationState::RepairNeeded { reason: RepairReason::RuntimeMissing, .. }), "{state:?}");
 }
@@ -152,7 +152,7 @@ fn a_changed_receipt_hash_is_a_receipt_mismatch() {
         panic!("{state:?}")
     };
     if host() == forge_catalog::MACOS {
-        assert_eq!(details, "The installed title receipt changed; run Hourwood again");
+        assert_eq!(details, "The installed title receipt changed; run Hourgate again");
     } else {
         assert!(details.starts_with("Installed runtime identity mismatch"), "{details}");
     }

@@ -235,7 +235,7 @@ pub fn uninstall_help(inventory: &Inventory) -> Value {
         "keep": keep,
     });
     if roots.platform == Platform::Flatpak {
-        help["flatpak_id"] = json!(crate::layout::FLATPAK_ID);
+        help["flatpak_id"] = json!(crate::layout::flatpak_id());
     }
     help
 }

@@ -23,12 +23,14 @@ pub struct Installation {
 impl Installation {
     pub fn current() -> Result<Self> {
         let executable =
-            std::env::current_exe().map_err(|error| ForgeError::io("Cannot locate the Hourwood executable", error))?;
+            std::env::current_exe().map_err(|error| ForgeError::io("Cannot locate the Hourgate executable", error))?;
         let executable = resolve(&executable)?;
-        Self::at(executable.parent().unwrap_or(Path::new(".")))
+        Self::at(&crate::games::package_for(executable.parent().unwrap_or(Path::new("."))))
     }
 
+    /// The installation in `root`; its game becomes the active one.
     pub fn at(root: &Path) -> Result<Self> {
+        forge_catalog::title::select_for_package(root);
         let layout = layout::for_package(root, &layout::process_env, HostOs::current())?;
         let data_root = resolve(&layout.activation.join("data"))?;
         Ok(Self { root: layout.package.clone(), layout, data_root })
@@ -75,11 +77,11 @@ mod tests {
         std::fs::create_dir(installation.root.join("recipes")).unwrap();
         // The packaged recipes of this Forge build's title (recipes/oot3d.json
         // for the OoT3D Forge, recipes/mm3d.json for the MM3D Forge).
-        let packaged = forge_catalog::recipes::PACKAGED_RECIPES;
+        let packaged = forge_catalog::recipes::packaged_recipes();
         std::fs::write(installation.root.join(packaged), b"{}").unwrap();
         assert!(installation.recipes().ends_with(packaged));
         if cfg!(all(windows, target_arch = "x86_64")) {
-            assert_eq!(installation.runtime_path().unwrap(), installation.root.join(forge_catalog::platform::WINDOWS_PRODUCT_EXECUTABLE));
+            assert_eq!(installation.runtime_path().unwrap(), installation.root.join(forge_catalog::title::active().windows_executable));
         }
     }
 }

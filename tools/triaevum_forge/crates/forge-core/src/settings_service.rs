@@ -64,10 +64,10 @@ fn graphics<'a>(document: &'a Map<String, Value>, path: &Path) -> Result<&'a Map
         .and_then(Value::as_u64)
         .ok_or_else(|| settings_error(path, "the graphics settings have no schema version"))?;
     if schema > GRAPHICS_SCHEMA {
-        return Err(settings_error(path, "a newer Hourwood wrote these settings; change them in the game's menu"));
+        return Err(settings_error(path, "a newer Hourgate wrote these settings; change them in the game's menu"));
     }
     if schema < TEXTURE_FOLDERS_SCHEMA {
-        return Err(settings_error(path, "the graphics settings are from an older Hourwood; start the game once"));
+        return Err(settings_error(path, "the graphics settings are from an older Hourgate; start the game once"));
     }
     Ok(graphics)
 }
@@ -174,7 +174,7 @@ mod tests {
         let change = TextureChange { load_custom_textures: Some(true), use_managed_folder: false };
         let error = apply_texture_change(&path, change).unwrap_err();
         assert_eq!(error.kind, ErrorKind::InvalidSettings);
-        assert!(error.message.contains("newer Hourwood"), "{}", error.message);
+        assert!(error.message.contains("newer Hourgate"), "{}", error.message);
         assert_eq!(std::fs::read(&path).unwrap(), bytes);
         let (_old, old) = config(7);
         assert!(apply_texture_change(&old, change).unwrap_err().message.contains("older"));

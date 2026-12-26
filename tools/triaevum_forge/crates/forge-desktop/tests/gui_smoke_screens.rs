@@ -59,7 +59,7 @@ fn every_state_fits_small_and_scaled_screens() {
         |language: &str| languages.as_deref().is_none_or(|list| list.split(',').any(|code| code.trim() == language));
     for (area, scale, language, screen) in SCREENS.iter().filter(|(_, _, language, _)| selected(language)) {
         let _ = std::fs::remove_file(&output);
-        let status = Command::new(env!("CARGO_BIN_EXE_HourwoodLauncher"))
+        let status = Command::new(env!("CARGO_BIN_EXE_Hourgate"))
             .arg("--gui-smoke")
             .arg("--output")
             .arg(&output)

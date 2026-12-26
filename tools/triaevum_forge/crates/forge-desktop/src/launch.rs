@@ -36,7 +36,7 @@ use serde_json::Value;
 use crate::active_title::load_active_title;
 use crate::installation::Installation;
 
-const INTERRUPTED: &str = "An activation was interrupted; run Hourwood again before playing";
+const INTERRUPTED: &str = "An activation was interrupted; run Hourgate again before playing";
 
 /// Python wrapped OSError/ValueError of the lock, placement and spawn steps.
 fn cannot_launch(error: ForgeError) -> ForgeError {
@@ -46,7 +46,7 @@ fn cannot_launch(error: ForgeError) -> ForgeError {
 fn check_journal(installation: &Installation) -> Result<()> {
     // An update between two package versions (UX plan WP-04B play guard).
     if forge_core::update_gate::pending(&installation.layout.activation) {
-        return Err(ForgeError::new(ErrorKind::RecoveryRequired, "An update is in progress; open Hourwood")
+        return Err(ForgeError::new(ErrorKind::RecoveryRequired, "An update is in progress; open Hourgate")
             .because(forge_base::Reason::InterruptedUpdate));
     }
     if journal_path(&installation.layout.activation, HostOs::current()).exists() {
@@ -56,7 +56,7 @@ fn check_journal(installation: &Installation) -> Result<()> {
     if forge_core::restore::pending_restore(&installation.data_root).is_some() {
         return Err(ForgeError::new(
             ErrorKind::RecoveryRequired,
-            "A restore was interrupted; open Hourwood before playing",
+            "A restore was interrupted; open Hourgate before playing",
         )
         .because(forge_base::Reason::InterruptedRestore));
     }
@@ -95,7 +95,7 @@ fn launch_runtime_locked(installation: &Installation, stderr: Stdio) -> Result<C
         return Err(ForgeError::invalid(format!("Hourwood runtime is missing: {}", executable.display())));
     }
     let Some(active) = load_active_title(&installation.active_title_state()) else {
-        return Err(ForgeError::invalid("No valid active title in the selected data folder; run Hourwood first"));
+        return Err(ForgeError::invalid("No valid active title in the selected data folder; run Hourgate first"));
     };
     let prepared = load_prepared_content(&active.directory, &[], &forge_base::CancelToken::new())?;
     let Some(Value::Object(runtime)) = prepared.state.get("runtime") else {
@@ -203,7 +203,11 @@ pub fn play(arguments: &[String]) -> i32 {
             code as i32
         }
         // Show the failure and keep import/repair accessible after an update.
-        Err(error) => crate::app::run(Some(installation), Some(error.during(forge_base::Operation::Launch))),
+        Err(error) => {
+            let error = error.during(forge_base::Operation::Launch);
+            forge_core::log::ForgeLog::new(&installation.data_root, "launch").error(&error);
+            crate::app::run(Some(installation), Some(error))
+        }
     }
 }
 
@@ -271,7 +275,7 @@ mod tests {
         assert!(error.message.starts_with("Hourwood runtime is missing: "), "{}", error.message);
         std::fs::write(installation.runtime_path().unwrap(), b"").unwrap();
         let error = launch_runtime(&installation).unwrap_err();
-        assert_eq!(error.message, "No valid active title in the selected data folder; run Hourwood first");
+        assert_eq!(error.message, "No valid active title in the selected data folder; run Hourgate first");
         let journal = journal_path(&installation.layout.activation, HostOs::current());
         std::fs::create_dir_all(journal.parent().unwrap()).unwrap();
         std::fs::write(&journal, b"{}").unwrap();

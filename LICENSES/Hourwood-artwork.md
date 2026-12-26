@@ -1,6 +1,6 @@
 # Hourwood artwork
 
-The emblem, the launcher's icon, the launcher's background, the button sheet
+The emblem, the icon of the launcher Hourgate, the launcher's background, the button sheet
 (`custom_ui01.ctxb`, `ui_atlas.png`) and the message letters (`ltn16.qbf`) were
 drawn for Hourwood, and their counterparts for Hourfall. They contain no picture
 from Nintendo, from TriAevum's artwork
@@ -16,5 +16,5 @@ Authors, under the SIL Open Font License 1.1 (`LICENSES/AlegreyaSans-OFL.txt`).
 The places on the button sheet follow the layout of TopScreen / SingleScreen by
 M-1 (rlgcarrot), so that the game finds each button. None of its pictures are used.
 
-The two fairies are drawn after characters of Nintendo's *The Legend of Zelda*.
-The characters and their trademarks remain Nintendo's.
+The two fairies and the sword are drawn after a character each and an object of
+Nintendo's *The Legend of Zelda*. These and their trademarks remain Nintendo's.

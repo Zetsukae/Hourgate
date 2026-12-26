@@ -13,7 +13,7 @@ use std::path::{Path, PathBuf};
 
 use forge_base::ErrorKind;
 use forge_catalog::recipes;
-use forge_catalog::title::{self, ACTIVE, MM3D, OOT3D};
+use forge_catalog::title::{self, active, MM3D, OOT3D};
 
 fn repo() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).ancestors().nth(4).unwrap().to_path_buf()
@@ -28,14 +28,14 @@ fn active_recipes() -> PathBuf {
 #[test]
 fn the_build_loads_only_its_own_title() {
     let path = active_recipes();
-    assert!(path.ends_with(ACTIVE.embedded_recipes), "{path:?}");
+    assert!(path.ends_with(active().embedded_recipes), "{path:?}");
     let list = recipes::load_recipes(&path).unwrap();
     assert!(!list.is_empty());
     for recipe in &list {
         let id = recipe["id"].as_str().unwrap();
-        assert!(id.starts_with(&format!("{}-", ACTIVE.id)), "{} Hourwood carries foreign recipe {id}", ACTIVE.id);
+        assert!(id.starts_with(&format!("{}-", active().id)), "{} Hourwood carries foreign recipe {id}", active().id);
         if let Some(game) = recipe.get("game") {
-            assert_eq!(game.as_str(), Some(ACTIVE.id));
+            assert_eq!(game.as_str(), Some(active().id));
         }
         // The MM3D recipe's ONLY inputs are the dump (no dekui/Restoration).
         let inputs: Vec<_> = recipe["inputs"].as_object().unwrap().keys().cloned().collect();
@@ -48,12 +48,12 @@ fn the_build_loads_only_its_own_title() {
 #[test]
 fn a_package_recipe_file_is_title_named() {
     let package = tempfile::tempdir().unwrap();
-    let packaged = package.path().join(ACTIVE.packaged_recipes);
+    let packaged = package.path().join(active().packaged_recipes);
     std::fs::create_dir_all(packaged.parent().unwrap()).unwrap();
     std::fs::write(&packaged, "{}").unwrap();
     assert_eq!(recipes::default_recipes(package.path(), &repo()), packaged);
     // Negative: the other title's packaged file is never picked up.
-    let other = if ACTIVE == OOT3D { MM3D } else { OOT3D };
+    let other = if active() == OOT3D { MM3D } else { OOT3D };
     let foreign = tempfile::tempdir().unwrap();
     let foreign_file = foreign.path().join(other.packaged_recipes);
     std::fs::create_dir_all(foreign_file.parent().unwrap()).unwrap();
@@ -73,15 +73,15 @@ fn the_other_titles_dump_is_rejected_by_name() {
     for game in [OOT3D, MM3D] {
         let Some((code, exheader)) = extract(game.id) else { continue };
         let result = recipes::recognize_recipes(0, &code, &exheader, &path);
-        if game == ACTIVE {
+        if game == active() {
             let matched = result.unwrap();
             assert_eq!(matched.len(), 1, "own title must be recognized uniquely");
         } else {
             let error = result.unwrap_err();
             assert_eq!(error.kind, ErrorKind::UnsupportedRevision);
             let message = error.to_string();
-            assert!(message.contains(game.display_name) && message.contains(ACTIVE.display_name), "{message}");
-            eprintln!("{} Hourwood rejects {}: {message}", ACTIVE.id, game.id);
+            assert!(message.contains(game.display_name) && message.contains(active().display_name), "{message}");
+            eprintln!("{} Hourwood rejects {}: {message}", active().id, game.id);
         }
         // Negative: a tampered executable of any title names no title.
         let mut tampered = code.clone();
@@ -91,7 +91,7 @@ fn the_other_titles_dump_is_rejected_by_name() {
         checked += 1;
     }
     eprintln!("per-title dumps checked: {checked}");
-    assert!(title::foreign_title(&ACTIVE, ACTIVE.code_sha256[0]).is_none());
+    assert!(title::foreign_title(&active(), active().code_sha256[0]).is_none());
 }
 
 /// validate_title bound to the MM3D title-module ARTIFACT CONTRACT

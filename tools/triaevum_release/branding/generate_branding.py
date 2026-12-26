@@ -5,11 +5,9 @@
     python -I tools/triaevum_release/branding/generate_branding.py --title mm3d [--import-sources DIR]
 
 Branding is per title (`TITLES`): `oot3d` (the default) is TriAevum's own
-art and writes every output listed below; `mm3d` (Moonfall Curse) keeps its
-masters and outputs under `titles/mm3d/branding` (local, never published,
-titles/mm3d/branding/README.md) and writes only the Windows icons, the Forge
-window icon and the game window's icon (no Linux desktop entry and no Android
-launcher exist for that product yet).
+art and writes every output listed below; `mm3d` keeps its game icon and
+background under `titles/mm3d/branding` (its README.md). The launcher is one
+program for both games, so its icon, `masters/forge_icon.png` here, is shared.
 
 The masters in `masters/` are the owner's artwork (README.md): the game icon,
 the Forge icon and the Forge background. `--import-sources DIR` first rebuilds
@@ -134,8 +132,10 @@ TITLES = {
 def import_sources(source: Path, title: str = "oot3d") -> None:
     masters = TITLES[title]["masters"]
     masters.mkdir(parents=True, exist_ok=True)
-    for name, master in (("game_icon_source.png", masters / GAME_MASTER.name),
-                         ("forge_icon_source.png", masters / FORGE_MASTER.name)):
+    icons = [("game_icon_source.png", masters / GAME_MASTER.name)]
+    if title == "oot3d":
+        icons.append(("forge_icon_source.png", FORGE_MASTER))
+    for name, master in icons:
         image = _clean_alpha(Image.open(source / name))
         square = _square_around_art(image, 0.02).resize((MASTER_SIZE, MASTER_SIZE), Image.Resampling.LANCZOS)
         square.save(master, optimize=True)
@@ -339,14 +339,18 @@ def generate(title: str = "oot3d") -> list[Path]:
     facts = TITLES[title]
     outputs = facts["outputs"]
     game = Image.open(facts["masters"] / GAME_MASTER.name).convert("RGBA")
-    forge = Image.open(facts["masters"] / FORGE_MASTER.name).convert("RGBA")
+    forge = Image.open(FORGE_MASTER).convert("RGBA")
     written = []
-    for name, master in (("triaevum.ico", game), ("forge.ico", forge)):
-        write_ico(outputs / "windows" / name, master)
-        written.append(outputs / "windows" / name)
-    path = outputs / "forge/forge_window_icon.png"
-    write_png(path, emblem(forge, FORGE_WINDOW_ICON_SIZE, padding=0.02))
+    path = outputs / "windows/triaevum.ico"
+    write_ico(path, game)
     written.append(path)
+    if title == "oot3d":
+        path = outputs / "windows/forge.ico"
+        write_ico(path, forge)
+        written.append(path)
+        path = outputs / "forge/forge_window_icon.png"
+        write_png(path, emblem(forge, FORGE_WINDOW_ICON_SIZE, padding=0.02))
+        written.append(path)
     if facts["linux"]:
         app_id = facts["app_id"]
         for size in LINUX_SIZES:

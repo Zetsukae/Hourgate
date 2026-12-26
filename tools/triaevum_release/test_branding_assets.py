@@ -56,20 +56,21 @@ class BrandingAssetTests(unittest.TestCase):
         self.assertIn("native_game_runtime/triaevum_windows.rc", (ROOT / "CMake/oot3d/game.cmake").read_text())
         for crate in ("forge-desktop", "forge-update-helper"):
             folder = ROOT / "tools/triaevum_forge/crates" / crate
-            # The default features' icon: the last (else) call; title-mm3d's is checked below.
             ico = re.findall(r'embed_windows_icon\("([^"]+)"\)', (folder / "build.rs").read_text(encoding="utf-8"))
-            self.assertTrue((folder / ico[-1]).resolve().samefile(BRANDING / "windows/forge.ico"), crate)
+            self.assertEqual(len(ico), 1, "one icon for both games")
+            self.assertTrue((folder / ico[0]).resolve().samefile(BRANDING / "windows/forge.ico"), crate)
 
     def test_forge_compiles_in_its_window_images(self):
         theme = ROOT / "tools/triaevum_forge/crates/forge-desktop/src/theme.rs"
         text = theme.read_text(encoding="utf-8")
-        # The default (OoT3D) Forge's two images; the title-mm3d feature's are
-        # checked in MM3DBrandingTests, its test's OoT3D copies are not counted.
-        default = re.findall(r'#\[cfg\(not\(feature = "title-mm3d"\)\)\]\nconst \w+: &\[u8\] = include_bytes!\("([^"]+)"\)', text)
-        self.assertEqual(len(default), 2)
         included = re.findall(r'include_bytes!\("([^"]+)"\)', text)
         for relative in included:
             self.assertTrue((theme.parent / relative).is_file(), relative)
+        # One launcher: its icon, and the background of either game.
+        files = {(theme.parent / relative).resolve() for relative in included}
+        for path in (BRANDING / "forge/forge_window_icon.png", BRANDING / "masters/forge_background.jpg",
+                     ROOT / "titles/mm3d/branding/masters/forge_background.jpg"):
+            self.assertIn(path.resolve(), files)
         self.assertEqual(png_size((BRANDING / "forge/forge_window_icon.png").read_bytes()), (256, 256))
         background = (BRANDING / "masters/forge_background.jpg").read_bytes()
         self.assertTrue(background.startswith(b"\xff\xd8"))
@@ -129,13 +130,10 @@ class MM3DBrandingTests(unittest.TestCase):
     generate_branding.py --title mm3d, consumed under the per-title switches."""
 
     def test_outputs_exist_at_their_sizes(self):
-        for name in ("triaevum.ico", "forge.ico"):
-            frames = ico_frames(MM3D_BRANDING / "windows" / name)
-            self.assertEqual([size for size, _ in frames], ICO_SIZES, name)
-            self.assertEqual(png_size(frames[-1][1]), (256, 256), name)
-        self.assertEqual(png_size((MM3D_BRANDING / "forge/forge_window_icon.png").read_bytes()), (256, 256))
-        for name in ("game_icon.png", "forge_icon.png"):
-            self.assertEqual(png_size((MM3D_BRANDING / "masters" / name).read_bytes()), (1024, 1024), name)
+        frames = ico_frames(MM3D_BRANDING / "windows/triaevum.ico")
+        self.assertEqual([size for size, _ in frames], ICO_SIZES)
+        self.assertEqual(png_size(frames[-1][1]), (256, 256))
+        self.assertEqual(png_size((MM3D_BRANDING / "masters/game_icon.png").read_bytes()), (1024, 1024))
         background = (MM3D_BRANDING / "masters/forge_background.jpg").read_bytes()
         self.assertTrue(background.startswith(b"\xff\xd8"))
         self.assertLess(len(background), 500_000)
@@ -154,7 +152,8 @@ class MM3DBrandingTests(unittest.TestCase):
                 path = hicolor / f"{size}x{size}/apps/{name}.png"
                 self.assertEqual(png_size(path.read_bytes()), (size, size), path)
                 other = BRANDING / f"linux/hicolor/{size}x{size}/apps/{name.replace('.MM3D', '')}.png"
-                self.assertNotEqual(path.read_bytes(), other.read_bytes(), path)
+                same = path.read_bytes() == other.read_bytes()
+                self.assertEqual(same, name.endswith(".Forge"), "only the launcher's icon is shared")
         # Negative: no OoT3D-named icon in the MM tree.
         self.assertEqual(sorted(p.name for p in hicolor.glob("*/apps/*.png") if ".MM3D" not in p.name), [])
         entry = (ROOT / f"titles/mm3d/linux/appimage/{app_id}.desktop").read_text(encoding="utf-8")
@@ -164,26 +163,8 @@ class MM3DBrandingTests(unittest.TestCase):
         self.assertIn(f"\nIcon={app_id}.Forge\n", actions[actions.index(" Forge]"):])
 
     def test_outputs_differ_from_oot3d(self):
-        for relative in ("windows/triaevum.ico", "windows/forge.ico", "forge/forge_window_icon.png",
-                         "masters/forge_background.jpg"):
+        for relative in ("windows/triaevum.ico", "masters/forge_background.jpg"):
             self.assertNotEqual((MM3D_BRANDING / relative).read_bytes(), (BRANDING / relative).read_bytes(), relative)
-
-    def test_forge_consumes_them_under_the_feature(self):
-        crate = ROOT / "tools/triaevum_forge/crates/forge-desktop"
-        self.assertRegex((crate / "Cargo.toml").read_text(encoding="utf-8"), r"(?m)^title-mm3d = ")
-        build = (crate / "build.rs").read_text(encoding="utf-8")
-        self.assertIn("CARGO_FEATURE_TITLE_MM3D", build)
-        icos = re.findall(r'embed_windows_icon\("([^"]+)"\)', build)
-        self.assertEqual(len(icos), 2)
-        self.assertTrue((crate / icos[0]).resolve().samefile(MM3D_BRANDING / "windows/forge.ico"))
-        self.assertTrue((crate / icos[1]).resolve().samefile(BRANDING / "windows/forge.ico"))
-        theme = crate / "src/theme.rs"
-        mm3d = re.findall(r'#\[cfg\(feature = "title-mm3d"\)\]\nconst (\w+): &\[u8\] = include_bytes!\("([^"]+)"\)',
-                          theme.read_text(encoding="utf-8"))
-        self.assertEqual({name for name, _ in mm3d}, {"BACKGROUND_JPEG", "WINDOW_ICON_PNG"})
-        expected = {"BACKGROUND_JPEG": "masters/forge_background.jpg", "WINDOW_ICON_PNG": "forge/forge_window_icon.png"}
-        for name, relative in mm3d:
-            self.assertTrue((theme.parent / relative).resolve().samefile(MM3D_BRANDING / expected[name]), name)
 
     def test_game_executable_and_window_consume_them(self):
         rc = (MM3D_BRANDING / "mm3d_windows.rc").read_text(encoding="utf-8")

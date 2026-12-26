@@ -77,7 +77,7 @@ impl Fixture {
             {"id": "fixture-eur", "title": "Fixture", "region": "EUR", "inputs": inputs}]});
         std::fs::create_dir_all(package.join("recipes")).unwrap();
         // The active Forge title's packaged recipes (recipes/oot3d.json or recipes/mm3d.json).
-        std::fs::write(package.join(forge_catalog::title::ACTIVE.packaged_recipes), recipes.to_string()).unwrap();
+        std::fs::write(package.join(forge_catalog::title::active().packaged_recipes), recipes.to_string()).unwrap();
         let rom = root.join("game.cci");
         std::fs::write(&rom, cartridge(&code())).unwrap();
         let extracted = root.join("extracted");
@@ -228,5 +228,5 @@ fn unsupported_and_unreadable_roms_are_errors() {
     let other = fixture.rom.with_extension("bin");
     std::fs::write(&other, cartridge(&code())).unwrap();
     let error = fixture.recognize(InstallSource::Rom(other), &FakeRuntime::default()).unwrap_err();
-    assert_eq!(error.message, "Hourwood accepts decrypted ROMs with .3ds or .cci extension");
+    assert_eq!(error.message, "Hourgate accepts decrypted ROMs with .3ds or .cci extension");
 }

@@ -68,7 +68,7 @@ fn public_import_requires_a_rom_extension() {
     let rom = write_rom(root.path(), "game.bin", &build_rom(true));
     let error = extract(&rom, &root.path().join("output")).unwrap_err();
     assert_eq!(error.kind, ErrorKind::UnsupportedFormat);
-    assert_eq!(error.message, "Hourwood accepts decrypted ROMs with .3ds or .cci extension");
+    assert_eq!(error.message, "Hourgate accepts decrypted ROMs with .3ds or .cci extension");
     assert!(!root.path().join("output").exists());
     let extracted = extract_decrypted_rom(&rom, &root.path().join("output"), false, &cancel()).unwrap();
     assert_eq!(extracted.code.bytes, CODE.len() as u64);

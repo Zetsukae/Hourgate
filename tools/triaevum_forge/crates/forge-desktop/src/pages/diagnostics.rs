@@ -221,7 +221,7 @@ mod tests {
             r"Exit code: 1 (the game stopped with an error)
 Last lines in C:\Users\Someone\TriAevum\logs",
         );
-        let collected = "Hourwood diagnostics, 2026-10-26T12:00:00Z\n".to_string() + &"x".repeat(40_000);
+        let collected = "Hourgate diagnostics, 2026-10-26T12:00:00Z\n".to_string() + &"x".repeat(40_000);
         let text = report(None, Some(&failure), &[], Some(&collected));
         assert!(text.starts_with("The game closed with an error\nExit code: 1"), "{}", &text[..80]);
         assert!(text.contains(r"C:\Users\<user>\TriAevum") && !text.contains("Someone"));
@@ -237,6 +237,6 @@ Last lines in C:\Users\Someone\TriAevum\logs",
         assert!(path.is_file());
         let view = DiagnosticsView::collect(&installation).unwrap();
         assert_eq!(view.members[0].0, "diagnostics.txt");
-        assert!(view.text.starts_with("Hourwood diagnostics, "));
+        assert!(view.text.starts_with("Hourgate diagnostics, "));
     }
 }

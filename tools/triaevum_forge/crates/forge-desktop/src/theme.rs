@@ -12,18 +12,33 @@ use eframe::egui::{
     self, pos2, vec2, Color32, CornerRadius, FontFamily, Frame, Margin, Pos2, Rect, Shape, Stroke, Vec2,
 };
 
-/// The owner's artwork (tools/triaevum_release/branding).
-#[cfg(not(feature = "title-mm3d"))]
-const BACKGROUND_JPEG: &[u8] = include_bytes!("../../../../triaevum_release/branding/masters/forge_background.jpg");
-#[cfg(not(feature = "title-mm3d"))]
+/// The launcher's own icon (tools/triaevum_release/branding).
 const WINDOW_ICON_PNG: &[u8] = include_bytes!("../../../../triaevum_release/branding/forge/forge_window_icon.png");
-/// The MM3D Forge's artwork (titles/mm3d/branding, supplied by the project
-/// owner 2026-11-08): Clock Town under the falling moon, the steel Majora's
-/// Mask.
-#[cfg(feature = "title-mm3d")]
-const BACKGROUND_JPEG: &[u8] = include_bytes!("../../../../../titles/mm3d/branding/masters/forge_background.jpg");
-#[cfg(feature = "title-mm3d")]
-const WINDOW_ICON_PNG: &[u8] = include_bytes!("../../../../../titles/mm3d/branding/forge/forge_window_icon.png");
+
+/// What lies behind the pages for one game: its picture, and the point of it
+/// (as fractions of its width and height) the crop keeps in view.
+#[derive(Clone, Copy)]
+pub struct Art {
+    background: &'static [u8],
+    focus: Vec2,
+}
+
+/// The clearing with the Master Sword, which stays in view.
+const OCARINA: Art = Art {
+    background: include_bytes!("../../../../triaevum_release/branding/masters/forge_background.jpg"),
+    focus: vec2(0.775, 0.45),
+};
+/// Clock Town under the falling moon (titles/mm3d/branding); the clock tower's
+/// face stays in view, the moon is above and left of it.
+const MAJORA: Art = Art {
+    background: include_bytes!("../../../../../titles/mm3d/branding/masters/forge_background.jpg"),
+    focus: vec2(0.84, 0.40),
+};
+
+/// The active game's art.
+fn art() -> Art {
+    if forge_catalog::title::active() == forge_catalog::title::MM3D { MAJORA } else { OCARINA }
+}
 
 const PAPER_PNG: &[u8] = include_bytes!("../assets/paper_band.png");
 const WOOD_JPEG: &[u8] = include_bytes!("../assets/wood.jpg");
@@ -49,15 +64,6 @@ pub const CARVED_SIDE: f32 = 80.0 * CARVED;
 const PAPER_BODY: f32 = 168.0;
 const PAPER_CURL: f32 = 420.0;
 
-/// The Master Sword in the art, as fractions of its width and height: the
-/// crop keeps it in view.
-#[cfg(not(feature = "title-mm3d"))]
-const FOCUS: Vec2 = vec2(0.775, 0.45);
-/// The clock tower's face in the MM3D art (the moon is above and left of it):
-/// the crop keeps the clock in view as the OoT3D crop keeps the sword (anchor
-/// confirmed by the owner 2026-11-08).
-#[cfg(feature = "title-mm3d")]
-const FOCUS: Vec2 = vec2(0.84, 0.40);
 /// Where the sword lands across a window narrower than the art: near the
 /// right edge, beside the page panel once the window is wide.
 const FOCUS_TARGET_X: f32 = 0.80;
@@ -324,10 +330,11 @@ pub fn panel_width(available: f32) -> f32 {
 /// The part of the art (UV coordinates) that covers `window`: scaled to fill
 /// it without stretching, cropped around the sword.
 pub fn cover_uv(image: Vec2, window: Vec2) -> Rect {
+    let focus = art().focus;
     let scale = (window.x / image.x).max(window.y / image.y);
     let visible = (window / scale).min(image);
-    let left = (FOCUS.x * image.x - FOCUS_TARGET_X * visible.x).clamp(0.0, image.x - visible.x);
-    let top = (FOCUS.y * image.y - 0.5 * visible.y).clamp(0.0, image.y - visible.y);
+    let left = (focus.x * image.x - FOCUS_TARGET_X * visible.x).clamp(0.0, image.x - visible.x);
+    let top = (focus.y * image.y - 0.5 * visible.y).clamp(0.0, image.y - visible.y);
     Rect::from_min_size(pos2(left / image.x, top / image.y), visible / image)
 }
 
@@ -393,7 +400,7 @@ impl Backdrop {
             let size = [picture.width() as usize, picture.height() as usize];
             Some(egui::ColorImage::from_rgba_unmultiplied(size, picture.as_raw()))
         };
-        let art = decode(BACKGROUND_JPEG, image::ImageFormat::Jpeg);
+        let art = decode(art().background, image::ImageFormat::Jpeg);
         let paper = decode(PAPER_PNG, image::ImageFormat::Png);
         let soft = |name: &str, picture: &Option<egui::ColorImage>| {
             Some(context.load_texture(name, soften(picture.as_ref()?), egui::TextureOptions::LINEAR))
@@ -570,7 +577,7 @@ mod tests {
 
     fn sword_x(window: Vec2) -> f32 {
         let uv = cover_uv(ART, window);
-        (FOCUS.x - uv.min.x) / uv.width() * window.x
+        (art().focus.x - uv.min.x) / uv.width() * window.x
     }
 
     #[test]
@@ -626,26 +633,12 @@ mod tests {
 
     #[test]
     fn the_art_is_compiled_in() {
-        let art = image::load_from_memory_with_format(BACKGROUND_JPEG, image::ImageFormat::Jpeg).unwrap();
-        assert_eq!((art.width(), art.height()), (1672, 941));
+        for game in [OCARINA, MAJORA] {
+            let art = image::load_from_memory_with_format(game.background, image::ImageFormat::Jpeg).unwrap();
+            assert_eq!((art.width(), art.height()), (1672, 941));
+        }
         let icon = window_icon();
         assert_eq!((icon.width, icon.height), (256, 256));
-    }
-
-    /// The MM3D Forge carries its own art (titles/mm3d/branding), not OoT3D's.
-    #[cfg(feature = "title-mm3d")]
-    #[test]
-    fn the_mm3d_forge_compiles_in_its_own_art() {
-        const OOT3D_BACKGROUND: &[u8] =
-            include_bytes!("../../../../triaevum_release/branding/masters/forge_background.jpg");
-        const OOT3D_ICON: &[u8] = include_bytes!("../../../../triaevum_release/branding/forge/forge_window_icon.png");
-        assert_ne!(BACKGROUND_JPEG, OOT3D_BACKGROUND);
-        assert_ne!(WINDOW_ICON_PNG, OOT3D_ICON);
-        let art = image::load_from_memory_with_format(BACKGROUND_JPEG, image::ImageFormat::Jpeg).unwrap();
-        assert_eq!((art.width(), art.height()), (1672, 941));
-        let icon = image::load_from_memory_with_format(WINDOW_ICON_PNG, image::ImageFormat::Png).unwrap();
-        assert_eq!((icon.width(), icon.height()), (256, 256));
-        assert_eq!(FOCUS, vec2(0.84, 0.40));
     }
 
     fn linear(channel: u8) -> f64 {

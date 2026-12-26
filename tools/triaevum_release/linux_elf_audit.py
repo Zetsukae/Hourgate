@@ -131,7 +131,7 @@ def dependency_errors(objects: dict[str, Elf], *, max_glibc=MAX_GLIBC) -> list[s
     return errors
 
 def audit_native_elfs(package: Path, *, frozen_forge: bool) -> None:
-    """`frozen_forge`: HourwoodLauncher is a PyInstaller bootloader whose closure
+    """`frozen_forge`: Hourgate is a PyInstaller bootloader whose closure
     lives in _internal/ (the PyInstaller Forge profile), not a native binary."""
     objects = {}
     for path in sorted(package.rglob("*")):
@@ -139,7 +139,7 @@ def audit_native_elfs(package: Path, *, frozen_forge: bool) -> None:
             continue
         relative = path.relative_to(package).as_posix()
         if relative.startswith(("_internal/", "source/", "resources/")) or (
-                frozen_forge and relative == "HourwoodLauncher"):
+                frozen_forge and relative == "Hourgate"):
             continue
         with path.open("rb") as stream:
             magic = stream.read(4)

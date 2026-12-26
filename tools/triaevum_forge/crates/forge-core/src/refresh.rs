@@ -285,7 +285,7 @@ impl Context<'_> {
         if journal_path(&self.activation, os).exists() {
             return Err(update_error(
                 ErrorKind::RecoveryRequired,
-                "An activation was interrupted; run Hourwood before updating",
+                "An activation was interrupted; run Hourgate before updating",
             ));
         }
         let Some(active) = load_active_title(&self.data_root.join(ACTIVE_TITLE)) else {
@@ -346,7 +346,7 @@ impl Context<'_> {
             {
                 return Err(update_error(
                     ErrorKind::RecoveryRequired,
-                    "The installed title receipt changed; run Hourwood again",
+                    "The installed title receipt changed; run Hourgate again",
                 ));
             }
             let previous_plugin =
@@ -356,7 +356,7 @@ impl Context<'_> {
             if previous_plugin != current_plugin {
                 return Err(update_error(
                     ErrorKind::RecoveryRequired,
-                    "The bundled title path changed; run Hourwood again",
+                    "The bundled title path changed; run Hourgate again",
                 ));
             }
             previous_runtime.insert("plugin_sha256".into(), json!(candidate_plugin));
@@ -385,7 +385,7 @@ impl Context<'_> {
     /// update replaces (the profile's `${runtime_dir}` is the root).
     fn validate_desktop(&self, title: &Path, runtime: &Map<String, Value>, catalog_runtime: &str) -> Result<PathBuf> {
         let present = forge_catalog::platform::installed_runtime_path(&self.package, &self.platform);
-        let installed = self.package.join(self.platform.installed_runtime);
+        let installed = self.package.join(self.platform.installed_runtime());
         let runtime_sha256 = if present == installed {
             catalog_runtime.to_string()
         } else if installed.is_file() {
@@ -408,12 +408,12 @@ impl Context<'_> {
         let invalid = |message: String| update_error(ErrorKind::RecoveryRequired, message);
         let title = load_json_object(&android.title_file())?;
         if text(&title, "format") != crate::publish::ANDROID_TITLE_FORMAT {
-            return Err(invalid("The Android title file has an unsupported format; run Hourwood again".into()));
+            return Err(invalid("The Android title file has an unsupported format; run Hourgate again".into()));
         }
         let profile = android.launch_profile();
         let expected = text(runtime, "launch_profile_sha256");
         if !profile.is_file() || (!expected.is_empty() && file_sha256(&profile)? != expected) {
-            return Err(invalid("The launch profile changed after activation; run Hourwood again".into()));
+            return Err(invalid("The launch profile changed after activation; run Hourgate again".into()));
         }
         for name in [ANDROID_CONFIG, "topscreen_ui.json"] {
             let path = self.data_root.join("config").join(name);

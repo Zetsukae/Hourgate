@@ -104,7 +104,7 @@ pub fn title_cache_filename(filename: &str, namespace: &str) -> Option<String> {
 /// The NRI pipeline cache file the active title's runtime reads, and the
 /// device pipeline preparation therefore writes.
 pub fn active_cache_filename() -> String {
-    title_cache_filename(CACHE_FILENAME, forge_catalog::title::ACTIVE.pipeline_cache_namespace)
+    title_cache_filename(CACHE_FILENAME, forge_catalog::title::active().pipeline_cache_namespace)
         .expect("the title table holds a valid pipeline cache namespace")
 }
 
@@ -190,7 +190,7 @@ pub fn adopt_existing_cache(destination: &Path, source: Option<&Path>, report: R
         if is_symlink(&source) || !source.is_dir() || path_key(&resolve(&source)?) == path_key(&resolve(destination)?) {
             return Ok(());
         }
-        copied = copy_entries(destination, &source, forge_catalog::title::ACTIVE.pipeline_cache_namespace)?;
+        copied = copy_entries(destination, &source, forge_catalog::title::active().pipeline_cache_namespace)?;
         Ok(())
     })();
     if let Err(error) = attempt {
@@ -283,7 +283,7 @@ pub fn prepare_device_pipelines(
     cancel: &CancelToken,
 ) -> Result<Option<Map<String, Value>>> {
     prepare_title_device_pipelines(
-        forge_catalog::title::ACTIVE.pipeline_cache_namespace,
+        forge_catalog::title::active().pipeline_cache_namespace,
         services,
         root,
         data_root,
@@ -498,7 +498,7 @@ mod tests {
         assert!(title_cache_filename(CACHE_FILENAME, &"a".repeat(32)).is_some());
         // The active title's file: the original one for the OoT3D Forge, the
         // file the Moonfall Curse runtime reads for the MM3D Forge.
-        let expected = if forge_catalog::title::ACTIVE.id == "mm3d" { "nri_pipeline_cache.mm3d.bin" } else { CACHE_FILENAME };
+        let expected = if forge_catalog::title::active().id == "mm3d" { "nri_pipeline_cache.mm3d.bin" } else { CACHE_FILENAME };
         assert_eq!(active_cache_filename(), expected);
     }
 

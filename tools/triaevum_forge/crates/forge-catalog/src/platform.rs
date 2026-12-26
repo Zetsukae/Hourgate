@@ -12,24 +12,6 @@ use serde_json::{Map, Value};
 
 use crate::pyjson::py_str;
 
-/// The installed Windows game executable takes the PRODUCT name (owner
-/// decision 2026-11-08): a title fact, `windows_executable` of
-/// `titles/<title>/product.json`. The Forge is built per title, so the MM3D
-/// Forge (feature `title-mm3d`) installs "Hourfall.exe" and the OoT3D
-/// Forge "Hourwood.exe". The package keeps the build output
-/// `runtime/TriAevum.exe`; Forge's install step renames it.
-#[cfg(not(feature = "title-mm3d"))]
-pub const WINDOWS_PRODUCT_EXECUTABLE: &str = "Hourwood.exe";
-#[cfg(feature = "title-mm3d")]
-pub const WINDOWS_PRODUCT_EXECUTABLE: &str = "Hourfall.exe";
-/// The installed Linux game binary takes the product name too (owner
-/// decision 2026-11-08, Linux names): `linux_executable` of
-/// `titles/<title>/product.json`. The Linux package keeps the build output
-/// `TriAevum` at its root; Forge's install step renames it in place.
-#[cfg(not(feature = "title-mm3d"))]
-pub const LINUX_PRODUCT_EXECUTABLE: &str = "Hourwood";
-#[cfg(feature = "title-mm3d")]
-pub const LINUX_PRODUCT_EXECUTABLE: &str = "Hourfall";
 /// The root runtime of Windows installations made before the product names:
 /// removed when Forge places the renamed one.
 pub const LEGACY_WINDOWS_RUNTIME: &str = "TriAevum.exe";
@@ -48,7 +30,7 @@ pub fn launch_profile_name(installed_runtime: &str) -> String {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct ReleasePlatform {
     pub target: &'static str,
-    /// The runtime's path in the package; Forge moves it to `installed_runtime`.
+    /// The runtime's path in the package; Forge moves it to `installed_runtime()`.
     pub runtime: &'static str,
     pub forge: &'static str,
     pub native_module: &'static str,
@@ -58,7 +40,20 @@ pub struct ReleasePlatform {
     pub archiver: &'static str,
     pub support_library: &'static str,
     pub archive_suffix: &'static str,
-    pub installed_runtime: &'static str,
+}
+
+impl ReleasePlatform {
+    /// Where Forge installs the runtime: on the desktops under the active
+    /// game's own name.
+    pub fn installed_runtime(&self) -> &'static str {
+        if *self == WINDOWS {
+            crate::title::active().windows_executable
+        } else if *self == LINUX {
+            crate::title::active().linux_executable
+        } else {
+            self.runtime
+        }
+    }
 }
 
 /// The Windows product's platform key: the MSVC-ABI build, or the llvm-mingw
@@ -73,7 +68,7 @@ pub const WINDOWS_TARGET: &str = "x86_64-pc-windows-msvc";
 pub const WINDOWS: ReleasePlatform = ReleasePlatform {
     target: WINDOWS_TARGET,
     runtime: "runtime/TriAevum.exe",
-    forge: "HourwoodLauncher.exe",
+    forge: "Hourgate.exe",
     native_module: "forge/oot3d_game_module.dll",
     title_module: "triaevum_title_aot.dll",
     profile: "x86_64-windows-thinlto-release-v1",
@@ -81,13 +76,12 @@ pub const WINDOWS: ReleasePlatform = ReleasePlatform {
     archiver: "llvm-lib.exe",
     support_library: "triaevum_title_whole_aot_support.lib",
     archive_suffix: ".zip",
-    installed_runtime: WINDOWS_PRODUCT_EXECUTABLE,
 };
 
 pub const LINUX: ReleasePlatform = ReleasePlatform {
     target: "x86_64-unknown-linux-gnu",
     runtime: "TriAevum",
-    forge: "HourwoodLauncher",
+    forge: "Hourgate",
     native_module: "forge/oot3d_game_module.so",
     title_module: "triaevum_title_aot.so",
     profile: "x86_64-linux-thinlto-release-v1",
@@ -95,7 +89,6 @@ pub const LINUX: ReleasePlatform = ReleasePlatform {
     archiver: "llvm-ar",
     support_library: "libtriaevum_title_whole_aot_support.a",
     archive_suffix: ".tar.gz",
-    installed_runtime: LINUX_PRODUCT_EXECUTABLE,
 };
 
 /// The APK: Android installs its libraries in the application's native
@@ -114,14 +107,13 @@ pub const ANDROID: ReleasePlatform = ReleasePlatform {
     archiver: "llvm-ar",
     support_library: "libtriaevum_title_whole_aot_support.a",
     archive_suffix: ".apk",
-    installed_runtime: "lib/arm64-v8a/libTriAevum.so",
 };
 
 /// Paths are relative to the signed app's Contents/Resources directory.
 pub const MACOS: ReleasePlatform = ReleasePlatform {
     target: "aarch64-apple-darwin",
     runtime: "TriAevum",
-    forge: "HourwoodLauncher",
+    forge: "Hourgate",
     native_module: "forge/oot3d_game_module.dylib",
     title_module: "triaevum_title_aot.dylib",
     profile: "aarch64-macos-release-v1",
@@ -129,7 +121,6 @@ pub const MACOS: ReleasePlatform = ReleasePlatform {
     archiver: "llvm-ar",
     support_library: "libtriaevum_title_whole_aot_support.a",
     archive_suffix: ".zip",
-    installed_runtime: "TriAevum",
 };
 
 pub const TARGETS: [ReleasePlatform; 4] = [WINDOWS, LINUX, ANDROID, MACOS];
@@ -217,7 +208,7 @@ pub fn installed_runtime_path(root: &Path, platform: &ReleasePlatform) -> PathBu
     if packaged.is_file() {
         return packaged;
     }
-    let installed = crate::paths::join_posix(root, platform.installed_runtime);
+    let installed = crate::paths::join_posix(root, platform.installed_runtime());
     let legacy = crate::paths::join_posix(root, LEGACY_WINDOWS_RUNTIME);
     if *platform == WINDOWS && !installed.is_file() && legacy.is_file() {
         return legacy;
@@ -243,24 +234,25 @@ mod tests {
     /// The product name is the title fact of `titles/<title>/product.json`.
     #[test]
     fn windows_executable_is_the_title_product_name() {
-        #[cfg(not(feature = "title-mm3d"))]
-        let (facts, expected) = (include_str!("../../../../../titles/oot3d/product.json"), "Hourwood.exe");
-        #[cfg(feature = "title-mm3d")]
-        let (facts, expected) = (include_str!("../../../../../titles/mm3d/product.json"), "Hourfall.exe");
+        let (facts, expected) = if crate::title::active().id == "mm3d" {
+            (include_str!("../../../../../titles/mm3d/product.json"), "Hourfall.exe")
+        } else {
+            (include_str!("../../../../../titles/oot3d/product.json"), "Hourwood.exe")
+        };
         let facts: Value = serde_json::from_str(facts).unwrap();
         assert_eq!(facts["windows_executable"], expected);
-        assert_eq!(WINDOWS.installed_runtime, expected);
+        assert_eq!(WINDOWS.installed_runtime(), expected);
         assert_eq!(WINDOWS.runtime, "runtime/TriAevum.exe");
-        assert_ne!(WINDOWS.installed_runtime, LEGACY_WINDOWS_RUNTIME);
-        assert_eq!(launch_profile_name(WINDOWS.installed_runtime), expected.replace(".exe", ".launch.json"));
+        assert_ne!(WINDOWS.installed_runtime(), LEGACY_WINDOWS_RUNTIME);
+        assert_eq!(launch_profile_name(WINDOWS.installed_runtime()), expected.replace(".exe", ".launch.json"));
         // Linux: the product name without an extension (linux_executable);
         // the package keeps the build output TriAevum and the Forge its name.
         let linux = facts["linux_executable"].as_str().unwrap();
         assert_eq!(format!("{linux}.exe"), expected);
-        assert_eq!(LINUX.installed_runtime, linux);
+        assert_eq!(LINUX.installed_runtime(), linux);
         assert_eq!(LINUX.runtime, "TriAevum");
-        assert_eq!(LINUX.forge, "HourwoodLauncher");
-        assert_eq!(launch_profile_name(LINUX.installed_runtime), expected.replace(".exe", ".launch.json"));
-        assert_ne!(launch_profile_name(LINUX.installed_runtime), LEGACY_LAUNCH_PROFILE);
+        assert_eq!(LINUX.forge, "Hourgate");
+        assert_eq!(launch_profile_name(LINUX.installed_runtime()), expected.replace(".exe", ".launch.json"));
+        assert_ne!(launch_profile_name(LINUX.installed_runtime()), LEGACY_LAUNCH_PROFILE);
     }
 }

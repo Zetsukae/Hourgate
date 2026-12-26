@@ -17,7 +17,7 @@ foreach ($source in @($packagePath)) {
         throw 'Output must be outside the input directories.'
     }
 }
-foreach ($file in @('HourwoodLauncher.exe', 'runtime/TriAevum.exe', 'docs/release-manifest.json', 'recipes/precompiled-titles.json')) {
+foreach ($file in @('Hourgate.exe', 'runtime/TriAevum.exe', 'docs/release-manifest.json', 'recipes/precompiled-titles.json')) {
     if (-not (Test-Path -LiteralPath (Join-Path $packagePath $file) -PathType Leaf)) {
         throw "Missing public package file: $file"
     }
@@ -78,7 +78,7 @@ try {
     # Installation also catalogues water and scene lights and prebuilds the
     # interior sun (seconds with the release's tables), and prepares the
     # device's pipelines (about 3 minutes cold on the 12-thread reference PC).
-    Invoke-RecordedProcess 'forge' (Join-Path $installation 'HourwoodLauncher.exe') @(
+    Invoke-RecordedProcess 'forge' (Join-Path $installation 'Hourgate.exe') @(
         '--install-worker', '--rom', $romPath, '--data-root', $data, '--owner-pid', "$PID") 3600
     $events = @(Get-Content -LiteralPath (Join-Path $outputPath 'forge.stdout.log') |
         Where-Object { $_ -match '^\s*\{"forge_worker_event":' } |

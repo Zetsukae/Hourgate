@@ -74,7 +74,7 @@ fn restore(journal: &Path, targets: &[PathBuf]) -> Result<()> {
         _ => {
             return Err(ForgeError::new(
                 forge_base::ErrorKind::RecoveryRequired,
-                "Invalid Hourwood activation recovery journal",
+                "Invalid Hourgate activation recovery journal",
             )
             .because(Reason::RollbackFailure))
         }
@@ -92,7 +92,7 @@ fn restore(journal: &Path, targets: &[PathBuf]) -> Result<()> {
             if file_digest(&directory.join(format!("{index}.bak")))? != digest {
                 return Err(ForgeError::new(
                     forge_base::ErrorKind::RecoveryRequired,
-                    "Hourwood activation backup is damaged",
+                    "Hourgate activation backup is damaged",
                 )
                 .because(Reason::RollbackFailure));
             }
@@ -112,7 +112,7 @@ fn restore(journal: &Path, targets: &[PathBuf]) -> Result<()> {
 }
 
 fn invalid_journal() -> ForgeError {
-    ForgeError::new(forge_base::ErrorKind::RecoveryRequired, "Invalid Hourwood activation recovery journal")
+    ForgeError::new(forge_base::ErrorKind::RecoveryRequired, "Invalid Hourgate activation recovery journal")
         .because(Reason::RollbackFailure)
 }
 

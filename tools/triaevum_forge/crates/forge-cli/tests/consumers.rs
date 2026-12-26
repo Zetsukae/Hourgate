@@ -44,7 +44,7 @@ fn package(root: &Path) {
         std::fs::write(path, bytes).unwrap();
     };
     // This Forge title's packaged recipes (recipes/oot3d.json or recipes/mm3d.json).
-    write(forge_catalog::title::ACTIVE.packaged_recipes, b"{\"format\": \"triaevum_supported_revisions_v1\", \"recipes\": []}");
+    write(forge_catalog::title::active().packaged_recipes, b"{\"format\": \"triaevum_supported_revisions_v1\", \"recipes\": []}");
     let catalog = json!({
         "format": "triaevum_precompiled_titles_v1",
         "install_model": "precompiled_title_rom_import_v1",
@@ -118,7 +118,7 @@ fn diagnostics_prints_the_report_and_saves_the_bundle() {
         forge(&["diagnostics", "--package-root", &root.to_string_lossy(), "--bundle", &bundle.to_string_lossy()]);
     assert!(success, "{printed}");
     assert_eq!(printed["format"], "triaevum_diagnostics_v1");
-    assert!(printed["text"].as_str().unwrap().starts_with("Hourwood diagnostics, "));
+    assert!(printed["text"].as_str().unwrap().starts_with("Hourgate diagnostics, "));
     assert!(printed["text"].as_str().unwrap().contains("Installation: not_installed"));
     assert!(bundle.is_file());
     assert_eq!(printed["bundle"]["members"][0], "diagnostics.txt");

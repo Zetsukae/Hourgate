@@ -75,7 +75,7 @@ class HostLayoutTests(unittest.TestCase):
         with (patch.object(sys, "platform", "linux"),
               patch("release_platform.platform.machine", return_value="x86_64"),
               patch.object(sys, "frozen", True, create=True),
-              patch.object(sys, "executable", str(self.package / "HourwoodLauncher")),
+              patch.object(sys, "executable", str(self.package / "Hourgate")),
               patch.dict(os.environ, self.env)):
             activation = self.xdg / "TriAevum"
             self.assertEqual(forge.default_runtime_launch_profile_path(), activation / "TriAevum.launch.json")

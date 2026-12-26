@@ -179,7 +179,7 @@ impl Job {
             let event = match outcome {
                 Ok(Ok(result)) => succeeded_event(result),
                 Ok(Err(error)) => error_event(&error),
-                Err(_) => error_event(&ForgeError::internal("Hourwood stopped on an internal error")),
+                Err(_) => error_event(&ForgeError::internal("Hourgate stopped on an internal error")),
             };
             sink.finish(event);
         });

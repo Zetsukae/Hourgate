@@ -375,7 +375,7 @@ pub fn publish_private_runtime(
     let runtime_config = config_root.join(if request.android.is_some() { ANDROID_CONFIG } else { "TriAevum.json" });
     // The TopScreen UI profile is a per-title fact (OoT3D's per-game mod);
     // a title without it gets no TopScreen file and no TopScreen option.
-    let topscreen_ui = forge_catalog::title::ACTIVE.topscreen_ui;
+    let topscreen_ui = forge_catalog::title::active().topscreen_ui;
     if !topscreen_ui
         && (assets.topscreen_texture_pack.is_some()
             || assets.topscreen_link_animations.is_some()
@@ -534,7 +534,7 @@ pub fn publish_private_runtime(
     // A title's desktop admission policy (`desktop_input_admission` of
     // titles/<title>/product.json). Appended last so a title without one keeps
     // its command line byte-identical; TRIAEVUM_INPUT_ADMISSION still wins.
-    let admission = forge_catalog::title::ACTIVE.desktop_input_admission;
+    let admission = forge_catalog::title::active().desktop_input_admission;
     if request.android.is_none() && !admission.is_empty() {
         arguments.extend(["--input-admission".into(), admission.into()]);
     }

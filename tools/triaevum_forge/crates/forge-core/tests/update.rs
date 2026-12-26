@@ -51,7 +51,7 @@ const PREFIX: &str = "TriAevum-0.8.1-windows";
 fn extra_files(new: bool) -> Vec<(&'static str, &'static str, Vec<u8>)> {
     let tag = if new { "new" } else { "old" };
     let mut files = vec![
-        ("HourwoodLauncher.exe", "forge_executable", format!("{tag} forge window").into_bytes()),
+        ("Hourgate.exe", "forge_executable", format!("{tag} forge window").into_bytes()),
         ("forge/triaevum-forge.exe", "forge_command_line", format!("{tag} command line").into_bytes()),
         ("forge/triaevum-update-helper.exe", "forge_update_helper", format!("{tag} helper").into_bytes()),
         ("docs/shared.md", "documentation", b"unchanged documentation".to_vec()),
@@ -67,7 +67,7 @@ fn extra_files(new: bool) -> Vec<(&'static str, &'static str, Vec<u8>)> {
 
 fn roles() -> Vec<(String, &'static str)> {
     vec![
-        (forge_catalog::title::ACTIVE.packaged_recipes.into(), "revision_recipe"),
+        (forge_catalog::title::active().packaged_recipes.into(), "revision_recipe"),
         ("recipes/precompiled-titles.json".into(), "precompiled_catalog"),
         (host().runtime.into(), "runtime_executable"),
         (host().native_module.into(), "forge_runtime_module"),
@@ -675,7 +675,7 @@ fn run_update(site: &Site, run: &Run) -> Outcome {
     command.env_remove(DELEGATION_VARIABLE).env_remove(PROPOSAL_VARIABLE);
     let status = command.status().unwrap();
     if run.parent_abort.is_none() {
-        assert!(status.success(), "Hourwood child failed: {status:?}");
+        assert!(status.success(), "Hourgate child failed: {status:?}");
     }
     // The helper writes its marker as soon as it starts.
     let started = Instant::now();
@@ -726,7 +726,7 @@ fn recover_and_validate(site: &Site) -> Tuple {
     let update_directory = update_gate::update_directory(activation);
     assert!(!update_directory.join("old").exists() && !update_directory.join("activation").exists());
 
-    let runtime = std::fs::read(activation.join(host().installed_runtime)).unwrap();
+    let runtime = std::fs::read(activation.join(host().installed_runtime())).unwrap();
     let (tuple, files, other, root_runtime, plugin) = if runtime == NEW_RUNTIME {
         (Tuple::New, &site.new_files, &site.old_files, NEW_RUNTIME, NEW_PLUGIN)
     } else {
@@ -743,7 +743,7 @@ fn recover_and_validate(site: &Site) -> Tuple {
         assert!(!activation.join(path).exists(), "{tuple:?}: {path} belongs to the other version");
     }
     assert_eq!(
-        std::fs::read(activation.join(host().installed_runtime)).unwrap(),
+        std::fs::read(activation.join(host().installed_runtime())).unwrap(),
         root_runtime,
         "{tuple:?}: root runtime"
     );
@@ -808,7 +808,7 @@ fn a_beta_1_2_installation_updates_in_place_to_the_product_executable() {
     let activation = site.activation().to_path_buf();
     // The beta.1.2 layout: the game under its pre-product name and the
     // launch profile named after it.
-    let product = activation.join(host().installed_runtime);
+    let product = activation.join(host().installed_runtime());
     let legacy_runtime = activation.join(LEGACY_WINDOWS_RUNTIME);
     assert_ne!(product, legacy_runtime);
     std::fs::rename(&product, &legacy_runtime).unwrap();
@@ -816,13 +816,13 @@ fn a_beta_1_2_installation_updates_in_place_to_the_product_executable() {
     let legacy_profile = profile.with_file_name(LEGACY_LAUNCH_PROFILE);
     std::fs::rename(&profile, &legacy_profile).unwrap();
     // Forge's own records of that installation name the old files.
-    let product_profile = forge_catalog::platform::launch_profile_name(host().installed_runtime);
+    let product_profile = forge_catalog::platform::launch_profile_name(host().installed_runtime());
     for folder in [update_fixture::title_directory(&site.fixture), site.fixture.data()] {
         for entry in walk_json(&folder) {
             let text = std::fs::read_to_string(&entry).unwrap();
             let legacy = text
                 .replace(&product_profile, LEGACY_LAUNCH_PROFILE)
-                .replace(host().installed_runtime, LEGACY_WINDOWS_RUNTIME);
+                .replace(host().installed_runtime(), LEGACY_WINDOWS_RUNTIME);
             if legacy != text {
                 std::fs::write(&entry, legacy).unwrap();
             }
@@ -907,7 +907,7 @@ fn engine_failure_and_failed_final_validation_roll_back() {
 #[test]
 fn a_relocated_installation_updates_in_its_new_folder() {
     let mut site = Site::new();
-    let moved = site.fixture.package.with_file_name("moved Hourwood");
+    let moved = site.fixture.package.with_file_name("moved Hourgate");
     std::fs::rename(&site.fixture.package, &moved).unwrap();
     site.fixture.package = moved.clone();
     site.kept = site
@@ -975,7 +975,7 @@ fn a_permanently_held_package_file_refuses_without_changes() {
         let error = refused(&site, &site.archive_request(), &site.options());
         assert_eq!(error.kind, ErrorKind::Busy, "{}", error.message);
         assert_eq!(explain(&error).id, "package_replace.file_holder");
-        assert!(error.message.starts_with("Close Hourwood before updating"), "{}", error.message);
+        assert!(error.message.starts_with("Close Hourgate before updating"), "{}", error.message);
     }
     // Held after staging: the helper names it and changes nothing.
     let Planned::Ready(planned) = plan(&site.archive_request(), &site.options()).unwrap() else { panic!() };
@@ -992,7 +992,7 @@ fn a_permanently_held_package_file_refuses_without_changes() {
     let result = result(&site);
     assert_eq!(result["status"], "refused", "{result:?}");
     assert_eq!(result["explanation"]["id"], "package_replace.file_holder");
-    assert!(result["error"].as_str().unwrap().starts_with("Close Hourwood before updating"), "{result:?}");
+    assert!(result["error"].as_str().unwrap().starts_with("Close Hourgate before updating"), "{result:?}");
     let unchanged = |files: BTreeMap<String, Vec<u8>>| -> BTreeMap<String, Vec<u8>> {
         files
             .into_iter()

@@ -19,18 +19,22 @@ use crate::pyjson::{eq_int, get, py_eq, py_str, py_strip, repr_str, truthy, type
 
 pub const FORMAT: &str = "triaevum_supported_revisions_v1";
 /// The package's own supported inputs, beside Forge (this Forge's title).
-pub const PACKAGED_RECIPES: &str = crate::title::ACTIVE.packaged_recipes;
+pub fn packaged_recipes() -> &'static str {
+    crate::title::active().packaged_recipes
+}
 /// The source-tree fallback: not the complete list of a qualified package.
-pub const EMBEDDED_RECIPES: &str = crate::title::ACTIVE.embedded_recipes;
+pub fn embedded_recipes() -> &'static str {
+    crate::title::active().embedded_recipes
+}
 
 /// `forge.DEFAULT_RECIPES`: the packaged recipes when present, otherwise the
 /// distribution's embedded definitions.
 pub fn default_recipes(installation_root: &Path, distribution_root: &Path) -> PathBuf {
-    let packaged = join_posix(installation_root, PACKAGED_RECIPES);
+    let packaged = join_posix(installation_root, packaged_recipes());
     if packaged.is_file() {
         packaged
     } else {
-        join_posix(distribution_root, EMBEDDED_RECIPES)
+        join_posix(distribution_root, embedded_recipes())
     }
 }
 
@@ -106,7 +110,7 @@ fn contract_digest(contract: &Map<String, Value>) -> String {
 /// No recipe matched. A dump of another known title is named, with the Forge
 /// that prepares it (per-title Forge, owner decision 2026-11-08).
 fn unsupported_revision_for(program_id: u64, code_sha256: Option<&str>) -> ForgeError {
-    let active = crate::title::ACTIVE;
+    let active = crate::title::active();
     if let Some(foreign) = code_sha256.and_then(|digest| crate::title::foreign_title(&active, digest)) {
         return ForgeError::new(ErrorKind::UnsupportedRevision, crate::title::foreign_title_message(&active, &foreign))
             .because(Reason::IdentityMismatch);

@@ -544,9 +544,9 @@ pub fn report_text(sources: &Sources, facts: &ReportFacts) -> String {
         report.push_str(&text);
         report.push('\n');
     };
-    line(format!("Hourwood diagnostics, {}", crate::log::timestamp(facts.now)));
+    line(format!("Hourgate diagnostics, {}", crate::log::timestamp(facts.now)));
     line(format!(
-        "Hourwood {} | package {} | {}",
+        "Hourgate {} | package {} | {}",
         env!("CARGO_PKG_VERSION"),
         crate::state::package_version(&sources.package).unwrap_or_else(|| "unknown".to_string()),
         sources.platform.code()
@@ -592,7 +592,7 @@ pub fn report_text(sources: &Sources, facts: &ReportFacts) -> String {
             code_text(run.exit_code),
             exit_meaning(run.exit_code)
         )),
-        None => line("Last game run: none recorded by this Hourwood".to_string()),
+        None => line("Last game run: none recorded by this Hourgate".to_string()),
     }
     if let Some(message) = fatal_message(sources, None) {
         line(format!("Last error reported by the game: {}", redactor.text(&message)));
@@ -615,7 +615,7 @@ pub fn report_text(sources: &Sources, facts: &ReportFacts) -> String {
     }
     let job: Vec<String> = last_job_lines(sources).iter().map(|text| redactor.text(text)).collect();
     // Room is kept for the game's tails after the job lines.
-    push_tail(&mut report, "Last Hourwood job (forge.log):", &job, TEXT_LIMIT / 2);
+    push_tail(&mut report, "Last Hourgate job (forge.log):", &job, TEXT_LIMIT / 2);
     let tail = |path: &Path| -> Vec<String> {
         tail_lines(path, TAIL_LINES).unwrap_or_default().iter().map(|text| redactor.text(text)).collect()
     };
@@ -872,10 +872,10 @@ pub fn write_bundle(plan: &BundlePlan, destination: &Path) -> Result<BundleSumma
     Ok(BundleSummary { path: destination.to_path_buf(), bytes: bytes.len() as u64, members: written })
 }
 
-/// A file name for a bundle made now: `Hourwood-diagnostics-YYYYMMDD-HHMMSS.zip`.
+/// A file name for a bundle made now: `Hourgate-diagnostics-YYYYMMDD-HHMMSS.zip`.
 pub fn bundle_file_name(now: SystemTime) -> String {
     let stamp = crate::log::timestamp(now).replace(['-', ':'], "").replace('T', "-").replace('Z', "");
-    format!("Hourwood-diagnostics-{stamp}.zip")
+    format!("Hourgate-diagnostics-{stamp}.zip")
 }
 
 // ---------------------------------------------------------------------------
@@ -1035,7 +1035,7 @@ mod tests {
         assert_eq!(code_text(0xC000_0409), "0xC0000409");
         assert_eq!(
             bundle_file_name(UNIX_EPOCH + Duration::from_secs(1_793_016_245)),
-            "Hourwood-diagnostics-20261026-120405.zip"
+            "Hourgate-diagnostics-20261026-120405.zip"
         );
     }
 

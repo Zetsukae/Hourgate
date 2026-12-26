@@ -1,6 +1,6 @@
 # License scope
 
-Hourwood is a modified version of TriAevum (https://github.com/coccofresco/TriAevum),
+Hourgate, with Hourwood and Hourfall, is a modified version of TriAevum (https://github.com/coccofresco/TriAevum),
 changed from December 2026 on. "TriAevum" below also covers these changes, which are
 under the same GPL-3.0-or-later.
 

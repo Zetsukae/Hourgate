@@ -157,7 +157,7 @@ pub fn default_runtime_plugin_path(package_root: &Path) -> Result<PathBuf> {
 /// Windows), the name the runtime itself looks for when started directly.
 pub fn default_runtime_launch_profile_path(package_root: &Path) -> Result<PathBuf> {
     let activation = package_layout(package_root)?.activation;
-    let name = forge_catalog::platform::launch_profile_name(layout::host_platform()?.installed_runtime);
+    let name = forge_catalog::platform::launch_profile_name(layout::host_platform()?.installed_runtime());
     let legacy = activation.join(&name);
     if legacy.is_file() {
         return Ok(legacy);
@@ -650,7 +650,7 @@ pub fn install_precompiled_title(
         runtime_record: runtime_record(root, &catalog).map_err(verify)?,
         runtime: std::cell::OnceCell::new(),
     };
-    let interior_sun = if forge_catalog::title::ACTIVE.offline_interior_sun {
+    let interior_sun = if forge_catalog::title::active().offline_interior_sun {
         prepare_interior_sun(
             &bridge,
             data_root,
@@ -666,7 +666,7 @@ pub fn install_precompiled_title(
         report("interior-sun", "This title has no offline interior sun to prepare.");
         let mut skipped = Map::new();
         skipped.insert("applicable".into(), json!(false));
-        skipped.insert("title".into(), json!(forge_catalog::title::ACTIVE.id));
+        skipped.insert("title".into(), json!(forge_catalog::title::active().id));
         skipped
     };
     let renderer_preparation =
@@ -762,7 +762,7 @@ pub fn install_precompiled_title(
         None
     } else {
         forge_native::prepare_installed_device_pipelines(
-            forge_catalog::title::ACTIVE.pipeline_cache_namespace,
+            forge_catalog::title::active().pipeline_cache_namespace,
             services,
             root,
             data_root,

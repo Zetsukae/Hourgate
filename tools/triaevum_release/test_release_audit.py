@@ -23,7 +23,7 @@ INTERFACE = Path(__file__).resolve().parents[2] / "runtime/triaevum_resources/to
 
 FILES = {
     "runtime/TriAevum.exe": ("runtime_executable", b"MZ generic runtime"),
-    "HourwoodLauncher.exe": ("forge_executable", b"MZ generic forge"),
+    "Hourgate.exe": ("forge_executable", b"MZ generic forge"),
     "runtime/triaevum_title_aot.dll": ("runtime_library", b"MZ generic AOT stub"),
     "forge/oot3d_game_module.dll": (
         "forge_runtime_module",

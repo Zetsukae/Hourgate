@@ -462,7 +462,7 @@ pub fn prepare_content(
             || !py_eq(&Value::Object(existing_manifest), &manifest)
         {
             return Err(ForgeError::integrity(format!(
-                "existing Hourwood output does not match inputs: {}",
+                "existing Hourgate output does not match inputs: {}",
                 path_string(&title_root)?
             )));
         }
@@ -509,7 +509,7 @@ fn recipe_id(recipe: &Map<String, Value>) -> Result<String> {
 }
 
 fn incomplete(error: ForgeError) -> ForgeError {
-    ForgeError::new(error.kind, format!("existing Hourwood output is incomplete: {}", error.message))
+    ForgeError::new(error.kind, format!("existing Hourgate output is incomplete: {}", error.message))
 }
 
 /// `forge.PreparedForgeContent`.
@@ -544,14 +544,14 @@ pub fn load_prepared_content(
     let manifest_path = title_root.join("process-manifest.json");
     let loaded = load_json_object(&index_path).and_then(|index| Ok((index, load_json_object(&state_path)?)));
     let (index, state) = loaded.map_err(|error| {
-        ForgeError::new(error.kind, format!("prepared Hourwood output is incomplete: {}", error.message))
+        ForgeError::new(error.kind, format!("prepared Hourgate output is incomplete: {}", error.message))
     })?;
     if index.get("format").and_then(Value::as_str) != Some(CONTENT_INDEX_FORMAT)
         || index.get("private_local_artifact") != Some(&Value::Bool(true))
         || index.get("redistributable") != Some(&Value::Bool(false))
         || state.get("format").and_then(Value::as_str) != Some(FORGE_STATE_FORMAT)
     {
-        return Err(ForgeError::new(ErrorKind::UnsupportedFormat, "prepared Hourwood output has an unsupported format"));
+        return Err(ForgeError::new(ErrorKind::UnsupportedFormat, "prepared Hourgate output has an unsupported format"));
     }
     let ready = |section: &str| match state.get(section) {
         Some(Value::Object(map)) => get_eq(map, "status", &json!("ready")),
@@ -562,7 +562,7 @@ pub fn load_prepared_content(
         || !ready("content")
         || !ready("process")
     {
-        return Err(ForgeError::integrity("Hourwood state does not match its prepared content"));
+        return Err(ForgeError::integrity("Hourgate state does not match its prepared content"));
     }
     let (Some(Value::Object(process_descriptor)), Some(Value::Object(input_descriptors))) =
         (index.get("process_manifest"), index.get("inputs"))
@@ -796,10 +796,10 @@ pub(crate) mod tests {
             Ok(manifest)
         };
         let message = fixture.prepare(&different).unwrap_err().message;
-        assert!(message.starts_with("existing Hourwood output does not match inputs: "), "{message}");
+        assert!(message.starts_with("existing Hourgate output does not match inputs: "), "{message}");
         std::fs::remove_file(reused.directory.join("forge-state.json")).unwrap();
         let message = fixture.prepare(&synthetic_manifest).unwrap_err().message;
-        assert!(message.starts_with("existing Hourwood output is incomplete: "), "{message}");
+        assert!(message.starts_with("existing Hourgate output is incomplete: "), "{message}");
     }
 
     #[test]
@@ -912,7 +912,7 @@ pub(crate) mod tests {
         atomic_write_json(&state_path, &Value::Object(changed)).unwrap();
         assert_eq!(
             load_prepared_content(&result.directory, &[], &cancel).unwrap_err().message,
-            "Hourwood state does not match its prepared content"
+            "Hourgate state does not match its prepared content"
         );
         std::fs::write(&state_path, state).unwrap();
         std::fs::write(&fixture.code, b"changed-code").unwrap();
@@ -937,7 +937,7 @@ pub(crate) mod tests {
         atomic_write_json(&index_path, &Value::Object(index)).unwrap();
         assert_eq!(
             load_prepared_content(&result.directory, &[], &cancel).unwrap_err().message,
-            "prepared Hourwood output has an unsupported format"
+            "prepared Hourgate output has an unsupported format"
         );
         assert!(load_prepared_content(&fixture.root.join("missing"), &[], &cancel)
             .unwrap_err()

@@ -287,7 +287,7 @@ fn ask_file(app: &mut ForgeApp, save: bool, frame: Option<&eframe::Frame>) {
     if save {
         let stamp = forge_core::backup::stamp_minutes(std::time::SystemTime::now());
         dialog =
-            dialog.set_title(texts.get(Msg::SaveBackupTitle)).set_file_name(format!("Hourwood-backup-{stamp}.zip"));
+            dialog.set_title(texts.get(Msg::SaveBackupTitle)).set_file_name(format!("{}-backup-{stamp}.zip", crate::texts::title_name()));
     } else {
         dialog = dialog.set_title(texts.get(Msg::OpenBackupTitle));
     }
@@ -986,7 +986,7 @@ mod tests {
 
     #[test]
     fn the_probe_pack_path_is_no_build_machine_path() {
-        // release_policy.json marker "[A-Za-z]:[\\\\/]Users[\\\\/]" (HourwoodLauncher.exe is audited).
+        // release_policy.json marker "[A-Za-z]:[\\\\/]Users[\\\\/]" (Hourgate.exe is audited).
         let lower = PROBE_PACK_WINDOWS.to_ascii_lowercase().replace('/', "\\");
         assert!(!lower.contains(":\\users\\"), "{PROBE_PACK_WINDOWS}");
         // A space ends the "/home/<user>/" marker's name.

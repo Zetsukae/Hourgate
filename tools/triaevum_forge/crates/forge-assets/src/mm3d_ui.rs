@@ -138,14 +138,8 @@ pub fn restoration_input(input: &str) -> Option<String> {
     Some(relative.to_owned())
 }
 
-#[cfg(feature = "title-mm3d")]
 fn restoration_layout(resources: &Path, romfs_path: &Path) -> Result<BTreeMap<String, Vec<u8>>> {
     crate::mm3d_restoration_layout::reconstruct_package(resources, romfs_path)
-}
-/// Only the MM3D Forge (feature title-mm3d) prepares Moonfall Curse.
-#[cfg(not(feature = "title-mm3d"))]
-fn restoration_layout(_: &Path, _: &Path) -> Result<BTreeMap<String, Vec<u8>>> {
-    Err(invalid("This launcher does not prepare Majora's Mask 3D; use Hourfall."))
 }
 
 pub fn prepare(
@@ -332,20 +326,12 @@ mod tests {
         assert_eq!(restoration_input("romfs/../code.bps"), None);
         assert_eq!(restoration_input("romfs/"), None);
     }
-    /// The OoT3D-only Forge never prepares Moonfall Curse.
-    #[cfg(not(feature = "title-mm3d"))]
-    #[test]
-    fn only_the_mm3d_forge_rebuilds_the_layout() {
-        let p = Path::new("must-not-be-read");
-        assert!(restoration_layout(p, p).unwrap_err().to_string().contains("use Hourfall"));
-    }
     #[test]
     fn other_titles_are_inert() {
         let p = Path::new("must-not-be-read-or-created");
         assert!(prepare(p, p, p, "oot3d", "", &mut |_, _| {}, &CancelToken::new()).unwrap().is_none());
     }
     #[test]
-    #[cfg(feature = "title-mm3d")]
     #[ignore = "requires an MM3D package (Restoration recipe resources) and the user MM RomFS"]
     fn local_atomic_preparation_contract() {
         let package = PathBuf::from(std::env::var_os("TRIAEVUM_MM_TEST_PACKAGE").expect("package"));

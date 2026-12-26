@@ -104,7 +104,7 @@ fn a_replaced_package_is_bound_without_the_rom_and_keeps_everything() {
         }
     }
     // The packaged runtime was placed in the installation root.
-    assert_eq!(std::fs::read(fixture.package.join(host().installed_runtime)).unwrap(), NEW_RUNTIME);
+    assert_eq!(std::fs::read(fixture.package.join(host().installed_runtime())).unwrap(), NEW_RUNTIME);
 
     assert_eq!(refresh(&fixture).unwrap(), json!({"status": "unchanged", "reason": "current"}));
 }
@@ -112,7 +112,7 @@ fn a_replaced_package_is_bound_without_the_rom_and_keeps_everything() {
 #[test]
 fn use_standard_resets_only_the_layout_and_says_so() {
     let (fixture, _) = installed();
-    if !forge_catalog::title::ACTIVE.topscreen_ui {
+    if !forge_catalog::title::active().topscreen_ui {
         // A title without the TopScreen UI profile has no layout to reset.
         replace_package(&fixture, Some("0.8.1"), NEW_RUNTIME, NEW_PLUGIN);
         let result = refresh_with(&fixture, |request| request.hud_layout = HudLayout::Standard).unwrap();
@@ -176,7 +176,7 @@ fn old_plugin_and_profile_damage_is_not_laundered() {
     let original = std::fs::read(&profile).unwrap();
     std::fs::write(&profile, b"{}").unwrap();
     let error = refresh(&fixture).unwrap_err();
-    assert_eq!(error.message, "The launch profile changed after activation; run Hourwood again");
+    assert_eq!(error.message, "The launch profile changed after activation; run Hourgate again");
     assert_eq!(error.kind, ErrorKind::RecoveryRequired);
     // Nothing was installed or placed.
     std::fs::write(&profile, original).unwrap();
@@ -192,7 +192,7 @@ fn an_interrupted_activation_is_refused() {
     let journal = forge_core::transaction::journal_path(&fixture.package, forge_core::layout::HostOs::current());
     std::fs::write(&journal, b"{}").unwrap();
     let error = refresh(&fixture).unwrap_err();
-    assert_eq!(error.message, "An activation was interrupted; run Hourwood before updating");
+    assert_eq!(error.message, "An activation was interrupted; run Hourgate before updating");
     assert_eq!(error.kind, ErrorKind::RecoveryRequired);
     assert!(matches!(
         state(&fixture),

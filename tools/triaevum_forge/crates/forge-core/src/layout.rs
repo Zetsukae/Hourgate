@@ -11,7 +11,9 @@ use forge_base::fsutil::{self, file_error};
 use forge_base::{ForgeError, Result};
 use forge_prepare::paths::resolve;
 
-pub const FLATPAK_ID: &str = forge_catalog::title::ACTIVE.package_identity;
+pub fn flatpak_id() -> &'static str {
+    forge_catalog::title::active().package_identity
+}
 const APPIMAGE_PAYLOAD: [&str; 3] = ["usr", "lib", "triaevum"];
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -98,21 +100,21 @@ pub fn for_package(package: &Path, env: &dyn Fn(&str) -> Option<String>, os: Hos
             }
             data_home = Path::new(&home).join(".local/share").to_string_lossy().into_owned();
         }
-        let activation = resolve(&Path::new(&data_home).join(forge_catalog::title::ACTIVE.data_namespace))?;
+        let activation = resolve(&Path::new(&data_home).join(forge_catalog::title::active().data_namespace))?;
         if activation.starts_with(&appdir) {
             return Err(ForgeError::invalid("AppImage activation must be outside the read-only package")
                 .because(forge_base::Reason::ReadOnlyDestination));
         }
         return Ok(HostLayout { package, activation, use_file_portal: false });
     }
-    if get("FLATPAK_ID") != FLATPAK_ID {
+    if get("FLATPAK_ID") != flatpak_id() {
         return Ok(plain);
     }
     let data_home = get("XDG_DATA_HOME");
     if data_home.is_empty() || !Path::new(&data_home).is_absolute() {
         return Err(ForgeError::invalid("Flatpak did not provide an absolute XDG_DATA_HOME"));
     }
-    let activation = resolve(&Path::new(&data_home).join(forge_catalog::title::ACTIVE.data_namespace))?;
+    let activation = resolve(&Path::new(&data_home).join(forge_catalog::title::active().data_namespace))?;
     if activation.starts_with(&package) {
         return Err(ForgeError::invalid("Flatpak activation must be outside the read-only package")
             .because(forge_base::Reason::ReadOnlyDestination));
@@ -151,7 +153,7 @@ fn macos_layout(package: PathBuf, get: &dyn Fn(&str) -> String) -> Result<HostLa
         if home.is_empty() || !Path::new(&home).is_absolute() {
             return Err(ForgeError::invalid("the macOS app requires an absolute HOME"));
         }
-        Path::new(&home).join("Library/Application Support").join(forge_catalog::title::ACTIVE.data_namespace)
+        Path::new(&home).join("Library/Application Support").join(forge_catalog::title::active().data_namespace)
     };
     let activation = resolve(&activation)?;
     if activation.starts_with(&bundle) {
@@ -242,7 +244,7 @@ pub fn process_env(name: &str) -> Option<String> {
 /// (`forge/triaevum-forge[.exe]`, release_policy.json `forge_command_line`).
 pub const COMMAND_LINE_FOLDER: &str = "forge";
 
-/// The package of a Forge executable: its own folder (HourwoodLauncher sits in the
+/// The package of a Forge executable: its own folder (Hourgate sits in the
 /// package root), or the folder above for the command-line tool in `forge/`.
 pub fn package_root_of(executable: &Path) -> PathBuf {
     let directory = executable.parent().map(Path::to_path_buf).unwrap_or_default();
@@ -255,7 +257,7 @@ pub fn package_root_of(executable: &Path) -> PathBuf {
 /// [`package_root_of`] this process's executable.
 pub fn executable_package_root() -> Result<PathBuf> {
     let executable =
-        std::env::current_exe().map_err(|error| ForgeError::io("Cannot locate the Hourwood executable", error))?;
+        std::env::current_exe().map_err(|error| ForgeError::io("Cannot locate the Hourgate executable", error))?;
     Ok(package_root_of(&executable))
 }
 
@@ -268,27 +270,29 @@ pub struct ReleasePlatform {
     pub forge: &'static str,
     pub native_module: &'static str,
     pub title_module: &'static str,
-    pub installed_runtime: &'static str,
+}
+
+impl ReleasePlatform {
+    /// The runtime's installed name, a title fact (forge-catalog platform.rs).
+    pub fn installed_runtime(&self) -> &'static str {
+        forge_catalog::for_target(self.target).map_or(self.runtime, |platform| platform.installed_runtime())
+    }
 }
 
 pub const WINDOWS: ReleasePlatform = ReleasePlatform {
     target: forge_catalog::platform::WINDOWS_TARGET,
     runtime: "runtime/TriAevum.exe",
-    forge: "HourwoodLauncher.exe",
+    forge: "Hourgate.exe",
     native_module: "forge/oot3d_game_module.dll",
     title_module: "triaevum_title_aot.dll",
-    // The product name, a title fact (forge-catalog platform.rs).
-    installed_runtime: forge_catalog::platform::WINDOWS_PRODUCT_EXECUTABLE,
 };
 
 pub const LINUX: ReleasePlatform = ReleasePlatform {
     target: "x86_64-unknown-linux-gnu",
     runtime: "TriAevum",
-    forge: "HourwoodLauncher",
+    forge: "Hourgate",
     native_module: "forge/oot3d_game_module.so",
     title_module: "triaevum_title_aot.so",
-    // The product name, a title fact (forge-catalog platform.rs).
-    installed_runtime: forge_catalog::platform::LINUX_PRODUCT_EXECUTABLE,
 };
 
 /// The APK: its libraries stay where Android installed them.
@@ -298,16 +302,14 @@ pub const ANDROID: ReleasePlatform = ReleasePlatform {
     forge: "lib/arm64-v8a/libtriaevum_forge.so",
     native_module: "",
     title_module: "libtriaevum_title_aot.so",
-    installed_runtime: "lib/arm64-v8a/libTriAevum.so",
 };
 
 pub const MACOS: ReleasePlatform = ReleasePlatform {
     target: "aarch64-apple-darwin",
     runtime: "TriAevum",
-    forge: "HourwoodLauncher",
+    forge: "Hourgate",
     native_module: "forge/oot3d_game_module.dylib",
     title_module: "triaevum_title_aot.dylib",
-    installed_runtime: "TriAevum",
 };
 
 pub fn for_target(target: &str) -> Result<ReleasePlatform> {
@@ -330,7 +332,7 @@ pub fn installed_runtime_path(root: &Path, platform: &ReleasePlatform) -> PathBu
     if packaged.is_file() {
         return packaged;
     }
-    let installed = root.join(platform.installed_runtime);
+    let installed = root.join(platform.installed_runtime());
     let legacy = root.join(forge_catalog::platform::LEGACY_WINDOWS_RUNTIME);
     if *platform == WINDOWS && !installed.is_file() && legacy.is_file() {
         return legacy;
@@ -343,7 +345,7 @@ pub fn installed_runtime_path(root: &Path, platform: &ReleasePlatform) -> PathBu
 /// come only after the long shader preparation (issue #110). Only Windows
 /// can name the processes; elsewhere this always passes.
 pub fn ensure_runtime_closed(root: &Path, platform: &ReleasePlatform) -> Result<()> {
-    let mut runtimes = vec![root.join(platform.installed_runtime), root.join(platform.runtime)];
+    let mut runtimes = vec![root.join(platform.installed_runtime()), root.join(platform.runtime)];
     if *platform == WINDOWS {
         // An installation made before the product names runs its old root runtime.
         runtimes.push(root.join(forge_catalog::platform::LEGACY_WINDOWS_RUNTIME));
@@ -352,7 +354,7 @@ pub fn ensure_runtime_closed(root: &Path, platform: &ReleasePlatform) -> Result<
         let holders = forge_base::file_holders::processes_using(&runtime);
         if !holders.is_empty() {
             let message = format!(
-                "Hourwood is running from this installation ({} is in use by {}). Close the game, then install again.",
+                "The game is running from this installation ({} is in use by {}). Close the game, then install again.",
                 runtime.display(),
                 holders.join(", ")
             );
@@ -402,7 +404,7 @@ fn place_installed_runtime_with(root: &Path, platform: &ReleasePlatform, root_li
         }
     }
     let packaged = root.join(platform.runtime);
-    let installed = root.join(platform.installed_runtime);
+    let installed = root.join(platform.installed_runtime());
     if packaged != installed && packaged.is_file() {
         if let Some(runtime_dir) = packaged.parent() {
             let libraries = std::fs::read_dir(runtime_dir)
@@ -486,7 +488,7 @@ mod tests {
     fn command_line_in_forge_folder_belongs_to_the_package_above() {
         let package = Path::new("pkg");
         assert_eq!(package_root_of(&package.join("forge").join("triaevum-forge.exe")), package);
-        assert_eq!(package_root_of(&package.join("HourwoodLauncher.exe")), package);
+        assert_eq!(package_root_of(&package.join("Hourgate.exe")), package);
         assert_eq!(
             package_root_of(&Path::new("target").join("release").join("triaevum-forge")),
             Path::new("target/release")
@@ -513,17 +515,17 @@ mod tests {
                 .unwrap();
         // resolve(): /home is a firmlink to /System/Volumes/Data/home on macOS.
         // The title's data namespace (TriAevum, or TriAevum-MM3D with title-mm3d).
-        let namespace = forge_catalog::title::ACTIVE.data_namespace;
+        let namespace = forge_catalog::title::active().data_namespace;
         assert_eq!(layout.activation, resolve(&Path::new("/home/u/.local/share").join(namespace)).unwrap());
         let flatpak = for_package(
             Path::new("/app/lib/triaevum"),
-            &env_of(&[("FLATPAK_ID", FLATPAK_ID), ("XDG_DATA_HOME", "/home/u/.var/app/x/data")]),
+            &env_of(&[("FLATPAK_ID", flatpak_id()), ("XDG_DATA_HOME", "/home/u/.var/app/x/data")]),
             HostOs::Linux,
         )
         .unwrap();
         assert!(flatpak.use_file_portal);
         assert!(
-            for_package(Path::new("/app/lib/triaevum"), &env_of(&[("FLATPAK_ID", FLATPAK_ID)]), HostOs::Linux).is_err()
+            for_package(Path::new("/app/lib/triaevum"), &env_of(&[("FLATPAK_ID", flatpak_id())]), HostOs::Linux).is_err()
         );
     }
 
@@ -533,7 +535,7 @@ mod tests {
         let package = Path::new("/Applications/TriAevum.app/Contents/Resources");
         assert_eq!(macos_bundle_root(package), Some(PathBuf::from("/Applications/TriAevum.app")));
         let layout = for_package(package, &env_of(&[("HOME", "/Users/u")]), HostOs::MacOs).unwrap();
-        let namespace = forge_catalog::title::ACTIVE.data_namespace;
+        let namespace = forge_catalog::title::active().data_namespace;
         assert_eq!(layout.activation, Path::new("/Users/u/Library/Application Support").join(namespace));
         assert!(!layout.use_file_portal);
         let redirected = for_package(
@@ -568,7 +570,7 @@ mod tests {
         std::fs::write(root.join("unrelated.dll"), b"user").unwrap();
         std::fs::write(root.join(".vcruntime140.dll.1.stale"), b"released").unwrap();
         assert_eq!(installed_runtime_path(root, &WINDOWS), root.join(WINDOWS.runtime));
-        let product = root.join(WINDOWS.installed_runtime);
+        let product = root.join(WINDOWS.installed_runtime());
         assert_eq!(place_installed_runtime(root, &WINDOWS).unwrap(), product);
         assert_eq!(std::fs::read(&product).unwrap(), b"new runtime");
         // The product name replaces the old root runtime (owner decision 2026-11-08).
@@ -656,8 +658,8 @@ mod tests {
         let root = directory.path();
         std::fs::write(root.join(LINUX.runtime), b"linux runtime").unwrap();
         let installed = place_installed_runtime(root, &LINUX).unwrap();
-        assert_eq!(installed, root.join(forge_catalog::platform::LINUX_PRODUCT_EXECUTABLE));
-        assert_ne!(LINUX.installed_runtime, LINUX.runtime);
+        assert_eq!(installed, root.join(forge_catalog::title::active().linux_executable));
+        assert_ne!(LINUX.installed_runtime(), LINUX.runtime);
         assert!(!root.join(LINUX.runtime).exists());
         assert_eq!(std::fs::read(&installed).unwrap(), b"linux runtime");
         assert_eq!(installed_runtime_path(root, &LINUX), installed);
@@ -682,7 +684,7 @@ mod tests {
         read_only(&root.join("vcruntime140.dll"), b"old");
         read_only(&root.join(".msvcp140.dll.1.stale"), b"released");
         ensure_runtime_closed(root, &WINDOWS).unwrap();
-        let product = root.join(WINDOWS.installed_runtime);
+        let product = root.join(WINDOWS.installed_runtime());
         assert_eq!(place_installed_runtime(root, &WINDOWS).unwrap(), product);
         assert_eq!(std::fs::read(&product).unwrap(), b"new runtime");
         let mut names: Vec<String> = std::fs::read_dir(root)
@@ -690,7 +692,7 @@ mod tests {
             .map(|entry| entry.unwrap().file_name().to_string_lossy().into_owned())
             .collect();
         names.sort();
-        assert_eq!(names, [WINDOWS.installed_runtime, "runtime"]);
+        assert_eq!(names, [WINDOWS.installed_runtime(), "runtime"]);
     }
 
     /// A copy of the command interpreter stands in for the running game.
@@ -722,14 +724,14 @@ mod tests {
         game.wait().unwrap();
         assert_eq!(closed.kind, forge_base::ErrorKind::Busy);
         assert_eq!(closed.paths, std::slice::from_ref(&installed));
-        let prefix = format!("Hourwood is running from this installation ({} is in use by ", installed.display());
+        let prefix = format!("The game is running from this installation ({} is in use by ", installed.display());
         assert!(closed.message.starts_with(&prefix), "{}", closed.message);
         assert!(closed.message.contains(&running), "{}", closed.message);
         assert!(closed.message.ends_with("Close the game, then install again."), "{}", closed.message);
 
         ensure_runtime_closed(root, &WINDOWS).unwrap();
         place_installed_runtime(root, &WINDOWS).unwrap();
-        assert_eq!(std::fs::read(root.join(WINDOWS.installed_runtime)).unwrap(), b"new runtime");
+        assert_eq!(std::fs::read(root.join(WINDOWS.installed_runtime())).unwrap(), b"new runtime");
         assert!(!installed.exists());
     }
 }

@@ -10,7 +10,7 @@ use std::path::{Path, PathBuf};
 
 use forge_base::fsutil::atomic_write_json;
 use forge_base::hashing::sha256_hex;
-use forge_catalog::{host_platform, ACTIVE_TITLE, LINUX, WINDOWS};
+use forge_catalog::{host_platform, title::active, LINUX, WINDOWS};
 use forge_native::{validate_installed_runtime, validate_installed_runtime_for};
 use serde_json::{json, Map, Value};
 
@@ -34,7 +34,7 @@ impl Fixture {
         let temp = tempfile::tempdir().unwrap();
         let root = forge_prepare::paths::resolve(temp.path()).unwrap();
         let platform = host_platform().unwrap();
-        let exe = root.join(platform.installed_runtime);
+        let exe = root.join(platform.installed_runtime());
         std::fs::write(&exe, b"host").unwrap();
         let plugin = root.join(platform.title_module);
         std::fs::write(&plugin, b"title").unwrap();
@@ -50,7 +50,7 @@ impl Fixture {
             ("--save-data", data.join("savedata")),
         ] {
             // The active title's fact: only a TopScreen title routes its file.
-            if option == "--topscreen-config" && !ACTIVE_TITLE.topscreen_ui {
+            if option == "--topscreen-config" && !active().topscreen_ui {
                 continue;
             }
             if option != "--save-data" {
@@ -110,7 +110,7 @@ fn rejects_changed_plugin_and_profile() {
     assert!(fixture.error().starts_with("Installed runtime identity mismatch: "));
     std::fs::write(&fixture.plugin, b"title").unwrap();
     atomic_write_json(&fixture.profile, &json!({})).unwrap();
-    assert_eq!(fixture.error(), "The launch profile changed after activation; run Hourwood again");
+    assert_eq!(fixture.error(), "The launch profile changed after activation; run Hourgate again");
 }
 
 #[test]
@@ -132,7 +132,7 @@ fn routed_resources_are_hash_checked() {
     fixture.add_arguments(&["--topscreen-texture-overrides".into(), pack.to_string_lossy().into_owned()]);
     fixture.validate().unwrap();
     std::fs::write(&pack, b"corrupt").unwrap();
-    assert_eq!(fixture.error(), "Installed TopScreen textures changed or are missing; run Hourwood again");
+    assert_eq!(fixture.error(), "Installed TopScreen textures changed or are missing; run Hourgate again");
 }
 
 #[test]
@@ -163,7 +163,7 @@ fn ui_pack_receipt_and_renderer_cache_routing() {
     // The mutable cache need not exist.
     fixture.validate().unwrap();
     std::fs::write(ui.join("source.json"), b"{\"changed\": 1}").unwrap();
-    assert_eq!(fixture.error(), "Installed HD UI textures changed or are missing; run Hourwood again");
+    assert_eq!(fixture.error(), "Installed HD UI textures changed or are missing; run Hourgate again");
 }
 
 #[test]
@@ -238,9 +238,9 @@ fn fixture_with_topscreen(topscreen: bool) -> Fixture {
 #[test]
 fn active_title_fact_selects_the_topscreen_rule() {
     // G3-F3: the OoT3D Forge requires the route, the MM3D Forge forbids it.
-    let fixture = fixture_with_topscreen(ACTIVE_TITLE.topscreen_ui);
+    let fixture = fixture_with_topscreen(active().topscreen_ui);
     assert_eq!(fixture.validate().unwrap(), fixture.profile);
-    let other = fixture_with_topscreen(!ACTIVE_TITLE.topscreen_ui);
+    let other = fixture_with_topscreen(!active().topscreen_ui);
     assert!(other.validate().is_err());
 }
 

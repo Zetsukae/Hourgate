@@ -1003,7 +1003,7 @@ class ForgeWindow:
             finally:
                 self.worker_process = None
 
-        self.install_thread = threading.Thread(target=worker, name="HourwoodLauncher", daemon=True)
+        self.install_thread = threading.Thread(target=worker, name="Hourgate", daemon=True)
         self.install_thread.start()
 
     def _launch(self) -> None:

@@ -6,8 +6,8 @@ provenance note shipped with packages is `LICENSES/Hourwood-artwork.md`.
 | Master | What it is | Used as |
 | --- | --- | --- |
 | `masters/game_icon.png` (1024 px) | A blue fairy between two enamel trees, set in gold | The game's icon: `TriAevum.exe`, its window, the Linux desktop entry (AppImage, Flatpak), the Android launcher |
-| `masters/forge_icon.png` (1024 px) | The same fairy between brown wood, set in silver | Forge's icon: `HourwoodLauncher.exe`, its window, `triaevum-update-helper.exe`, the desktop entry's "Prepare or repair game" action |
-| `masters/forge_background.jpg` (1672x941) | A forest at night with the fairy between its trees | The Forge window's background, compiled into `HourwoodLauncher` |
+| `masters/forge_icon.png` (1024 px) | The Master Sword in its stone between two blue enamel trees, set in gold | The icon of the launcher, Hourgate, for both games: `Hourgate.exe`, its window, `triaevum-update-helper.exe`, the desktop entry's "Prepare or repair game" action |
+| `masters/forge_background.jpg` (1672x941) | A forest at night with the fairy between its trees | The Forge window's background, compiled into `Hourgate` |
 
 To draw them again (Blender 5.3, from `sources/`):
 
@@ -16,7 +16,7 @@ To draw them again (Blender 5.3, from `sources/`):
     blender -b --factory-startup -P scene.py -- OUT/scene 3344 32
     python sceneink.py OUT/scene OUT/scene.png blue
 
-`emblem_launcher.py` is the wood and silver version for the launcher.
+`emblem_hourgate.py` is the launcher's, drawn with the same two commands.
 
 ## Derived files
 

@@ -343,9 +343,9 @@ pub fn activation_targets(activation: &Path, data_root: &Path) -> Result<Vec<Pat
     let mut targets = vec![
         activation.join(platform.title_module),
         // Both profile places: a legacy root profile and the data/ one.
-        activation.join(forge_catalog::platform::launch_profile_name(platform.installed_runtime)),
+        activation.join(forge_catalog::platform::launch_profile_name(platform.installed_runtime())),
         crate::layout::installation_state(activation, HostOs::current())
-            .join(forge_catalog::platform::launch_profile_name(platform.installed_runtime)),
+            .join(forge_catalog::platform::launch_profile_name(platform.installed_runtime())),
         active.clone(),
         data_root.join("config").join("TriAevum.json"),
         data_root.join("config").join("topscreen_ui.json"),
@@ -489,7 +489,7 @@ pub fn validate_tuple(journal: &Journal, generation: Generation) -> Result<()> {
         let placed = |sha256: &str| {
             entry.path == platform.runtime
                 && std::fs::symlink_metadata(&live).is_err()
-                && matches(&activation.join(platform.installed_runtime), sha256, bytes)
+                && matches(&activation.join(platform.installed_runtime()), sha256, bytes)
         };
         let valid = match sha256 {
             None => std::fs::symlink_metadata(&live).is_err(),

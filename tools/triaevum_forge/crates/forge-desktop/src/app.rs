@@ -304,7 +304,6 @@ pub struct ForgeApp {
     /// The other game's launcher, when it is beside this one.
     pub(crate) neighbour: Option<crate::games::Neighbour>,
     /// It was opened: this window goes once that one is there.
-    leaving: Option<Instant>,
     pub(crate) show_details: bool,
     pub(crate) show_needs: bool,
     pub(crate) show_prepare_again: bool,
@@ -412,7 +411,6 @@ impl ForgeApp {
             dialogs: VecDeque::new(),
             closing: false,
             neighbour,
-            leaving: None,
             show_details: false,
             show_needs: false,
             show_prepare_again: false,
@@ -1025,12 +1023,27 @@ impl ForgeApp {
         }
     }
 
+    /// The other game in this window: everything read from the package is read
+    /// again from the other one.
     fn open_other_game(&mut self, context: &egui::Context) {
-        let Some(neighbour) = self.neighbour.clone().filter(|_| self.idle() && self.leaving.is_none()) else { return };
-        let place = context.input(|input| input.viewport().outer_rect).map(|outer| outer.min);
-        match crate::games::open(&neighbour, place) {
-            Ok(()) => self.leaving = Some(Instant::now()),
-            Err(error) => self.push_dialog(DialogKind::Error, format!("{}: {error}", neighbour.launcher.display())),
+        let Some(neighbour) = self.neighbour.clone().filter(|_| self.idle() && !self.game_running) else { return };
+        // Its workers still read the package of the game being left.
+        self.shut_down();
+        let previous = self.installation.root.clone();
+        let opened = Installation::at(&neighbour.root).map_err(|error| error.message).and_then(|installation| {
+            Self::new(context, installation, None, None, SimulatedDisplay::default())
+        });
+        match opened {
+            Ok(mut app) => {
+                app.probe = self.probe.take();
+                std::mem::swap(&mut app.geometry, &mut self.geometry);
+                *self = app;
+                crate::games::remember(&self.installation.root);
+            }
+            Err(error) => {
+                forge_catalog::title::select_for_package(&previous);
+                self.push_dialog(DialogKind::Error, format!("{}: {error}", neighbour.root.display()));
+            }
         }
     }
 
@@ -1403,6 +1416,10 @@ impl ForgeApp {
     }
 }
 
+/// Above a page's first line, inside what scrolls: a button there keeps its
+/// edge and its glow.
+const GLOW_ROOM: f32 = 12.0;
+
 impl eframe::App for ForgeApp {
     fn raw_input_hook(&mut self, _context: &egui::Context, raw_input: &mut egui::RawInput) {
         if let Some(probe) = &mut self.probe {
@@ -1417,13 +1434,6 @@ impl eframe::App for ForgeApp {
         enhancements::poll(self, &context);
         self.handle_close_request(&context);
         self.geometry.update(&context, frame);
-        if let Some(opened) = self.leaving {
-            const UNTIL_IT_SHOWS: Duration = Duration::from_millis(900);
-            match UNTIL_IT_SHOWS.checked_sub(opened.elapsed()) {
-                Some(rest) => context.request_repaint_after(rest),
-                None => self.close(&context),
-            }
-        }
         if self.title_language != self.texts.language() {
             self.title_language = self.texts.language().to_string();
             context.send_viewport_cmd(egui::ViewportCommand::Title(self.t(Msg::WindowTitle)));
@@ -1464,14 +1474,14 @@ impl eframe::App for ForgeApp {
             let glass = crate::title_bar::glass(&self.backdrop, window_area, right, bottom);
             ui.painter().set(under_page, egui::Shape::Vec(vec![wood, paper, glass]));
             let text = egui::Rect::from_min_size(
-                egui::pos2(window_area.left() + inside, top + above),
-                Vec2::new(width - inside - inside.min(24.0), height),
+                egui::pos2(window_area.left() + inside, top + above - GLOW_ROOM),
+                Vec2::new(width - inside - inside.min(24.0), height + GLOW_ROOM),
             );
             let mut area = egui::ScrollArea::vertical()
                 .id_salt(("page", self.page.code()))
                 .auto_shrink(false)
-                .max_height(height)
-                .min_scrolled_height(height);
+                .max_height(height + GLOW_ROOM)
+                .min_scrolled_height(height + GLOW_ROOM);
             if std::mem::take(&mut self.scroll_top) {
                 area = area.vertical_scroll_offset(0.0);
             }
@@ -1483,6 +1493,7 @@ impl eframe::App for ForgeApp {
                     area.show(ui, |ui| {
                         // Room for the scroll bar beside the text.
                         ui.set_width(ui.available_width() - 8.0);
+                        ui.add_space(GLOW_ROOM);
                         record.scrolled = true;
                         self.page_body(ui, &mut record, &mut actions, &card);
                         record.scrolled = false;
@@ -1524,12 +1535,11 @@ impl eframe::App for ForgeApp {
     }
 }
 
-fn native_options(at: Option<egui::Pos2>) -> eframe::NativeOptions {
-    let viewport = egui::ViewportBuilder::default();
+fn native_options() -> eframe::NativeOptions {
     eframe::NativeOptions {
-        viewport: at.map_or(viewport.clone(), |at| viewport.with_position(at))
+        viewport: egui::ViewportBuilder::default()
             .with_title(Texts::default().get(Msg::WindowTitle))
-            .with_app_id(forge_core::layout::FLATPAK_ID)
+            .with_app_id(forge_core::layout::flatpak_id())
             .with_inner_size(INITIAL_SIZE)
             .with_min_inner_size(MIN_SIZE)
             // Its top edge and marks are drawn by `title_bar.rs`.
@@ -1538,7 +1548,7 @@ fn native_options(at: Option<egui::Pos2>) -> eframe::NativeOptions {
             // The Forge icon (tools/triaevum_release/branding).
             .with_icon(crate::theme::window_icon()),
         renderer: eframe::Renderer::Glow,
-        centered: at.is_none(),
+        centered: true,
         ..Default::default()
     }
 }
@@ -1549,7 +1559,6 @@ pub fn run_window(
     startup_error: Option<ForgeError>,
     probe: Option<Box<Probe>>,
     simulated: SimulatedDisplay,
-    at: Option<egui::Pos2>,
 ) -> Result<(), String> {
     let installation = match installation {
         Some(installation) => installation,
@@ -1558,7 +1567,7 @@ pub fn run_window(
     let title = Texts::default().get(Msg::WindowTitle);
     eframe::run_native(
         &title,
-        native_options(at),
+        native_options(),
         Box::new(move |creation| {
             let app = ForgeApp::new(&creation.egui_ctx, installation, startup_error, probe, simulated)?;
             Ok(Box::new(app))
@@ -1570,16 +1579,7 @@ pub fn run_window(
 /// `forge_gui.main`. A window that cannot open (no OpenGL, no display) is
 /// reported with the command line alternative.
 pub fn run(installation: Option<Installation>, startup_error: Option<ForgeError>) -> i32 {
-    run_placed(installation, startup_error, None)
-}
-
-/// [`run`] with the window at a place of its own.
-pub fn run_at(at: Option<egui::Pos2>) -> i32 {
-    run_placed(None, None, at)
-}
-
-fn run_placed(installation: Option<Installation>, startup_error: Option<ForgeError>, at: Option<egui::Pos2>) -> i32 {
-    match run_window(installation, startup_error, None, SimulatedDisplay::default(), at) {
+    match run_window(installation, startup_error, None, SimulatedDisplay::default()) {
         Ok(()) => 0,
         Err(error) => {
             let texts = Texts::new(&texts::system_language().unwrap_or_default());

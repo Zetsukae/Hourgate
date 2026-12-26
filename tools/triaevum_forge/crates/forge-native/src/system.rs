@@ -130,7 +130,7 @@ mod tests {
     #[cfg(target_os = "macos")]
     #[test]
     fn desktop_and_cli_probe_the_bundled_loader() {
-        for executable in ["HourwoodLauncher", "forge/triaevum-forge"] {
+        for executable in ["Hourgate", "forge/triaevum-forge"] {
             let path = Path::new("/Applications/TriAevum.app/Contents/Resources").join(executable);
             assert_eq!(
                 bundled_vulkan_loader(&path).unwrap(),

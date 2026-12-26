@@ -44,7 +44,7 @@ pub const SIGNATURE_NAME: &str = "release-signature.json";
 ///
 /// The three DLLs are the gnu Windows product's root runtime libraries
 /// (`crate::layout::root_runtime_libraries`, release_policy.json role
-/// root_runtime_library): that package ships them beside HourwoodLauncher.exe.
+/// root_runtime_library): that package ships them beside Hourgate.exe.
 pub const OWNED_ROOTS: [&str; 16] = [
     "runtime",
     "forge",
@@ -57,7 +57,7 @@ pub const OWNED_ROOTS: [&str; 16] = [
     "config",
     "README.md",
     "LICENSE",
-    "HourwoodLauncher.exe",
+    "Hourgate.exe",
     "gamecontrollerdb.txt",
     "libc++.dll",
     "libunwind.dll",
@@ -284,7 +284,7 @@ pub fn check_update_manifest(manifest: &ReleaseManifest, host_target: &str) -> R
     }
     // The Forge title's own supported revisions (recipes/oot3d.json or recipes/mm3d.json):
     // an update package of the other title has no recipes this Forge can use.
-    for required in ["recipes/precompiled-titles.json", forge_catalog::title::ACTIVE.packaged_recipes] {
+    for required in ["recipes/precompiled-titles.json", forge_catalog::title::active().packaged_recipes] {
         if manifest.file(required).is_none() {
             return Err(package_error(format!("The package has no {required}")));
         }
@@ -354,7 +354,7 @@ impl ChangeSet {
 pub fn held_file(path: &Path) -> ForgeError {
     let holders = forge_base::file_holders::processes_using(path);
     let by = if holders.is_empty() { "another program".to_string() } else { holders.join(", ") };
-    ForgeError::new(ErrorKind::Busy, format!("Close Hourwood before updating: {} is in use by {by}", path.display()))
+    ForgeError::new(ErrorKind::Busy, format!("Close Hourgate before updating: {} is in use by {by}", path.display()))
         .with_path(path)
         .during(Operation::PackageReplace)
         .because(forge_base::Reason::VerifiedFileHolder)
@@ -397,7 +397,7 @@ pub fn derive_changes(root: &Path, old: &ReleaseManifest, new: &ReleaseManifest)
                 let mut actual = live_digest(&live, previous)?;
                 // Activation moved the packaged runtime to the root.
                 if actual.is_none() && *path == platform.runtime {
-                    let placed = root.join(platform.installed_runtime);
+                    let placed = root.join(platform.installed_runtime());
                     if live_digest(&placed, previous)?.as_deref() == Some(previous.sha256.as_str()) {
                         actual = Some(previous.sha256.clone());
                     }
@@ -454,7 +454,7 @@ pub fn derive_changes(root: &Path, old: &ReleaseManifest, new: &ReleaseManifest)
     set.changes.sort_by_key(|change| {
         let rank = match change.path.as_str() {
             "runtime/TriAevum.exe" => 0,
-            "HourwoodLauncher.exe" => 3,
+            "Hourgate.exe" => 3,
             path if path.starts_with("runtime/") => 1,
             _ => 2,
         };
@@ -474,13 +474,13 @@ pub fn preserved(path: &str) -> bool {
         || matches!(path, "triaevum_title_aot.dll")
         || [
             forge_catalog::platform::LEGACY_WINDOWS_RUNTIME,
-            forge_catalog::platform::WINDOWS_PRODUCT_EXECUTABLE,
-            forge_catalog::platform::LINUX_PRODUCT_EXECUTABLE,
+            forge_catalog::title::active().windows_executable,
+            forge_catalog::title::active().linux_executable,
             forge_catalog::platform::LEGACY_LAUNCH_PROFILE,
         ]
         .contains(&path)
-        || forge_catalog::platform::launch_profile_name(crate::layout::WINDOWS.installed_runtime) == path
-        || forge_catalog::platform::launch_profile_name(crate::layout::LINUX.installed_runtime) == path
+        || forge_catalog::platform::launch_profile_name(crate::layout::WINDOWS.installed_runtime()) == path
+        || forge_catalog::platform::launch_profile_name(crate::layout::LINUX.installed_runtime()) == path
 }
 
 /// The live path of a member under `root`.
@@ -566,10 +566,10 @@ mod tests {
         let target = "x86_64-w64-windows-gnu";
         let gnu = |extra: Vec<Value>| {
             let mut files = vec![
-                entry("HourwoodLauncher.exe", "forge_executable"),
+                entry("Hourgate.exe", "forge_executable"),
                 entry("runtime/TriAevum.exe", "runtime_executable"),
                 entry("recipes/precompiled-titles.json", "precompiled_title_recipe"),
-                entry(forge_catalog::title::ACTIVE.packaged_recipes, "recipe"),
+                entry(forge_catalog::title::active().packaged_recipes, "recipe"),
                 entry("titles/t/triaevum_title_aot.dll", "precompiled_title"),
             ];
             files.extend(extra);
@@ -612,15 +612,15 @@ mod tests {
         assert_eq!(parsed.signature_relative(), "docs/release-signature.json");
         assert_eq!(signature_relative("release-manifest.json"), "release-signature.json");
         assert!(preserved("data/savedata/x") && preserved("TriAevum.exe") && preserved(".update-1-2/x"));
-        let product = crate::layout::WINDOWS.installed_runtime;
+        let product = crate::layout::WINDOWS.installed_runtime();
         assert!(preserved(product) && preserved(&product.replace(".exe", ".launch.json")));
         assert!(!preserved("Hourfall.exe") || !preserved("Hourwood.exe"));
         assert!(!preserved("runtime/TriAevum.exe"));
         // Linux: the installed product binary and its profile, never the
         // packaged build output TriAevum or the other title's name.
-        let linux = crate::layout::LINUX.installed_runtime;
+        let linux = crate::layout::LINUX.installed_runtime();
         assert!(preserved(linux) && preserved(&format!("{linux}.launch.json")));
-        assert!(!preserved("TriAevum") && !preserved("HourwoodLauncher"));
+        assert!(!preserved("TriAevum") && !preserved("Hourgate"));
         assert!(!preserved("Hourfall") || !preserved("Hourwood"));
     }
 }

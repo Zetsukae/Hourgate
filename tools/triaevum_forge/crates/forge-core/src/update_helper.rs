@@ -366,7 +366,7 @@ fn preflight(proposal: &Map<String, Value>, activation: &Path) -> Result<Map<Str
         old_bytes += old_size.unwrap_or(0);
         entries.push(Entry { path, old_sha256, old_bytes: old_size, new_sha256, new_bytes });
     }
-    let root_runtime = activation.join(platform.installed_runtime);
+    let root_runtime = activation.join(platform.installed_runtime());
     for loaded in [root_runtime.clone(), activation.join(platform.title_module)] {
         if loaded.is_file() {
             ensure_free(&loaded)?;
@@ -414,7 +414,7 @@ fn preflight(proposal: &Map<String, Value>, activation: &Path) -> Result<Map<Str
         "helper".into(),
         json!(std::env::current_exe().map(|path| path.to_string_lossy().into_owned()).unwrap_or_default()),
     );
-    journal.insert("root_runtime".into(), json!({"path": platform.installed_runtime, "sha256": root_sha256}));
+    journal.insert("root_runtime".into(), json!({"path": platform.installed_runtime(), "sha256": root_sha256}));
     journal.insert("changes".into(), Value::Array(entries.iter().map(Entry::to_value).collect()));
     Ok(journal)
 }
@@ -526,7 +526,7 @@ fn recover_beside() -> i32 {
         }
     };
     let forge =
-        activation.join(crate::layout::host_platform().map(|platform| platform.forge).unwrap_or("HourwoodLauncher.exe"));
+        activation.join(crate::layout::host_platform().map(|platform| platform.forge).unwrap_or("Hourgate.exe"));
     if forge.is_file() {
         let arguments: Vec<OsString> = vec!["--update-result".into(), result_path(&activation).into()];
         relaunch_forge(&activation, &Program { program: forge, arguments });
@@ -647,7 +647,7 @@ mod platform {
         // handle that is not that process fails the identity check.
         let identity = unsafe { GetProcessId(handle) };
         if identity != pid {
-            return Err(ForgeError::new(ErrorKind::InvalidInput, "The update helper was not started by Hourwood"));
+            return Err(ForgeError::new(ErrorKind::InvalidInput, "The update helper was not started by Hourgate"));
         }
         // SAFETY: a valid process handle checked above.
         let waited = unsafe { WaitForSingleObject(handle, timeout.as_millis().min(u32::MAX as u128) as u32) };
@@ -655,9 +655,9 @@ mod platform {
         unsafe { CloseHandle(handle) };
         match waited {
             WAIT_OBJECT_0 => Ok(()),
-            WAIT_TIMEOUT => Err(ForgeError::new(ErrorKind::Busy, "Hourwood did not close, so the update did not start")
+            WAIT_TIMEOUT => Err(ForgeError::new(ErrorKind::Busy, "Hourgate did not close, so the update did not start")
                 .during(Operation::Update)),
-            _ => Err(ForgeError::io("Cannot wait for Hourwood to close", std::io::Error::last_os_error())),
+            _ => Err(ForgeError::io("Cannot wait for Hourgate to close", std::io::Error::last_os_error())),
         }
     }
 
@@ -708,7 +708,7 @@ mod platform {
         let started = Instant::now();
         while Path::new(&format!("/proc/{pid}")).exists() {
             if started.elapsed() > timeout {
-                return Err(ForgeError::new(ErrorKind::Busy, "Hourwood did not close, so the update did not start")
+                return Err(ForgeError::new(ErrorKind::Busy, "Hourgate did not close, so the update did not start")
                     .during(Operation::Update));
             }
             std::thread::sleep(Duration::from_millis(100));

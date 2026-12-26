@@ -30,7 +30,7 @@ const ALLOWLIST: &[(&str, &str)] = &[
     ("TriAevum.AppImage", "probe fixture"),
     ("TriAevum", "name of the original project, the same in every language"),
     ("TriAevum.android.json", "file name"),
-    ("Hourwood-backup-{stamp}.zip", "file name"),
+    ("{}-backup-{stamp}.zip", "file name"),
     ("Hourwood-backup-20261020-1842.zip", "probe fixture"),
     ("2026-10-20T18:42:07Z", "probe fixture"),
 ];

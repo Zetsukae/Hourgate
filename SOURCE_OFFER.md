@@ -1,6 +1,6 @@
 # Corresponding source
 
-Every Hourwood binary release must include the exact corresponding source used
+Every Hourgate binary release must include the exact corresponding source used
 to build it under `source/`, together with its source commit and dependency
 identities in `release-manifest.json`. Build and installation instructions must
 be sufficient to recreate the distributed runtime and Forge binaries without
@@ -21,10 +21,10 @@ generic module and their verification tests. Developer title rebuilding is
 documented in `docs/TRIAEVUM_PRECOMPILED_RELEASE.md`; users never perform it.
 
 Public releases and their matching source archives are published at
-https://github.com/Zetsukae/Hourwood/releases. Source is supplied directly
+https://github.com/Zetsukae/Hourgate/releases. Source is supplied directly
 inside every binary package under `source/`; no separate request is required.
-The public source repository is https://github.com/Zetsukae/Hourwood.
-Hourwood is a modified version of https://github.com/coccofresco/TriAevum.
+The public source repository is https://github.com/Zetsukae/Hourgate.
+Hourgate, with Hourwood and Hourfall, is a modified version of https://github.com/coccofresco/TriAevum.
 
 The public repository starts from a policy-filtered source snapshot rather than
 the private development history. `SOURCE_ARCHIVE_MANIFEST.json` records the

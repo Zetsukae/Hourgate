@@ -16,11 +16,11 @@ path = "src/main.rs"
 title-mm3d = ["forge-core/title-mm3d"]
 
 [dependencies]
+forge-catalog = { path = "../forge-catalog" }
 forge-core = { path = "../forge-core" }
 forge-native = { path = "../forge-native" }
 serde_json.workspace = true
 clap.workspace = true
 
 [dev-dependencies]
-forge-catalog = { path = "../forge-catalog" }
 tempfile.workspace = true

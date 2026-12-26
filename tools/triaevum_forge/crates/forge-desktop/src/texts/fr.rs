@@ -9,8 +9,8 @@ pub fn text(msg: &Msg) -> Option<String> {
     use Msg::*;
     #[allow(unreachable_patterns)]
     let fixed = match *msg {
-        WindowTitle => return Some(format!("{}", super::TITLE_NAME)),
-        DialogTitle => "Hourwood",
+        WindowTitle => return Some(format!("{}", super::LAUNCHER_NAME)),
+        DialogTitle => "Hourgate",
         NavHome => "Accueil",
         NavEnhancements => "Graphismes et mods",
         NavData => "Sauvegardes",
@@ -22,7 +22,7 @@ pub fn text(msg: &Msg) -> Option<String> {
         Browse => "Parcourir...",
         UseExtracted => "Utiliser plutôt un dossier de fichiers extraits...",
         WhatForgeNeeds => "Quel fichier me faut-il ?",
-        Subtitle => "Une copie du jeu Nintendo 3DS faite à partir de votre propre cartouche, au format .3ds ou .cci. Elle doit être déchiffrée : Hourwood ne peut pas le faire pour vous. Le jeu n'est jamais fourni ni téléchargé. Si vous avez déjà extrait le jeu, vous pouvez aussi choisir le dossier contenant code.bin, exheader.bin et romfs.bin.",
+        Subtitle => "Une copie du jeu Nintendo 3DS faite à partir de votre propre cartouche, au format .3ds ou .cci. Elle doit être déchiffrée : Hourgate ne peut pas le faire pour vous. Le jeu n'est jamais fourni ni téléchargé. Si vous avez déjà extrait le jeu, vous pouvez aussi choisir le dossier contenant code.bin, exheader.bin et romfs.bin.",
         PreparingHeading => "Installation du jeu",
         PreparingElapsed { minutes, seconds } => return Some(format!("Temps écoulé : {minutes}:{seconds:02}")),
         ProgressCount { done, total } => return Some(format!("{done} sur {total}")),
@@ -85,12 +85,12 @@ pub fn text(msg: &Msg) -> Option<String> {
         PickUpdateZipTitle => "Choisissez le ZIP Hourwood téléchargé",
         CheckingUpdatePackage => "Vérification du paquet de mise à jour...",
         ZipPreviewHeading { version } => return Some(format!("Mettre à jour vers {version} ?")),
-        ZipPreviewBody { installed, version } => return Some(format!("Les fichiers du programme Hourwood de cette installation sont remplacés ({installed} devient {version}). Vos sauvegardes, paramètres, états de sauvegarde, mods et téléchargements sont conservés. Hourwood se ferme pendant la mise à jour et se rouvre quand elle est terminée.")),
+        ZipPreviewBody { installed, version } => return Some(format!("Les fichiers du programme Hourwood de cette installation sont remplacés ({installed} devient {version}). Vos sauvegardes, paramètres, états de sauvegarde, mods et téléchargements sont conservés. Hourgate se ferme pendant la mise à jour et se rouvre quand elle est terminée.")),
         ZipSigned { key } => return Some(format!("Signé par l'éditeur de Hourwood (clé {key}).")),
         ZipUnsigned => "Attention : ce paquet n'est pas signé par l'éditeur de Hourwood. Il n'est accepté que parce que l'exception pour développeurs est active.",
         ZipLocallyModified { list } => return Some(format!("Ces fichiers du paquet ont été modifiés sur cet ordinateur et sont remplacés : {list}")),
         ButtonUpdateNow => "Mettre à jour",
-        UpdateHandingOff => "Mise à jour en cours : Hourwood se ferme maintenant et se rouvre quand la mise à jour est terminée.",
+        UpdateHandingOff => "Mise à jour en cours : Hourgate se ferme maintenant et se rouvre quand la mise à jour est terminée.",
         UpdateRolledBack { error } => return Some(format!("La mise à jour n'a pas abouti, la version précédente a donc été restaurée. Vos sauvegardes et paramètres ont été conservés.\n\n{error}")),
         UpdateRefused { error } => return Some(format!("La mise à jour n'a pas démarré ; rien n'a été modifié.\n\n{error}")),
         UpdateRecoveryNeeded { error } => return Some(format!("La mise à jour interrompue n'a pas pu être annulée automatiquement. Choisissez « Réparer » pour réessayer ; « Jouer » reste bloqué jusque-là.\n\n{error}")),
@@ -168,7 +168,7 @@ pub fn text(msg: &Msg) -> Option<String> {
         Starting => "Démarrage de la préparation du jeu...",
         DownloadingHdFirst => "Téléchargement des textures HD avant la préparation du jeu...",
         DownloadingModFirst => "Téléchargement du mod activé avant la préparation du jeu...",
-        ReadyDialog => return Some(format!("Le jeu est prêt. Vous pouvez lancer {} maintenant.", super::TITLE_NAME)),
+        ReadyDialog => return Some(format!("Le jeu est prêt. Vous pouvez lancer {} maintenant.", super::title_name())),
         CloseWhileBusy => "Le jeu est encore en cours d'installation. Fermer quand même ?",
         ConfirmCancel => "Arrêter l'installation ? Ce qui était déjà installé fonctionne toujours.",
         EnhancementsBody => "Cochez ce que vous voulez, puis « Appliquer les modifications ». Le jeu fonctionne aussi sans.",
@@ -176,11 +176,11 @@ pub fn text(msg: &Msg) -> Option<String> {
         HdDescription { title, version, author, credits, license } => {
             return Some(format!(
                 "{title} {version} par {author} (crédits : {credits}) : textures HD pour le HUD, les menus et \
-                 TopScreen, dans la langue de jeu choisie ici ou en jeu. Sous licence {license} : Hourwood ne le \
-                 distribue pas. Hourwood télécharge l'archive originale de l'auteur depuis GameBanana, la vérifie et la \
+                 TopScreen, dans la langue de jeu choisie ici ou en jeu. Sous licence {license} : Hourgate ne le \
+                 distribue pas. Hourgate télécharge l'archive originale de l'auteur depuis GameBanana, la vérifie et la \
                  conserve dans votre dossier de données privé. Si le téléchargement ne fonctionne pas, téléchargez \
                  le zip depuis la page du mod et sélectionnez-le ici. Merci à RLG (M-1) pour SingleScreen, le mod \
-                 sur lequel repose le TopScreen de Hourwood."
+                 sur lequel repose le TopScreen de Hourgate."
             ))
         }
         HdDownload => "Télécharger maintenant",
@@ -200,7 +200,7 @@ pub fn text(msg: &Msg) -> Option<String> {
         ModDescription { title, version, author, testing, tools, license } => {
             return Some(format!(
                 "{title} {version} par {author} : modèles plus fidèles pour Link et ses objets. Tests : {testing}. \
-                 Outils : {tools}. Sous licence {license} : Hourwood ne le distribue pas. Hourwood télécharge l'archive \
+                 Outils : {tools}. Sous licence {license} : Hourgate ne le distribue pas. Hourgate télécharge l'archive \
                  originale de l'auteur depuis GameBanana, la vérifie et l'applique uniquement à vos données de jeu \
                  locales. Si le téléchargement ne fonctionne pas, téléchargez l'archive depuis la page du mod et \
                  sélectionnez-la ici."
@@ -244,7 +244,7 @@ pub fn text(msg: &Msg) -> Option<String> {
         ModReadyReinstall { title } => return Some(format!("{title} est prêt. Cliquez sur « Appliquer les modifications » pour l'utiliser.")),
         HdArchiveApplied => "Archive de textures HD prête. Elle est appliquée par cette installation.",
         DownloadsFolderNote => {
-            "Hourwood conserve dans ce dossier les archives qu'il télécharge, ainsi qu'une copie vérifiée de chaque \
+            "Hourgate conserve dans ce dossier les archives qu'il télécharge, ainsi qu'une copie vérifiée de chaque \
              archive que vous sélectionnez. Sans réseau, téléchargez l'archive depuis la page du mod sur n'importe \
              quel appareil et sélectionnez-la avec les boutons ci-dessus."
         }
@@ -267,7 +267,7 @@ pub fn text(msg: &Msg) -> Option<String> {
         FilterModArchive => "Archive de mod",
         DataBody => "Protégez vos sauvegardes, ou remettez-les en place.",
         DataFolder => "Dossier de données",
-        ForgeLog => "Journal de Hourwood",
+        ForgeLog => "Journal de Hourgate",
         DataYourFiles => "Où sont vos fichiers",
         DataEntryLabel { name } => {
             return Some(
@@ -299,7 +299,7 @@ pub fn text(msg: &Msg) -> Option<String> {
                     "renderer_cache" => "Cache du moteur de rendu",
                     "translator_cache" => "Cache du traducteur",
                     "game_logs" => "Journaux du jeu",
-                    "forge_logs" => "Journaux de Hourwood",
+                    "forge_logs" => "Journaux de Hourgate",
                     "crash_dumps" => "Rapports de plantage",
                     "android_diagnostics" => "Rapports de démarrage",
                     "texture_load_legacy" => "Pack de textures dans le dossier d'Azahar",
@@ -337,14 +337,14 @@ pub fn text(msg: &Msg) -> Option<String> {
                          sauvegarde ne les inclut que si vous le choisissez."
                     }
                     "generated" => {
-                        "Créé par Hourwood à partir de votre ROM. Jamais inclus dans une copie de sauvegarde : Hourwood le \
+                        "Créé par Hourgate à partir de votre ROM. Jamais inclus dans une copie de sauvegarde : Hourgate le \
                          recrée à partir de votre ROM, et il ne doit pas être partagé."
                     }
                     "logs" => {
                         "Journaux et rapports de plantage pour le dépannage. Jamais inclus dans une copie de \
                          sauvegarde ; « Diagnostic » les utilise."
                     }
-                    _ => "Fichiers utilisés par Hourwood.",
+                    _ => "Fichiers utilisés par Hourgate.",
                 }
                 .to_string(),
             )
@@ -378,9 +378,9 @@ pub fn text(msg: &Msg) -> Option<String> {
             ))
         }
         BackupOptionalHeading => "Inclure aussi (non sélectionné par défaut) :",
-        BackupExcludedNote => "Non inclus : le jeu lui-même, les caches et les journaux. Hourwood les recrée si besoin.",
+        BackupExcludedNote => "Non inclus : le jeu lui-même, les caches et les journaux. Hourgate les recrée si besoin.",
         BackupDone { path, size } => return Some(format!("Copie de sauvegarde enregistrée ({size}) : {path}")),
-        FilterBackup => "Copie de sauvegarde Hourwood",
+        FilterBackup => "Copie de sauvegarde Hourgate",
         SaveBackupTitle => "Enregistrer la copie de sauvegarde",
         OpenBackupTitle => "Choisir une copie de sauvegarde à restaurer",
         RestoreHeading { created, platform } => {
@@ -414,8 +414,8 @@ pub fn text(msg: &Msg) -> Option<String> {
         RestoreSkipped { labels } => return Some(format!("Non restauré ici : {labels}")),
         RestoreSnapshotNote { path } => {
             return Some(format!(
-                "Avant toute modification, Hourwood copie chaque fichier qu'il remplace ou supprime dans un dossier de \
-                 restauration dans {path}. Si la restauration est interrompue, Hourwood remet vos fichiers précédents \
+                "Avant toute modification, Hourgate copie chaque fichier qu'il remplace ou supprime dans un dossier de \
+                 restauration dans {path}. Si la restauration est interrompue, Hourgate remet vos fichiers précédents \
                  en place avant que vous puissiez jouer."
             ))
         }
@@ -456,7 +456,7 @@ pub fn text(msg: &Msg) -> Option<String> {
         }
         UninstallMacApp { path } => {
             return Some(format!(
-                "Sauvegardez d'abord vos fichiers. Placez ensuite Hourwood.app dans la Corbeille et, si vous ne voulez \n                 plus vos sauvegardes, supprimez ce dossier : {path}"
+                "Sauvegardez d'abord vos fichiers. Placez ensuite Hourgate.app dans la Corbeille et, si vous ne voulez \n                 plus vos sauvegardes, supprimez ce dossier : {path}"
             ))
         }
         UninstallAndroid { path } => {
@@ -466,10 +466,10 @@ pub fn text(msg: &Msg) -> Option<String> {
             ))
         }
         UninstallExternal => {
-            "Ces dossiers vous appartiennent, en dehors de l'installation ; Hourwood ne les supprime jamais :"
+            "Ces dossiers vous appartiennent, en dehors de l'installation ; Hourgate ne les supprime jamais :"
         }
         UninstallKeep => {
-            "Si vous risquez de réinstaller, conservez vos mods et téléchargements : Hourwood n'aura alors pas besoin de \
+            "Si vous risquez de réinstaller, conservez vos mods et téléchargements : Hourgate n'aura alors pas besoin de \
              les télécharger à nouveau."
         }
         PlatformName { code } => {
@@ -527,15 +527,15 @@ pub fn text(msg: &Msg) -> Option<String> {
         BundleFailed { error } => return Some(format!("L'archive d'assistance n'a pas pu être enregistrée : {error}")),
         SteamDeckHeading => "Steam Deck et manettes",
         SteamDeckBody => {
-            "Hourwood fonctionne sans souris : Tab et Maj+Tab passent d'une commande à l'autre, Entrée active celle qui \
+            "Hourgate fonctionne sans souris : Tab et Maj+Tab passent d'une commande à l'autre, Entrée active celle qui \
              est en surbrillance et Échap ferme une boîte de dialogue. Sur Steam Deck, préparez le jeu en mode \
              Bureau, puis ajoutez l'AppImage à Steam comme jeu non-Steam (sans Proton). Dans ses paramètres de \
              manette, choisissez le modèle Steam Input « Gamepad with Mouse Trackpad » (manette avec pavé tactile \
              en souris) : les sticks et les boutons restent une manette pour le jeu, et le pavé tactile droit \
-             déplace le pointeur et clique, si bien que Hourwood s'utilise aussi en mode Jeu."
+             déplace le pointeur et clique, si bien que Hourgate s'utilise aussi en mode Jeu."
         }
         Version { version } => return Some(format!("Version {version}")),
-        AboutBody => return Some(format!("{} fait tourner votre propre copie du jeu sur votre ordinateur. C'est un logiciel libre (licence publique générale GNU, version 3 ou ultérieure) sans aucun fichier du jeu.", super::TITLE_NAME)),
+        AboutBody => return Some(format!("{} fait tourner votre propre copie du jeu sur votre ordinateur. C'est un logiciel libre (licence publique générale GNU, version 3 ou ultérieure) sans aucun fichier du jeu.", super::title_name())),
         AboutCredits => "Hourwood est une version modifiée de TriAevum, de coccofresco et de ses contributeurs ; l'essentiel de ce qui fait tourner le jeu est leur travail. L'interface, la caméra, les commandes, ce lanceur et de nombreuses corrections sont propres à Hourwood. Merci à RLG (M-1), dont SingleScreen a montré la voie vers l'écran unique, et à chubbycubby pour les images d'interface HD que vous pouvez ajouter.",
         SupportedRevisions => "Jeux compatibles",
         NoSupportedRevisions => "Ce paquet n'indique aucune révision du jeu prise en charge.",
@@ -607,7 +607,7 @@ pub fn text(msg: &Msg) -> Option<String> {
             return Some(format!("Améliorations appliquées. {kept}"));
         }
         ForgeLanguageNotSaved { error } => {
-            return Some(format!("Impossible d'enregistrer la langue de Hourwood : {error}"))
+            return Some(format!("Impossible d'enregistrer la langue de Hourgate : {error}"))
         }
         Size { value, power } => {
             let unit = match power {
@@ -621,7 +621,7 @@ pub fn text(msg: &Msg) -> Option<String> {
         }
         GuiFailed { error } => {
             return Some(format!(
-                "Échec de l'interface graphique de Hourwood : {error}\n\nL'outil en ligne de commande \
+                "Échec de l'interface graphique de Hourgate : {error}\n\nL'outil en ligne de commande \
                  triaevum-forge peut toujours préparer des jeux."
             ))
         }

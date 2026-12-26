@@ -38,14 +38,17 @@ use crate::pages::Page;
 use crate::recognition::{heading, Card, RecognizedRom};
 use crate::window::{parse_work_area, SimulatedDisplay, MIN_SIZE};
 
-const USAGE: &str = "Usage: HourwoodLauncher --gui-smoke --output PATH [--rom PATH] [--timeout SEC] [--work-area WxH] \
-     [--pixels-per-point SCALE] [--screenshot PATH] [--screenshots DIR] [--language CODE]";
+const USAGE: &str = "Usage: Hourgate --gui-smoke --output PATH [--rom PATH] [--timeout SEC] [--work-area WxH] \
+     [--pixels-per-point SCALE] [--screenshot PATH] [--screenshots DIR] [--language CODE] \
+     [--other-game]";
 
 #[derive(Clone, Debug, Default)]
 pub struct ProbeOptions {
     pub output: PathBuf,
     pub rom: Option<PathBuf>,
     pub timeout: f64,
+    /// Only clicks to the other game and back (both packages, no synthetic state).
+    pub other_game: bool,
     pub display: SimulatedDisplay,
     pub screenshot: Option<PathBuf>,
     pub screenshots: Option<PathBuf>,
@@ -64,6 +67,7 @@ pub fn parse(arguments: &[String]) -> Result<ProbeOptions, String> {
             "--screenshot" => options.screenshot = Some(PathBuf::from(value()?)),
             "--screenshots" => options.screenshots = Some(PathBuf::from(value()?)),
             "--language" => options.language = Some(value()?),
+            "--other-game" => options.other_game = true,
             "--timeout" => {
                 options.timeout = value()?.parse().map_err(|_| "--timeout needs a number of seconds".to_string())?
             }
@@ -93,7 +97,7 @@ pub fn main(arguments: &[String]) -> i32 {
     };
     let result = Arc::new(Mutex::new(None));
     let probe = Box::new(Probe::new(options.clone(), Arc::clone(&result)));
-    let outcome = crate::app::run_window(None, None, Some(probe), options.display, None);
+    let outcome = crate::app::run_window(None, None, Some(probe), options.display);
     let recorded = result.lock().unwrap_or_else(|poison| poison.into_inner()).take();
     let report = recorded.unwrap_or_else(|| {
         let error = outcome.err().unwrap_or_else(|| "The window closed before the probe finished".to_string());
@@ -304,6 +308,9 @@ enum Step {
     Hovered { screen: &'static str, index: usize },
     TrackInput(u8),
     Keyboard(KeyStep),
+    /// Clicks the button of the other game, then expects its title.
+    OtherGame,
+    OtherGameShown(&'static str),
     Finish,
 }
 
@@ -417,6 +424,16 @@ impl Probe {
 
     /// The screens and checks of a run without `--rom`.
     fn plan(&mut self) {
+        if self.options.other_game {
+            for name in ["other_game", "back_again"] {
+                self.steps.extend([Step::OtherGame, Step::Wait(90)]);
+                if let Some(directory) = &self.options.screenshots {
+                    self.steps.push_back(Step::Screenshot(directory.join(format!("{name}.ppm"))));
+                }
+            }
+            self.steps.push_back(Step::Finish);
+            return;
+        }
         for screen in SCREENS {
             self.steps.push_back(Step::Apply(screen));
             self.steps.push_back(Step::Wait(4));
@@ -607,6 +624,30 @@ impl Probe {
             }
             Step::TrackInput(stage) => self.track_input(stage, app),
             Step::Keyboard(stage) => self.keyboard(stage, app, context),
+            Step::OtherGame => match (Self::widget(app, "game_other").map(|widget| widget.rect), &app.neighbour) {
+                (Some(rect), Some(neighbour)) => {
+                    let pos = rect.center();
+                    let button = |pressed| egui::Event::PointerButton {
+                        pos,
+                        button: egui::PointerButton::Primary,
+                        pressed,
+                        modifiers: Modifiers::NONE,
+                    };
+                    self.pending.extend([egui::Event::PointerMoved(pos), button(true), button(false)]);
+                    self.wait = 3;
+                    self.steps.push_front(Step::OtherGameShown(neighbour.title.id));
+                }
+                _ => self.passed = false,
+            },
+            Step::OtherGameShown(id) => {
+                let shown = app.installation.root.join(forge_catalog::title::active().packaged_recipes).is_file()
+                    && forge_catalog::title::active().id == id;
+                self.passed &= shown;
+                let entry = self.report.entry("games_shown").or_insert_with(|| json!([]));
+                if let Value::Array(list) = entry {
+                    list.push(json!({"game": id, "shown": shown}));
+                }
+            }
             Step::Finish => self.finish(app, context),
         }
     }

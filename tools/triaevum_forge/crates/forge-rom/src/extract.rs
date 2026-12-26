@@ -148,7 +148,7 @@ pub fn extract_decrypted_rom(
     if require_rom_suffix && !is_supported_rom_path(&source) {
         return Err(ForgeError::new(
             ErrorKind::UnsupportedFormat,
-            "Hourwood accepts decrypted ROMs with .3ds or .cci extension",
+            "Hourgate accepts decrypted ROMs with .3ds or .cci extension",
         ));
     }
 

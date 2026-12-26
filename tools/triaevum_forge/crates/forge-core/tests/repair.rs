@@ -111,7 +111,7 @@ fn missing_assets_and_preparation_caches_are_rebuilt() {
     std::fs::remove_dir_all(&water).unwrap();
     // The interior-sun cache is invalid too: its receipt no longer proves it
     // (only a title with an offline interior sun has one).
-    let interior_sun = forge_catalog::title::ACTIVE.offline_interior_sun;
+    let interior_sun = forge_catalog::title::active().offline_interior_sun;
     let shells = data.join("cache/renderer/shadow-shells");
     if interior_sun {
         std::fs::remove_dir_all(&shells).unwrap();

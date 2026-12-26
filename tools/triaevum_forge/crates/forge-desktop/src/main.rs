@@ -37,8 +37,6 @@ fn main() -> ExitCode {
     let arguments: Vec<String> = std::env::args().skip(1).collect();
     let code = match arguments.first().map(String::as_str) {
         None => app::run(None, None),
-        // From the other game's launcher, in its place.
-        Some(games::AT) => app::run_at(arguments.get(1).and_then(|place| games::parse_place(place))),
         Some("--update-result") => app::run(None, None),
         Some("--update-target") => update_target(&arguments[1..]),
         Some("--play") => launch::play(&arguments[1..]),
@@ -46,10 +44,10 @@ fn main() -> ExitCode {
         Some(_) => {
             // The command line interface is the separate triaevum-forge tool.
             eprintln!(
-                "Usage: HourwoodLauncher [--play [--forge] | --update-target FOLDER | --gui-smoke --output PATH \
+                "Usage: Hourgate [--play [--forge] | --update-target FOLDER | --gui-smoke --output PATH \
                  [--work-area WxH]]"
             );
-            eprintln!("Hourwood commands are run with triaevum-forge.");
+            eprintln!("Hourgate commands are run with triaevum-forge.");
             2
         }
     };
@@ -60,7 +58,7 @@ fn main() -> ExitCode {
 /// this executable's package as the update.
 fn update_target(arguments: &[String]) -> i32 {
     let [target] = arguments else {
-        eprintln!("Usage: HourwoodLauncher --update-target <folder of the installation to update>");
+        eprintln!("Usage: Hourgate --update-target <folder of the installation to update>");
         return 2;
     };
     let installation = match installation::Installation::at(std::path::Path::new(target)) {

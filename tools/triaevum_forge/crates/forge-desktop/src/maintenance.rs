@@ -528,7 +528,7 @@ mod tests {
         assert!(preview.contains("(key 0123456789abcdef)"), "{preview}");
         assert!(preview.ends_with("changed on this computer and are replaced: docs/shared.md"), "{preview}");
         let unsigned = json!({"version": "0.8.1", "authenticity": {"status": "unsigned_developer_override"}});
-        assert!(preview_text(&unsigned, &texts).contains(&format!("not signed by the {} publisher", crate::texts::TITLE_NAME)));
+        assert!(preview_text(&unsigned, &texts).contains(&format!("not signed by the {} publisher", crate::texts::title_name())));
 
         let updated = json!({"status": "updated", "version": "0.8.1", "config_changes": []});
         assert_eq!(
@@ -541,7 +541,7 @@ mod tests {
         assert_eq!(kind, DialogKind::Error);
         assert!(message.starts_with("The update did not finish, so the previous version was restored."));
         assert!(message.ends_with("could not bind your prepared game"));
-        let refused = json!({"status": "refused", "error": "Close Hourwood before updating"});
+        let refused = json!({"status": "refused", "error": "Close Hourgate before updating"});
         assert!(result_message(&refused, &texts).1.starts_with("The update did not start; nothing was changed."));
         let Event::MaintenanceDone { message, .. } = outcome(
             Kind::RecoverUpdate,

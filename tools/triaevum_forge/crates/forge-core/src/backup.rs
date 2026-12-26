@@ -658,14 +658,14 @@ fn parse_manifest(bytes: &[u8], expected_game: &str, supported_recipes: Option<&
     let manifest = forge_base::legacy_json::load_object(bytes)
         .map_err(|error| damaged(format!("The backup manifest is not readable: {error}")))?;
     if manifest.get("format").and_then(Value::as_str) != Some(FORMAT) {
-        return Err(not_a_backup("This file is not a Hourwood backup"));
+        return Err(not_a_backup("This file is not a Hourgate backup"));
     }
     match manifest.get("schema").and_then(Value::as_u64) {
         Some(SCHEMA) => {}
         Some(schema) if schema > SCHEMA => {
             return Err(refused(
                 ErrorKind::UnsupportedFormat,
-                format!("This backup was made by a newer Hourwood (schema {schema})"),
+                format!("This backup was made by a newer Hourgate (schema {schema})"),
             )
             .because(Reason::NewerSchema))
         }
@@ -820,7 +820,7 @@ pub fn open_backup_for_game(
         }
     }
     if !names.contains(MANIFEST) {
-        return Err(not_a_backup("This file is not a Hourwood backup (no manifest)"));
+        return Err(not_a_backup("This file is not a Hourgate backup (no manifest)"));
     }
     let mut bytes = Vec::new();
     {

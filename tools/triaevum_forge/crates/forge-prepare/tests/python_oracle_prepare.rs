@@ -524,7 +524,7 @@ fn legacy_folders_are_reused_by_both() {
     index["inputs"]["code"]["path"] = json!("elsewhere");
     std::fs::write(&index_path, pretty_file_bytes(&index)).unwrap();
     let expected = oracle(&python, &root, case.python_request());
-    assert!(expected.as_ref().unwrap_err().starts_with("existing Hourwood output does not match inputs"));
+    assert!(expected.as_ref().unwrap_err().starts_with("existing Hourgate output does not match inputs"));
     assert_eq!(case.rust(), expected);
 }
 

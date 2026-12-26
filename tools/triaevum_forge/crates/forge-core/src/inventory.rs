@@ -85,7 +85,7 @@ pub const REQUEST_FORMAT: &str = "triaevum_forge_inventory_v1";
 /// (`forge_catalog::platform::launch_profile_name`).
 fn desktop_launch_profile() -> String {
     layout::host_platform()
-        .map(|platform| forge_catalog::platform::launch_profile_name(platform.installed_runtime))
+        .map(|platform| forge_catalog::platform::launch_profile_name(platform.installed_runtime()))
         .unwrap_or_else(|_| forge_catalog::platform::LEGACY_LAUNCH_PROFILE.to_owned())
 }
 const DESKTOP_CONFIG: &str = "TriAevum.json";

@@ -33,12 +33,8 @@ def wingmat(n,o):
 def orb(n,o):
     l=n.nodes.new('ShaderNodeLayerWeight'); l.inputs[0].default_value=.5; p=n.nodes.new('ShaderNodeBsdfPrincipled'); c=ramp(n,l.outputs['Facing'],[(0,lin('fff6d0')),(.22,lin('ffe48a')),(.5,lin('fbb235')),(.8,lin('d56a12')),(1,lin('8a3208'))])
     n.links.new(c,p.inputs['Base Color']); n.links.new(c,p.inputs['Emission Color']); p.inputs['Emission Strength'].default_value=.62; p.inputs['Roughness'].default_value=.1; p.inputs['Coat Weight'].default_value=1; n.links.new(p.outputs[0],o.inputs[0])
-GOLD=mat('gold',gold); BARK=mat('bark',enamel([(.25,lin('0a3a30')),(.40,lin('12705a')),(.53,lin('24a57a')),(.66,lin('74d69a')),(.8,lin('d2f5b8'))],3.4))
+GOLD=mat('gold',gold); BARK=mat('bark',enamel([(.25,lin('08183c')),(.40,lin('123a7c')),(.53,lin('2468b4')),(.66,lin('5aa4dc')),(.8,lin('c4e8f4'))],3.4))
 NIGHT=mat('night',enamel([(.3,lin('070b22')),(.5,lin('121c48')),(.68,lin('27397e')),(.85,lin('4a63b4'))],2.2,.6,.10,0)); WING=mat('wing',wingmat); ORB=mat('orb',orb)
-def silver(n,o):
-    p=n.nodes.new('ShaderNodeBsdfPrincipled'); n.links.new(ramp(n,noise(n,9,8,.7),[(.28,lin('6f7a86')),(.5,lin('b9c3cc')),(.7,lin('f2f6f8'))]),p.inputs['Base Color']); p.inputs['Metallic'].default_value=1; p.inputs['Roughness'].default_value=.3
-    n.links.new(bump(n,noise(n,55,6,.7),.35),p.inputs['Normal']); n.links.new(p.outputs[0],o.inputs[0])
-WIREGOLD=GOLD; GOLD=mat('silver',silver); BARK=mat('wood',enamel([(.25,lin('2c160c')),(.40,lin('5a2f18')),(.53,lin('8a5028')),(.66,lin('b67c44')),(.8,lin('e0b878'))],3.4))
 # ---- geometry: a strip along a path, domed, with golden wire on its edges
 objs=[]; 
 def add(ob,m,parent=None):
@@ -55,10 +51,9 @@ def strip(path,half,dome,z,m,par=None,cols=17):
     me=bpy.data.meshes.new('s'); me.from_pydata(V,[],F); at=me.attributes.new('along','FLOAT','POINT'); at.data.foreach_set('value',al)
     for f in me.polygons: f.use_smooth=True
     add(bpy.data.objects.new('s',me),m,par); return L,Rr
-def wire(pts,r,m=None,par=None,cyc=False,flat=1):
+def wire(pts,r,m=GOLD,par=None,cyc=False,flat=1):
     c=bpy.data.curves.new('w','CURVE'); c.dimensions='3D'; c.bevel_depth=1; c.bevel_resolution=5; s=c.splines.new('POLY'); s.points.add(len(pts)-1)
     for i,(k,p) in enumerate(zip(s.points,pts)): k.co=(*p,1); k.radius=r(i/(len(pts)-1)) if callable(r) else r
-    m=m or GOLD
     s.use_cyclic_u=cyc; s.use_smooth=True; return add(bpy.data.objects.new('w',c),m,par)
 def bez(p0,p1,p2,p3,n=40): return [Vector(p0)*(1-t)**3+3*Vector(p1)*(1-t)**2*t+3*Vector(p2)*(1-t)*t*t+Vector(p3)*t**3 for t in[i/(n-1) for i in range(n)]]
 def framed(path,half,dome,z,m,rim,par=None):
@@ -84,46 +79,79 @@ for sd in (1,-1):
         for i in range(40):
             b=2*math.pi*i/40; t=.425+.052*w*math.cos(b); vv=.12+.40*w*math.sin(b); j=int(t*79); p=P[j].lerp(P[j+1],t*79-j); d=(P[j+1]-P[j]).normalized(); q=p+Vector((-d.y,d.x))*sd*half(t)*vv; L.append((q.x,q.y,ZZ+.075*(1-vv*vv)+.002))
         wire(L,.0115,cyc=True)
-GOLD=WIREGOLD
-# ---- the fairy: a blue light with pale, thin wings
-def light(n,o):
-    l=n.nodes.new('ShaderNodeLayerWeight'); l.inputs[0].default_value=.5; e=n.nodes.new('ShaderNodeEmission'); n.links.new(ramp(n,l.outputs['Facing'],[(0,lin('f4ffff')),(.22,lin('c9fbff')),(.45,lin('7fe9ff')),(.72,lin('2fb6fb')),(1,lin('1580ec'))]),e.inputs[0]); e.inputs[1].default_value=1.; n.links.new(e.outputs[0],o.inputs[0])
+# ---- the sword of time, asleep in its stone
+def steel(n,o):
+    # bright and cold: each side of the ridge takes another part of the light
+    a=n.nodes.new('ShaderNodeAttribute'); a.attribute_name='side'; c=ramp(n,a.outputs['Fac'],[(0,lin('f4f8ff')),(.24,lin('dfe8f8')),(.27,lin('a9bbde')),(.49,lin('c3d0ea')),(.51,lin('8398c6')),(.73,lin('6c82b4')),(.76,lin('c2d2ee')),(1,lin('eef4ff'))])
+    p=n.nodes.new('ShaderNodeBsdfPrincipled'); n.links.new(c,p.inputs['Base Color']); n.links.new(c,p.inputs['Emission Color']); p.inputs['Emission Strength'].default_value=.34; p.inputs['Metallic'].default_value=.35; p.inputs['Roughness'].default_value=.24; n.links.new(p.outputs[0],o.inputs[0])
+def smooth(stops,scale=4,rough=.32,em=.12,met=0):
+    def f(n,o):
+        p=n.nodes.new('ShaderNodeBsdfPrincipled'); c=ramp(n,noise(n,scale,4,.5),stops); n.links.new(c,p.inputs['Base Color']); n.links.new(c,p.inputs['Emission Color']); p.inputs['Emission Strength'].default_value=em; p.inputs['Roughness'].default_value=rough; p.inputs['Metallic'].default_value=met; p.inputs['Coat Weight'].default_value=.35; n.links.new(p.outputs[0],o.inputs[0])
+    return f
+def stone(n,o):
+    p=n.nodes.new('ShaderNodeBsdfPrincipled'); n.links.new(ramp(n,noise(n,5,10,.72,.4),[(.3,lin('4d5870')),(.5,lin('8390a6')),(.68,lin('b9c3d0')),(.85,lin('e6ebee'))]),p.inputs['Base Color']); p.inputs['Roughness'].default_value=.8; n.links.new(bump(n,noise(n,22,8,.7),.45),p.inputs['Normal']); n.links.new(p.outputs[0],o.inputs[0])
 def halo(n,o):
-    c=n.nodes.new('ShaderNodeTexCoord'); v=n.nodes.new('ShaderNodeVectorMath'); v.operation='LENGTH'; n.links.new(c.outputs['Object'],v.inputs[0]); a=ramp(n,v.outputs['Value'],[(.0,(0,0,0)),(.30,(.0,.0,.0)),(.425,(.80,.80,.80)),(.50,(.50,.50,.50)),(.68,(.15,.15,.15)),(1,(0,0,0))])
-    e=n.nodes.new('ShaderNodeEmission'); e.inputs[0].default_value=(*lin('38b8ff'),1); e.inputs[1].default_value=1.; t=n.nodes.new('ShaderNodeBsdfTransparent'); m=n.nodes.new('ShaderNodeMixShader'); n.links.new(a,m.inputs[0]); n.links.new(t.outputs[0],m.inputs[1]); n.links.new(e.outputs[0],m.inputs[2]); n.links.new(m.outputs[0],o.inputs[0])
-def pale(n,o):
-    # blue where it leaves the light, white further out, a little see-through
-    a=n.nodes.new('ShaderNodeAttribute'); a.attribute_name='along'; c=ramp(n,a.outputs['Fac'],[(0,lin('74cdfa')),(.18,lin('b5dcf6')),(.5,lin('dbe7f6')),(1,lin('f6faff'))]); p=n.nodes.new('ShaderNodeBsdfPrincipled'); n.links.new(c,p.inputs['Base Color']); n.links.new(c,p.inputs['Emission Color']); p.inputs['Emission Strength'].default_value=.16
-    p.inputs['Roughness'].default_value=.38; p.inputs['Sheen Weight'].default_value=.4; n.links.new(bump(n,noise(n,26,6),.10),p.inputs['Normal']); t=n.nodes.new('ShaderNodeBsdfTransparent'); m=n.nodes.new('ShaderNodeMixShader'); m.inputs[0].default_value=1.; n.links.new(t.outputs[0],m.inputs[1]); n.links.new(p.outputs[0],m.inputs[2]); n.links.new(m.outputs[0],o.inputs[0])
-LIGHT=mat('light',light); HALO=mat('halo',halo); PALE=mat('pale',pale); mark=len(objs)
-root=bpy.data.objects.new('fly',None); S.collection.objects.link(root); root.location=(-.08,-.12,.36); root.rotation_euler=(math.radians(-6),math.radians(8),math.radians(-9)); root.scale=(1.0,)*3
-def wing(deg,ln_,w,bend,z,lift,ribs,tip=.62):
-    a=math.radians(deg); u=Vector((math.cos(a),math.sin(a))); q=Vector((-u.y,u.x)); P=bez(u*.19,u*ln_*.42+q*bend*.4,u*ln_*.75+q*bend,u*ln_+q*bend*.55,90)
-    # narrow at the root, widest past the middle, with a soft point
-    half=lambda t:w*(max(0,t)**tip*max(0,1-t)**.78)*2.55+.004
-    e=bpy.data.objects.new('w',None); S.collection.objects.link(e); e.parent=root; e.rotation_euler=Matrix.Rotation(-math.radians(lift),3,Vector((q.x,q.y,0))).to_euler()
-    n=len(P); C=61; V=[];F=[];al=[]
-    for i,p in enumerate(P):
-        t=i/(n-1); d=(P[min(i+1,n-1)]-P[max(i-1,0)]).normalized(); s=Vector((-d.y,d.x)); h=half(t)
-        for j in range(C):
-            v=j/(C-1)*2-1; c=p+s*h*v; r=0.
-            # ribs run from the spine to the edge, each a soft fold in the skin
-            x=(t-.34*abs(v)*(.5/ln_))*ribs; f=x-math.floor(x); r=.017*min(1,h/.07)*(1-abs(f*2-1))**2.2*min(1,abs(v)*5)*(1-abs(v)**6)*(1 if x>0 else 0)
-            spine=.026*math.exp(-(v*h/.013)**2)*(1-t)**.5; edge=.010*math.exp(-((1-abs(v))*h/.012)**2)
-            V.append((c.x,c.y,z+.040*(1-v*v)*min(1,h/.06)+r+spine+edge)); al.append(t)
-    for i in range(n-1): F+=[(i*C+j,(i+1)*C+j,(i+1)*C+j+1,i*C+j+1) for j in range(C-1)]
-    me=bpy.data.meshes.new('wing'); me.from_pydata(V,[],F); at=me.attributes.new('along','FLOAT','POINT'); at.data.foreach_set('value',al)
-    for f in me.polygons: f.use_smooth=True
-    add(bpy.data.objects.new('wing',me),PALE,e)
-wing(118,1.12,.150,.12,.03,8,12,.75); wing(30,1.12,.170,-.13,.03,8,13,.75); wing(-56,.66,.125,-.07,-.02,5,8,.85); wing(205,.60,.115,.07,-.02,5,8,.85)
-def ball(x,y,z,r,par=root,h=2.5):
-    bpy.ops.mesh.primitive_uv_sphere_add(segments=64,ring_count=32,radius=r,location=(x,y,z)); o=bpy.context.object; o.parent=par; o.data.materials.append(LIGHT); objs.append(o); bpy.ops.object.shade_smooth()
-    k=r*h; N_=48; me=bpy.data.meshes.new('h'); me.from_pydata([(0,0,0)]+[(math.cos(2*math.pi*i/N_),math.sin(2*math.pi*i/N_),0) for i in range(N_)],[],[(0,i+1,(i+1)%N_+1) for i in range(N_)]); o=bpy.data.objects.new('h',me); S.collection.objects.link(o); o.parent=par; o.location=(x,y,z+r*1.02 if par is root and r>.1 else z+r*.2); o.scale=(k,k,k); o.data.materials.append(HALO); HAL.append(o)
-HAL=[]; ball(0,0,.10,.235,h=2.35)
-# what it leaves behind in the air
-for x,y,r in ((-.30,-.36,.040),(-.215,-.45,.021),(-.10,-.40,.015),(.05,-.52,.044),(.115,-.62,.022),(-.12,-.60,.028)): ball(x,y,-.02,r)
-glowlamp=bpy.data.lights.new('g','POINT'); glowlamp.energy=5; glowlamp.color=(.25,.68,1); glowlamp.shadow_soft_size=.2; g_=bpy.data.objects.new('g',glowlamp); g_.location=(-.08,-.12,.95); S.collection.objects.link(g_)
-SOFT=[o for o in objs[mark:] if o.data.materials[0]!=LIGHT]; BARE=[o for o in objs[mark:] if o.data.materials[0]==LIGHT]
+    c=n.nodes.new('ShaderNodeTexCoord'); v=n.nodes.new('ShaderNodeVectorMath'); v.operation='LENGTH'; n.links.new(c.outputs['Object'],v.inputs[0]); a=ramp(n,v.outputs['Value'],[(0,(1,)*3),(.20,(.80,)*3),(.42,(.42,)*3),(.70,(.15,)*3),(1,(0,)*3)])
+    e=n.nodes.new('ShaderNodeEmission'); n.links.new(ramp(n,v.outputs['Value'],[(0,lin('fffbe8')),(.26,lin('ffeeb4')),(.46,lin('d9d8c8')),(.68,lin('7fa6e4')),(1,lin('2c55b0'))]),e.inputs[0]); t=n.nodes.new('ShaderNodeBsdfTransparent'); m=n.nodes.new('ShaderNodeMixShader'); n.links.new(a,m.inputs[0]); n.links.new(t.outputs[0],m.inputs[1]); n.links.new(e.outputs[0],m.inputs[2]); n.links.new(m.outputs[0],o.inputs[0])
+STEEL=mat('steel',steel); HILT=mat('hilt',smooth([(.3,lin('231a5e')),(.5,lin('35288a')),(.7,lin('4a3cb0'))])); GROOVE=mat('groove',smooth([(.3,lin('6a5fd0')),(.7,lin('8f86ea'))])); DEEP=mat('deep',smooth([(.3,lin('140e3c')),(.7,lin('1f1656'))])); GEM=mat('gem',smooth([(.3,lin('e8a014')),(.5,lin('ffc832')),(.7,lin('ffe678'))],6,.15,.35)); STONE=mat('stone',stone); SHADE=mat('shade',smooth([(.3,lin('1c2338')),(.7,lin('333d58'))],4,.9,0)); HALO=mat('halo',halo)
+mark=len(objs); IDS=[]
+root=bpy.data.objects.new('sw',None); S.collection.objects.link(root); root.location=(0,0,.34)
+def part(V,F,m,smoothed=True,side=None,idc=None):
+    me=bpy.data.meshes.new('p'); me.from_pydata(V,[],F)
+    if side: at=me.attributes.new('side','FLOAT','POINT'); at.data.foreach_set('value',side)
+    for f in me.polygons: f.use_smooth=smoothed
+    o=add(bpy.data.objects.new('p',me),m,root); IDS.append((o,idc)); return o
+def across(rows,m,prof,cols=33,idc=None,side=False,z=0):
+    """A form given by its left and right edge row by row, its thickness by a profile over the width."""
+    V=[];F=[];sd=[]
+    for (ax,ay),(bx,by),d in rows:
+        for j in range(cols): u=j/(cols-1); V.append((ax+(bx-ax)*u,ay+(by-ay)*u,z+d*prof(u*2-1))); sd.append(u)
+    for i in range(len(rows)-1): F+=[(i*cols+j,(i+1)*cols+j,(i+1)*cols+j+1,i*cols+j+1) for j in range(cols-1)]
+    return part(V,F,m,not side,sd if side else None,idc)
+SL=(.35,.35,.95,1); BL_=(.85,.9,1.,1); GM=(1.,.75,.1,1); GR=(.1,.1,.45,1); ST=(.55,.6,.6,1)
+# the blade: a narrow neck, wide shoulders, then straight down into the stone
+B=[(.44,.070),(.33,.066),(.295,.072),(.215,.128),(.19,.130),(-.505,.112)]; H=[]
+for (y0,w0),(y1,w1) in zip(B,B[1:]):
+    k=max(2,int((y0-y1)/.02)); H+=[(y0+(y1-y0)*i/k,w0+(w1-w0)*i/k) for i in range(k)]
+H.append(B[-1])
+across([((-w,y),(w,y),.075) for y,w in H],STEEL,lambda v:(1-abs(v))*.55+.45*min(1,(1-abs(v))/.5),65,BL_,True)
+# grip: ribbed, a little fuller in the middle; and its cap
+G=[]
+for i in range(141): t=i/140; y=.53+.36*t; w=.052+.020*math.sin(math.pi*min(1,t*1.1))**1.2; G.append(((-w,y),(w,y),.075+.013*abs(math.sin(math.pi*t*7))))
+across(G,HILT,lambda v:math.sqrt(max(0,1-v*v)),33,GR)
+for k in range(1,7):
+    y=.53+.36*k/7; w=.050+.020*math.sin(math.pi*min(1,k/7*1.1))**1.2; wire([(w*math.sin(a),y+.008*math.cos(a),.077*math.cos(a)+.004) for a in [math.pi*(i/20-.5) for i in range(21)]],.0065,DEEP,root); IDS.append((objs[-1],GR))
+P=[(.885,.050),(.905,.082),(.93,.088),(.965,.074),(1.0,.040),(1.022,.004)]; Q=[]
+for (y0,w0),(y1,w1) in zip(P,P[1:]): Q+=[((-(w0+(w1-w0)*i/5),y0+(y1-y0)*i/5),((w0+(w1-w0)*i/5),y0+(y1-y0)*i/5),.05+(w0+(w1-w0)*i/5)*.6) for i in range(5)]
+across(Q,HILT,lambda v:math.sqrt(max(0,1-v*v)),25,GR)
+# the guard: two folded wings, up from the middle, then down past the neck
+for s in (-1,1):
+    C=[Vector((x*s,y)) for x,y in ((0,.49),(.07,.515),(.15,.575),(.235,.610),(.315,.575),(.365,.490),(.395,.385))]; T=[]
+    for i in range(len(C)-1):
+        p0,p1,p2,p3=C[max(0,i-1)],C[i],C[i+1],C[min(len(C)-1,i+2)]
+        for k in range(16): t=k/16; T.append(.5*((2*p1)+(p2-p0)*t+(2*p0-5*p1+4*p2-p3)*t*t+(3*p1-p0-3*p2+p3)*t**3))
+    T.append(C[-1]); n=len(T); W_=lambda t:.056+.040*math.sin(math.pi*min(1,t*.92)**1.5)+.012*t
+    def fr(i,v):
+        d=(T[min(i+1,n-1)]-T[max(i-1,0)]).normalized(); q=Vector((-d.y,d.x))*s; w=W_(i/(n-1)); e=d*(.045*v if i==n-1 else .045*v*max(0,(i/(n-1)-.8)/.2)); return T[i]+q*w*v+e
+    R_=[(tuple(fr(i,-1)),tuple(fr(i,1)),.085-.02*i/n) for i in range(n)]
+    across(R_,HILT,lambda v:max(0,1-abs(v)**3.2)*.85+.15*(1-abs(v)),33,GR,z=.012)
+    for v in (-.42,.02,.46): # three feathers cut into it
+        L=[fr(i,v) for i in range(int(n*.30),int(n*(.97-.03*abs(v))))]; wire([(p.x,p.y,.088-.012*i/len(L)) for i,p in enumerate(L)],lambda t:.0066*math.sin(math.pi*min(1,.12+t*.86))**.7,GROOVE,root); IDS.append((objs[-1],GR))
+# the gold stone in the middle
+c=(0,.475); r=(.062,.082); part([(c[0],c[1]+r[1],.10),(c[0]+r[0],c[1],.10),(c[0],c[1]-r[1],.10),(c[0]-r[0],c[1],.10),(c[0],c[1],.165)],[(4,1,0),(4,2,1),(4,3,2),(4,0,3)],GEM,False,None,GM)
+# its bed: a cut block, light on top
+def block(poly,z,m,idc): part([(x,y,z_) for (x,y),z_ in zip(poly,z)],[tuple(range(len(poly)))],m,False,None,idc)
+root.location=(0,0,.34)
+zz=-.37; TOP=(.80,.85,.85,1); RIM=(.65,.7,.7,1); FRONT=(.45,.5,.5,1)
+block([(-.30,-.42),(-.41,-.585),(.41,-.585),(.30,-.42)],[zz+.01]*4,STONE,TOP); block([(-.41,-.585),(-.42,-.625),(.42,-.625),(.41,-.585)],[zz+.012]*4,STONE,RIM); block([(-.42,-.625),(-.56,-.92),(.56,-.92),(.42,-.625)],[zz]*4,STONE,FRONT)
+for a,b in (((-.265,-.443),(.265,-.443)),((-.355,-.565),(.355,-.565)),((-.265,-.443),(-.355,-.565)),((.265,-.443),(.355,-.565))): wire([(a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,zz+.014) for t in (0,.5,1)],.0045,SHADE,root); IDS.append((objs[-1],TOP))
+# the slot it stands in
+part([(.150*math.cos(2*math.pi*i/40),-.507+.026*math.sin(2*math.pi*i/40),zz+.02) for i in range(40)],[tuple(range(40))],SHADE,False,None,(.2,.2,.2,1))
+# light behind it
+N_=64; me=bpy.data.meshes.new('h'); me.from_pydata([(0,0,0)]+[(math.cos(2*math.pi*i/N_),math.sin(2*math.pi*i/N_),0) for i in range(N_)],[],[(0,i+1,(i+1)%N_+1) for i in range(N_)]); HO=bpy.data.objects.new('h',me); S.collection.objects.link(HO); HO.location=(0,.12,-.06); HO.scale=(.80,.84,1); HO.data.materials.append(HALO)
+for loc,e,col in (((-.7,.9,1.5),12,(1,.97,.9)),((.6,-.2,1.3),4,(.6,.75,1)),((0,-.45,.7),1.2,(1,.85,.6))):
+    l=bpy.data.lights.new('g','POINT'); l.energy=e; l.color=col; l.shadow_soft_size=.25; g_=bpy.data.objects.new('g',l); g_.location=loc; S.collection.objects.link(g_)
+SOFT=[]; BARE=[]
 # ---- camera and lights
 c=bpy.data.cameras.new('c'); c.type='ORTHO'; c.ortho_scale=2.22; co=bpy.data.objects.new('c',c); co.location=(0,.02,6); S.collection.objects.link(co); S.camera=co
 def area(loc,size,e,col=(1,1,1),sy=None):
@@ -140,6 +168,7 @@ S.render.filepath=out+'_c.png'; bpy.ops.render.render(write_still=True)
 m=mat('id',lambda n,o:(lambda i,e:(n.links.new(i.outputs['Color'],e.inputs[0]),n.links.new(e.outputs[0],o.inputs[0])))(n.nodes.new('ShaderNodeObjectInfo'),n.nodes.new('ShaderNodeEmission')))
 for o in objs: o.color=(R.random(),R.random(),R.random(),1)
 # what is not glass has no lines inside it
+for o,k in IDS: o.color=k
 for o in SOFT: o.color=(.5,.5,.5,1)
 for o in BARE: o.color=(0,1,0,1)
 for o in bpy.data.objects:

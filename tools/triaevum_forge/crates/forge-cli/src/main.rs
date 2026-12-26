@@ -37,7 +37,7 @@ const PYTHON_RESULT: Options = Options { style: Style::Pretty, sort_keys: false,
 const PYTHON_LINE: Options = Options { style: Style::Spaced, sort_keys: false, ensure_ascii: true };
 
 #[derive(Parser)]
-#[command(name = "triaevum-forge", about = "Hourwood")]
+#[command(name = "triaevum-forge", about = "Hourgate")]
 struct Cli {
     #[command(subcommand)]
     command: Command,
@@ -483,11 +483,15 @@ fn print_error(message: &str) -> ExitCode {
     ExitCode::FAILURE
 }
 
+/// The package a command works on; its game becomes the active one.
 fn package_root(explicit: Option<PathBuf>) -> Result<PathBuf, String> {
-    if let Some(root) = explicit {
-        return Ok(root);
-    }
-    let executable = std::env::current_exe().map_err(|error| format!("Cannot locate the Hourwood executable: {error}"))?;
+    let root = explicit.map_or_else(own_package, Ok)?;
+    forge_catalog::title::select_for_package(&root);
+    Ok(root)
+}
+
+fn own_package() -> Result<PathBuf, String> {
+    let executable = std::env::current_exe().map_err(|error| format!("Cannot locate the Hourgate executable: {error}"))?;
     // Packages ship this tool in forge/: its package is the folder above.
     Ok(forge_core::layout::package_root_of(&executable))
 }

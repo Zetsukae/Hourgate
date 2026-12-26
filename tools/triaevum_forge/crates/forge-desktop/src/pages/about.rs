@@ -11,13 +11,13 @@ use eframe::egui::{self, Label, RichText};
 use crate::app::{Action, ForgeApp, Recorder};
 use crate::texts::{native_name, Msg};
 
-pub const PROJECT_URL: &str = "https://github.com/Zetsukae/Hourwood";
-/// The project Hourwood is made from.
+pub const PROJECT_URL: &str = "https://github.com/Zetsukae/Hourgate";
+/// The project Hourgate is made from.
 pub const ORIGINAL_URL: &str = "https://github.com/coccofresco/TriAevum";
 pub const LICENSE_URL: &str = "https://www.gnu.org/licenses/gpl-3.0.html";
 /// The user guide (`docs/USER_GUIDE.md`) on the public repository; packages
 /// also carry it under `docs/`.
-pub const USER_GUIDE_URL: &str = "https://github.com/Zetsukae/Hourwood/blob/main/docs/USER_GUIDE.md";
+pub const USER_GUIDE_URL: &str = "https://github.com/Zetsukae/Hourgate/blob/main/docs/USER_GUIDE.md";
 
 /// `release.version` of the package's release manifest, else Forge's own.
 pub fn package_version(package_root: &Path) -> String {

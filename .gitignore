@@ -435,6 +435,7 @@ tags
 # (tools/triaevum_release/branding/README.md).
 !/tools/triaevum_release/branding/**/*.png
 !/docs/images/hourfall-emblem.png
+!/docs/images/hourgate-emblem.png
 !/tools/triaevum_release/branding/**/*.jpg
 !/ports/android/app/src/main/res/mipmap*/*.png
 !/ports/android/app/src/mc/res/mipmap*/*.png

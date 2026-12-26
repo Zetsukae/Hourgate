@@ -51,7 +51,7 @@
           "runtime/TriAevum.exe"
         ],
         "forge_executable": [
-          "HourwoodLauncher.exe"
+          "Hourgate.exe"
         ],
         "forge_tool": [
           "forge/*.exe"
@@ -101,7 +101,7 @@
       },
       "required_paths": [
         "runtime/TriAevum.exe",
-        "HourwoodLauncher.exe",
+        "Hourgate.exe",
         "forge/oot3d_game_module.dll",
         "docs/LICENSE_SCOPE.md",
         "docs/THIRD_PARTY_NOTICES.md",
@@ -213,7 +213,7 @@
     "x86_64-pc-windows-msvc": {
       "allowed_roles": {
         "runtime_executable": ["runtime/TriAevum.exe"],
-        "forge_executable": ["HourwoodLauncher.exe"],
+        "forge_executable": ["Hourgate.exe"],
         "forge_tool": ["forge/*.exe"],
         "shader_preparation_tool": ["forge/oot3d_native_pica_aot_compiler.exe", "forge/oot3d_native_nri_pipeline_prepare.exe"],
         "forge_toolchain_setup": ["forge/toolchain-setup.json", "forge/toolchain-plan.json", "forge/toolchain-license.txt"],
@@ -226,7 +226,7 @@
         "precompiled_title": ["titles/*/triaevum_title_aot.dll"],
         "documentation": ["README.md", "docs/*", "docs/**/*"]
       },
-      "required_paths": ["runtime/TriAevum.exe", "HourwoodLauncher.exe", "forge/oot3d_game_module.dll", "runtime/msvcp140.dll", "runtime/vcruntime140.dll", "runtime/vcruntime140_1.dll", "docs/LICENSE_SCOPE.md", "docs/THIRD_PARTY_NOTICES.md", "docs/SOURCE_OFFER.md", "LICENSES/Microsoft-Visual-Cpp-Runtime.md"],
+      "required_paths": ["runtime/TriAevum.exe", "Hourgate.exe", "forge/oot3d_game_module.dll", "runtime/msvcp140.dll", "runtime/vcruntime140.dll", "runtime/vcruntime140_1.dll", "docs/LICENSE_SCOPE.md", "docs/THIRD_PARTY_NOTICES.md", "docs/SOURCE_OFFER.md", "LICENSES/Microsoft-Visual-Cpp-Runtime.md"],
       "forge_profiles": {
         "python_pyinstaller": {
           "required_paths": ["LICENSES/Python-3.13.txt"]
@@ -243,13 +243,13 @@
     "aarch64-apple-darwin": {
       "allowed_roles": {
         "runtime_executable": ["TriAevum"],
-        "forge_executable": ["HourwoodLauncher"],
+        "forge_executable": ["Hourgate"],
         "forge_runtime_module": ["forge/oot3d_game_module.dylib"],
         "shader_preparation_tool": ["forge/oot3d_native_pica_aot_compiler", "forge/oot3d_native_nri_pipeline_prepare"],
         "precompiled_title": ["titles/*/triaevum_title_aot.dylib"],
         "documentation": ["README.md", "docs/*", "docs/**/*"]
       },
-      "required_paths": ["TriAevum", "HourwoodLauncher", "forge/oot3d_game_module.dylib", "forge/oot3d_native_pica_aot_compiler", "forge/oot3d_native_nri_pipeline_prepare", "config/vulkan/MoltenVK_icd.json", "docs/macos-bundle.json", "docs/TRIAEVUM_MACOS_INSTALL.md", "docs/LICENSE_SCOPE.md", "docs/THIRD_PARTY_NOTICES.md", "docs/SOURCE_OFFER.md", "LICENSES/MoltenVK-Apache-2.0.txt", "LICENSES/Vulkan-Loader-LICENSE.txt", "LICENSES/MacOS-donor-notices.json", "docs/TRIAEVUM_CONTRIBUTIONS.md", "docs/AZAHAR_AUDIO_PROVENANCE.md", "docs/TRIAEVUM_RELEASE_APPROVAL_RECORD.md", "docs/TRIAEVUM_PRECOMPILED_RELEASE.md"],
+      "required_paths": ["TriAevum", "Hourgate", "forge/oot3d_game_module.dylib", "forge/oot3d_native_pica_aot_compiler", "forge/oot3d_native_nri_pipeline_prepare", "config/vulkan/MoltenVK_icd.json", "docs/macos-bundle.json", "docs/TRIAEVUM_MACOS_INSTALL.md", "docs/LICENSE_SCOPE.md", "docs/THIRD_PARTY_NOTICES.md", "docs/SOURCE_OFFER.md", "LICENSES/MoltenVK-Apache-2.0.txt", "LICENSES/Vulkan-Loader-LICENSE.txt", "LICENSES/MacOS-donor-notices.json", "docs/TRIAEVUM_CONTRIBUTIONS.md", "docs/AZAHAR_AUDIO_PROVENANCE.md", "docs/TRIAEVUM_RELEASE_APPROVAL_RECORD.md", "docs/TRIAEVUM_PRECOMPILED_RELEASE.md"],
       "source_archive_required_paths": ["docs/TRIAEVUM_MACOS_INSTALL.md", "docs/TRIAEVUM_CONTRIBUTIONS.md", "docs/AZAHAR_AUDIO_PROVENANCE.md", "docs/TRIAEVUM_RELEASE_APPROVAL_RECORD.md", "docs/TRIAEVUM_PRECOMPILED_RELEASE.md", "LICENSES/MacOS-donor-notices.json"],
       "forbidden_extensions": [".dll", ".exe", ".so", ".lib"],
       "forge_profiles": {
@@ -262,7 +262,7 @@
     "x86_64-unknown-linux-gnu": {
       "allowed_roles": {
         "runtime_executable": ["TriAevum"],
-        "forge_executable": ["HourwoodLauncher"],
+        "forge_executable": ["Hourgate"],
         "forge_runtime_module": ["forge/oot3d_game_module.so", "forge/libshaderc.so.1", "forge/libshaderc_shared.so", "forge/libshaderc_shared.so.*", "forge/libglslang.so", "forge/libglslang.so.*", "forge/libSPIRV-Tools.so", "forge/libSPIRV-Tools.so.*", "forge/libSPIRV-Tools-opt.so", "forge/libSPIRV-Tools-opt.so.*"],
         "shader_preparation_tool": ["forge/oot3d_native_pica_aot_compiler", "forge/oot3d_native_nri_pipeline_prepare"],
         "runtime_library": ["triaevum_title_aot.so", "lib/*.so", "lib/*.so.*", "lib/compat-cxx/*.so.*"],
@@ -270,7 +270,7 @@
         "precompiled_title": ["titles/*/triaevum_title_aot.so"],
         "documentation": ["README.md", "LICENSE_SCOPE.md", "THIRD_PARTY_NOTICES.md", "SOURCE_OFFER.md", "docs/*", "docs/**/*"]
       },
-      "required_paths": ["TriAevum", "HourwoodLauncher", "forge/oot3d_game_module.so", "triaevum_title_aot.so", "LICENSE_SCOPE.md", "THIRD_PARTY_NOTICES.md", "SOURCE_OFFER.md"],
+      "required_paths": ["TriAevum", "Hourgate", "forge/oot3d_game_module.so", "triaevum_title_aot.so", "LICENSE_SCOPE.md", "THIRD_PARTY_NOTICES.md", "SOURCE_OFFER.md"],
       "forbidden_basenames": ["libc.so.6", "libpthread.so.0", "libdl.so.2", "ld-linux-x86-64.so.2", "libvulkan.so.1"],
       "forbidden_extensions": [".dll", ".exe", ".lib"],
       "forge_profiles": {

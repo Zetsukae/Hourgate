@@ -115,7 +115,7 @@ impl Fixture {
         let inputs = json!({"code": identity(&code), "exheader": identity(&exheader), "romfs": identity(&romfs)});
         let recipe = json!({"id": RECIPE, "title": "Fixture", "region": "EUR", "inputs": inputs});
         write(
-            &package.join(forge_catalog::title::ACTIVE.packaged_recipes),
+            &package.join(forge_catalog::title::active().packaged_recipes),
             json!({"format": "triaevum_supported_revisions_v1", "recipes": [recipe]}).to_string().as_bytes(),
         );
         let artifact = |relative: &str, bytes: &[u8]| {
@@ -245,12 +245,12 @@ impl NativeServices for FakeRuntime {
 
     fn prebuild_interior_sun(&self, request: &InteriorSunRequest, _: &CancelToken) -> Result<NativeOutput> {
         // Only a title with an offline interior sun runs the prebuild (MM3D has none).
-        assert!(forge_catalog::title::ACTIVE.offline_interior_sun, "interior-sun prebuild run for a title without one");
+        assert!(forge_catalog::title::active().offline_interior_sun, "interior-sun prebuild run for a title without one");
         // The packaged runtime, or the placed one when a repair rebuilds the cache.
         let runtime = &request.runtime;
         assert!(
             runtime.ends_with(host().runtime)
-                || runtime.ends_with(host().installed_runtime)
+                || runtime.ends_with(host().installed_runtime())
                 || runtime.ends_with("libTriAevum.so")
         );
         let relative = "shadow-shells/0000000000000001.bin";
@@ -291,18 +291,18 @@ impl NativeServices for FakeRuntime {
 /// the MM3D Forge, `TriAevum.launch.json` on Linux).
 #[allow(dead_code)]
 pub fn launch_profile_name() -> String {
-    forge_catalog::platform::launch_profile_name(forge_core::layout::host_platform().unwrap().installed_runtime)
+    forge_catalog::platform::launch_profile_name(forge_core::layout::host_platform().unwrap().installed_runtime())
 }
 
 /// The build's interior-sun record: prepared (`reused` as given) for a title
 /// with an offline interior sun, otherwise recorded as not applicable.
 #[allow(dead_code)]
 pub fn assert_interior_sun(build: &Value, reused: bool, context: &str) {
-    if forge_catalog::title::ACTIVE.offline_interior_sun {
+    if forge_catalog::title::active().offline_interior_sun {
         assert_eq!(build["interior_sun"]["receipt_reused"], reused, "{context}");
     } else {
         assert_eq!(build["interior_sun"]["applicable"], false, "{context}");
-        assert_eq!(build["interior_sun"]["title"], forge_catalog::title::ACTIVE.id, "{context}");
+        assert_eq!(build["interior_sun"]["title"], forge_catalog::title::active().id, "{context}");
     }
 }
 
@@ -310,5 +310,5 @@ pub fn assert_interior_sun(build: &Value, reused: bool, context: &str) {
 /// profile (`--ui-profile topscreen` and `--topscreen-config <file>`).
 #[allow(dead_code)]
 pub fn topscreen_shift() -> usize {
-    if forge_catalog::title::ACTIVE.topscreen_ui { 0 } else { 4 }
+    if forge_catalog::title::active().topscreen_ui { 0 } else { 4 }
 }

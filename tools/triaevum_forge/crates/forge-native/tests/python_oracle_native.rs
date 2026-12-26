@@ -568,7 +568,7 @@ struct Installed {
 
 fn installed(root: &Path) -> (Installed, Map<String, Value>) {
     let platform = forge_catalog::host_platform().unwrap();
-    let exe = root.join(platform.installed_runtime);
+    let exe = root.join(platform.installed_runtime());
     std::fs::write(&exe, b"host").unwrap();
     let plugin = root.join(platform.title_module);
     std::fs::write(&plugin, b"title").unwrap();

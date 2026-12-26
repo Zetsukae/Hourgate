@@ -25,12 +25,14 @@ mod pseudo;
 
 use forge_core::explain::Explanation;
 
-/// The name of this product. The texts say "Hourwood"; [`Texts::get`] puts this
-/// name in its place, so both launchers share them.
-#[cfg(not(feature = "title-mm3d"))]
-pub const TITLE_NAME: &str = "Hourwood";
-#[cfg(feature = "title-mm3d")]
-pub const TITLE_NAME: &str = "Hourfall";
+/// The launcher's name.
+pub const LAUNCHER_NAME: &str = "Hourgate";
+
+/// The active game's name. The texts say "Hourwood" for the game;
+/// [`Texts::get`] puts this name in its place.
+pub fn title_name() -> &'static str {
+    forge_catalog::title::active().forge_product
+}
 
 /// Declares [`Msg`] with its id (the variant name) and count.
 macro_rules! messages {
@@ -877,9 +879,7 @@ impl Texts {
             return pseudo::localize(&en::text(&msg));
         }
         let text = table(&self.language).and_then(|table| table(&msg)).unwrap_or_else(|| en::text(&msg));
-        #[cfg(feature = "title-mm3d")]
-        let text = text.replace("Hourwood", TITLE_NAME);
-        text
+        text.replace("Hourwood", title_name())
     }
 
     /// An explanation catalogue text (`<id>.title` and the like) in this
@@ -1063,7 +1063,7 @@ mod tests {
         for language in ["ja", "xx"] {
             let texts = Texts::new(language);
             for msg in SAMPLES {
-                assert_eq!(texts.get(*msg), en::text(msg).replace("Hourwood", TITLE_NAME), "{language} {msg:?}");
+                assert_eq!(texts.get(*msg), en::text(msg).replace("Hourwood", title_name()), "{language} {msg:?}");
             }
         }
         let pseudo = Texts::new(PSEUDO);

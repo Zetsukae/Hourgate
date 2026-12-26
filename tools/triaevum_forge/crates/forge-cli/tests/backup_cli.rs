@@ -28,7 +28,7 @@ fn backup_preview_restore_and_recover() {
     write(&data.join("savedata/system/save00.bin"), b"first");
     write(&data.join("config/TriAevum.json"), b"{}");
     // This Forge title's packaged recipes (recipes/oot3d.json or recipes/mm3d.json).
-    let title = forge_catalog::title::ACTIVE;
+    let title = forge_catalog::title::active();
     write(&package.join(title.packaged_recipes), format!(
         r#"{{"format":"triaevum_supported_revisions_v1","recipes":[{{"id":"fixture","game":"{}"}}]}}"#, title.id).as_bytes());
     let zip = directory.path().join("backup.zip");

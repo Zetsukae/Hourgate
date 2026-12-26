@@ -399,7 +399,7 @@ Dusklight code or assets are included.
 ## Forge and runtime binary dependencies
 
 From beta 1.3 the Forge is written in Rust (`tools/triaevum_forge`,
-GPL-3.0-or-later): `HourwoodLauncher` (window and launcher), `forge/triaevum-forge`
+GPL-3.0-or-later): `Hourgate` (window and launcher), `forge/triaevum-forge`
 (command line) on Windows and Linux, and `libtriaevum_forge.so` in the Android
 application. They statically link the Rust crates pinned by
 `tools/triaevum_forge/Cargo.lock` and the Rust standard library (MIT OR
@@ -410,7 +410,7 @@ license texts are listed in `LICENSES/Rust-Forge-crates.md`, generated with
 the operating system's certificate store (`rustls-platform-verifier`); no CA
 bundle is shipped. The Rust Forge embeds no Python runtime.
 
-Packages before beta 1.3 shipped a PyInstaller Forge: Windows `HourwoodLauncher.exe`
+Packages before beta 1.3 shipped a PyInstaller Forge: Windows `Hourgate.exe`
 embedded CPython 3.13 and the initial Linux Forge build CPython 3.12, both with
 Capstone 5.0.7 and the PyInstaller 6.16.0 bootloader, whose license texts
 (including PyInstaller's bootloader exception) those packages distributed under

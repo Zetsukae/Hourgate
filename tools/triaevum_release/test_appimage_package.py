@@ -121,11 +121,11 @@ class AppImageTests(unittest.TestCase):
 
     def test_desktop_actions_match_the_forge_launcher(self):
         # Play and "Prepare or repair game" (UX plan WP-11) reach
-        # `HourwoodLauncher --play [--forge]`, the only options --play accepts.
+        # `Hourgate --play [--forge]`, the only options --play accepts.
         apprun = (ASSETS / "AppRun").read_text()
-        self.assertIn('exec "$package/HourwoodLauncher" --play "$@"\n', apprun)
+        self.assertIn('exec "$package/Hourgate" --play "$@"\n', apprun)
         flatpak = ASSETS.parent / "flatpak"
-        self.assertIn('exec /app/lib/triaevum/HourwoodLauncher --play "$@"\n', (flatpak / "triaevum").read_text())
+        self.assertIn('exec /app/lib/triaevum/Hourgate --play "$@"\n', (flatpak / "triaevum").read_text())
         for desktop, command in ((ASSETS, "AppRun"), (flatpak, "triaevum")):
             entry = (desktop / "io.github.coccofresco.TriAevum.desktop").read_text(encoding="utf-8")
             with self.subTest(command=command):

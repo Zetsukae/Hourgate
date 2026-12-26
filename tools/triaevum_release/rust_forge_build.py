@@ -1,6 +1,6 @@
 """Publisher build of the Rust Forge for a desktop release package.
 
-Builds HourwoodLauncher (window and launcher), triaevum-forge (command line) and,
+Builds Hourgate (window and launcher), triaevum-forge (command line) and,
 for Windows, triaevum-update-helper (Update from ZIP) from tools/triaevum_forge with the pinned toolchain and Cargo.lock, remaps
 build-machine paths out of the binaries, and writes the build receipt
 (forge/rust-forge.json) the release audit binds to the corresponding source.
@@ -54,12 +54,12 @@ def cargo_target(target: str) -> str:
     return CARGO_TARGETS.get(target, target)
 # Cargo binary name -> (package path, release role), per desktop target.
 BINARIES = {
-    WINDOWS.target: {"HourwoodLauncher.exe": (WINDOWS.forge, "forge_executable"),
+    WINDOWS.target: {"Hourgate.exe": (WINDOWS.forge, "forge_executable"),
                      "triaevum-forge.exe": ("forge/triaevum-forge.exe", "forge_command_line"),
                      "triaevum-update-helper.exe": ("forge/triaevum-update-helper.exe", "forge_update_helper")},
-    LINUX.target: {"HourwoodLauncher": (LINUX.forge, "forge_executable"),
+    LINUX.target: {"Hourgate": (LINUX.forge, "forge_executable"),
                    "triaevum-forge": ("forge/triaevum-forge", "forge_command_line")},
-    MACOS.target: {"HourwoodLauncher": (MACOS.forge, "forge_executable"),
+    MACOS.target: {"Hourgate": (MACOS.forge, "forge_executable"),
                    "triaevum-forge": ("forge/triaevum-forge", "forge_command_line")},
 }
 BINARIES[WINDOWS_GNU.target] = BINARIES[WINDOWS.target]
@@ -77,7 +77,7 @@ def rustflags(target: str, target_dir: Path | None = None) -> list[str]:
     """Flags of a public build (CARGO_ENCODED_RUSTFLAGS, which replaces the
     workspace config's target flags, so those come first): no build-machine
     paths in panic locations or debug records, and on Windows a static CRT
-    (HourwoodLauncher.exe sits in the package root, away from the runtime's Visual
+    (Hourgate.exe sits in the package root, away from the runtime's Visual
     C++ DLLs). Android's libtriaevum_forge.so takes the same remapping.
     `target_dir` (the Cargo target folder) is remapped too: build scripts
     generate sources there that the binary names in panic locations (Linux

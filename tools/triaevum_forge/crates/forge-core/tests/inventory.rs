@@ -17,7 +17,7 @@ use forge_core::inventory::{
     inventory_bytes, inventory_of, resolve_inventory, AndroidApp, Backup, Category, Entry, Installation, Inventory,
     InventoryRequest, Origin, Platform,
 };
-use forge_core::layout::{for_package, HostLayout, HostOs, FLATPAK_ID};
+use forge_core::layout::{for_package, HostLayout, HostOs, flatpak_id};
 use forge_core::session::{session_lock_path, ACTIVATION_DIRECTORY};
 use forge_prepare::paths::resolve;
 use serde_json::{json, Value};
@@ -144,7 +144,7 @@ fn windows_portable_resolves_beside_the_executable_and_in_data() {
     write(&data.join("savedata/crashes/one.dmp"), b"dump");
     write(&data.join("config/TriAevum.json"), b"{}");
     write(&data.join("config/environments/kokiri.json"), b"{}");
-    write(&data.join("config/TriAevum.json.launching"), b"Hourwood launch in progress\n");
+    write(&data.join("config/TriAevum.json.launching"), b"Hourgate launch in progress\n");
     write(&package.join("savestates/state-1.oot3dsav"), b"state");
     write(&data.join("imgui.ini"), b"[Window]");
     write(&package.join("logs/oot3d_native_game.log"), b"log");
@@ -181,7 +181,7 @@ fn windows_portable_resolves_beside_the_executable_and_in_data() {
         Origin::Legacy,
         Backup::Optional,
     );
-    assert!(!entry(&inventory, "texture_load").managed, "the Azahar folder is the user's, not Hourwood's");
+    assert!(!entry(&inventory, "texture_load").managed, "the Azahar folder is the user's, not Hourgate's");
     assert!(entry(&inventory, "save_data").managed);
 
     // Crash dumps nest in the save data and stay out of its backup.
@@ -248,7 +248,7 @@ fn appimage_activates_in_xdg_data_with_explicit_external_choices() {
     let package = root.join(".mount_TriAevum/usr/lib/triaevum");
     std::fs::create_dir_all(&package).unwrap();
     let home = root.join("home/jdoe");
-    let activation = home.join(".local/share").join(forge_catalog::title::ACTIVE.data_namespace);
+    let activation = home.join(".local/share").join(forge_catalog::title::active().data_namespace);
     let data = activation.join("data");
     profile(&activation.join(common::launch_profile_name()), "data/", "TriAevum.json", &[]);
     let external_states = root.join("external/states");
@@ -280,7 +280,7 @@ fn appimage_activates_in_xdg_data_with_explicit_external_choices() {
     assert!(inventory.entry("crash_dumps").is_none(), "only Windows product builds write crash dumps");
     assert!(inventory.entry("title_plugins").is_some());
     assert_entry(&inventory, "save_states", &external_states, Origin::Explicit, Backup::Include);
-    assert!(!entry(&inventory, "save_states").managed, "an external folder is never Hourwood's to move");
+    assert!(!entry(&inventory, "save_states").managed, "an external folder is never Hourgate's to move");
     let unused = entry(&inventory, "save_states_default");
     assert_eq!(unused.resolved_path, data.join("savestates"));
     assert_eq!((unused.active, unused.backup, unused.files), (false, Backup::Optional, 1));
@@ -315,8 +315,8 @@ fn flatpak_activates_in_its_sandbox_and_honours_ship_home_and_environment_overri
     let root = resolve(directory.path()).unwrap();
     let package = root.join("app/lib/triaevum");
     std::fs::create_dir_all(&package).unwrap();
-    let sandbox = root.join("var/app").join(FLATPAK_ID).join("data");
-    let activation = sandbox.join(forge_catalog::title::ACTIVE.data_namespace);
+    let sandbox = root.join("var/app").join(flatpak_id()).join("data");
+    let activation = sandbox.join(forge_catalog::title::active().data_namespace);
     let data = activation.join("data");
     let controls = root.join("elsewhere/controls.json");
     let extra = ["--controls-config".to_string(), text(&controls)];
@@ -325,7 +325,7 @@ fn flatpak_activates_in_its_sandbox_and_honours_ship_home_and_environment_overri
     std::fs::create_dir_all(&ship_home).unwrap();
     let dumps = root.join("dumps");
     let env = env_of(vec![
-        ("FLATPAK_ID", FLATPAK_ID.to_string()),
+        ("FLATPAK_ID", flatpak_id().to_string()),
         ("XDG_DATA_HOME", text(&sandbox)),
         ("SHIP_HOME", text(&ship_home)),
         ("OOT3D_AZAHAR_DUMP_DIRECTORY", text(&dumps)),

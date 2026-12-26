@@ -441,7 +441,7 @@ impl<'a> Context<'a> {
         let (platform, catalog) = catalog;
         if !recipes_path(&self.package).is_file() {
             let details =
-                format!("The package has no supported game revisions ({})", forge_catalog::title::ACTIVE.packaged_recipes);
+                format!("The package has no supported game revisions ({})", forge_catalog::title::active().packaged_recipes);
             return Ok(incompatible(IncompatibleReason::MissingCatalogue, details));
         }
         if platform != self.platform {
@@ -514,7 +514,7 @@ impl<'a> Context<'a> {
             && receipt.get("plugin_sha256")
                 != prepared.state.get("module").and_then(|module| module.get("title_aot_image_sha256"))
         {
-            return Ok(repair(RepairReason::ReceiptMismatch, "The installed title receipt changed; run Hourwood again"));
+            return Ok(repair(RepairReason::ReceiptMismatch, "The installed title receipt changed; run Hourgate again"));
         }
         if !runtime.is_file() {
             return Ok(repair(RepairReason::RuntimeMissing, "The installed game runtime is missing"));
@@ -592,7 +592,7 @@ impl<'a> Context<'a> {
         // previous tuple is validated with the root runtime; when that is
         // already the new one (in place, or placed before the rebinding),
         // only its identity is substituted (`package_update.py`).
-        let installed = self.package.join(self.platform.installed_runtime);
+        let installed = self.package.join(self.platform.installed_runtime());
         let update = text(receipt, "runtime_sha256") != present_sha;
         let executable = if installed.is_file() { installed } else { present.to_path_buf() };
         let mut receipt = receipt.clone();
@@ -613,7 +613,7 @@ impl<'a> Context<'a> {
             if resolve_reference(text(&receipt, "plugin"), title)? != plugin {
                 return Ok(Verdict::State(repair(
                     RepairReason::ReceiptMismatch,
-                    "The bundled title path changed; run Hourwood again",
+                    "The bundled title path changed; run Hourgate again",
                 )));
             }
             receipt.insert("plugin_sha256".into(), candidate["plugin"]["sha256"].clone());

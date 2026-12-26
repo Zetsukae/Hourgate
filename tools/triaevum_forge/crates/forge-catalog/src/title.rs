@@ -1,15 +1,18 @@
 // Copyright TriAevum contributors
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! The Forge's product title, selected when Forge is BUILT (owner decision
-//! 2026-11-08: Forge is per title). The OoT3D Forge (default) and the MM3D
-//! Forge (`--features title-mm3d`) share this code, but each carries only its
-//! own supported revisions, package identity and data namespace: neither
-//! recognizes nor prepares the other title. A dump of another known title is
-//! rejected with a diagnostic that names that title and its Forge.
+//! The product title Forge works on. One Forge serves both games: each game is
+//! a package of its own with its own supported revisions, package identity and
+//! data, and the package says which title it is ([`select_for_package`]). At any
+//! moment one title is active; the other is neither recognized nor prepared,
+//! and a dump of it is rejected with a diagnostic that names it.
+//! `--features title-mm3d` only changes the title of a Forge without a package.
 //!
 //! Title facts here are identities only (the EUR code.bin digests the
 //! titles' recipes pin), used to name a foreign dump; recipes stay the data.
+
+use std::path::Path;
+use std::sync::atomic::{AtomicUsize, Ordering};
 
 /// One product title's Forge identity.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -26,8 +29,13 @@ pub struct ForgeTitle {
     pub data_namespace: &'static str,
     /// Product identity of the package (Flatpak id).
     pub package_identity: &'static str,
-    /// The Forge's product name in diagnostics.
+    /// The game's product name.
     pub forge_product: &'static str,
+    /// The installed game executables take that name (`windows_executable` and
+    /// `linux_executable` of `titles/<title>/product.json`). The package keeps
+    /// the build output `TriAevum`; Forge's install step renames it.
+    pub windows_executable: &'static str,
+    pub linux_executable: &'static str,
     /// Lower-case code.bin SHA-256 of the title's known revisions.
     pub code_sha256: &'static [&'static str],
     /// Whether the title's runtime adapter has the offline interior-sun
@@ -61,6 +69,8 @@ pub const OOT3D: ForgeTitle = ForgeTitle {
     data_namespace: "TriAevum",
     package_identity: "io.github.coccofresco.TriAevum",
     forge_product: "Hourwood",
+    windows_executable: "Hourwood.exe",
+    linux_executable: "Hourwood",
     // EUR (tools/triaevum_release/supported_revisions.json).
     code_sha256: &["16a6b0aa4c4784680220a6f780f7f8a73cfb205557aa9f9f0e705179e0613220"],
     offline_interior_sun: true,
@@ -79,6 +89,8 @@ pub const MM3D: ForgeTitle = ForgeTitle {
     data_namespace: "TriAevum-MM3D",
     package_identity: "io.github.coccofresco.TriAevum.MM3D",
     forge_product: "Hourfall",
+    windows_executable: "Hourfall.exe",
+    linux_executable: "Hourfall",
     // EUR CTR-P-AJRP code.bin (== USA v1.1), titles/mm3d/forge recipe.
     code_sha256: &["6eec27b1827eab2c87744ac38066d569ffe6fe75790b1eb3300bd91f5099038d"],
     // MM3D has no interior-sun prebuild (its scene inventory is not OoT3D's;
@@ -98,11 +110,35 @@ pub const MM3D: ForgeTitle = ForgeTitle {
 /// Every title this source tree knows (for naming a foreign dump only).
 pub const KNOWN: [ForgeTitle; 2] = [OOT3D, MM3D];
 
-/// The title this Forge build prepares.
-#[cfg(not(feature = "title-mm3d"))]
-pub const ACTIVE: ForgeTitle = OOT3D;
-#[cfg(feature = "title-mm3d")]
-pub const ACTIVE: ForgeTitle = MM3D;
+/// The active title's place in [`KNOWN`].
+static ACTIVE: AtomicUsize = AtomicUsize::new(if cfg!(feature = "title-mm3d") { 1 } else { 0 });
+
+/// The title Forge works on.
+pub fn active() -> ForgeTitle {
+    KNOWN[ACTIVE.load(Ordering::Acquire)]
+}
+
+/// Makes `title` the active one. Only while no task runs: a task reads the
+/// title more than once.
+pub fn select(title: &ForgeTitle) {
+    if let Some(index) = KNOWN.iter().position(|known| known.id == title.id) {
+        ACTIVE.store(index, Ordering::Release);
+    }
+}
+
+/// The title of the package in `root`: the one whose recipes it brings.
+pub fn title_of_package(root: &Path) -> Option<ForgeTitle> {
+    KNOWN.into_iter().find(|title| root.join(title.packaged_recipes).is_file())
+}
+
+/// Makes the title of the package in `root` the active one; a folder that is
+/// no package changes nothing.
+pub fn select_for_package(root: &Path) -> ForgeTitle {
+    if let Some(title) = title_of_package(root) {
+        select(&title);
+    }
+    active()
+}
 
 impl ForgeTitle {
     fn knows_code(&self, code_sha256: &str) -> bool {
@@ -119,7 +155,7 @@ pub fn foreign_title(active: &ForgeTitle, code_sha256: &str) -> Option<ForgeTitl
 /// The diagnostic for a dump of another title.
 pub fn foreign_title_message(active: &ForgeTitle, foreign: &ForgeTitle) -> String {
     format!(
-        "this is a dump of {} ({}); this {} prepares only {} ({}). Use {} for {}.",
+        "this is a dump of {} ({}); {} plays only {} ({}). Choose {} for {}.",
         foreign.display_name, foreign.id, active.forge_product, active.display_name, active.id, foreign.forge_product, foreign.display_name
     )
 }
@@ -218,10 +254,12 @@ mod tests {
     }
 
     #[test]
-    fn active_title_matches_the_build() {
-        #[cfg(feature = "title-mm3d")]
-        assert_eq!(ACTIVE, MM3D);
-        #[cfg(not(feature = "title-mm3d"))]
-        assert_eq!(ACTIVE, OOT3D);
+    fn a_package_names_its_title() {
+        let folder = std::env::temp_dir().join(format!("forge-title-{}", std::process::id()));
+        std::fs::create_dir_all(folder.join("recipes")).unwrap();
+        assert_eq!(title_of_package(&folder), None);
+        std::fs::write(folder.join(MM3D.packaged_recipes), b"{}").unwrap();
+        assert_eq!(title_of_package(&folder), Some(MM3D));
+        std::fs::remove_dir_all(&folder).unwrap();
     }
 }

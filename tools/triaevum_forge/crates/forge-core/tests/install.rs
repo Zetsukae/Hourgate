@@ -79,8 +79,8 @@ fn installs_the_precompiled_title_and_publishes_the_runtime() {
     assert_eq!(std::fs::read(&generation).unwrap(), b"MZ fake title plugin");
     assert_eq!(*runtime.plugin_queries.borrow(), std::slice::from_ref(&generation));
     // The packaged runtime was placed in the installation root.
-    assert!(fixture.package.join(host().installed_runtime).is_file());
-    assert!(host().runtime == host().installed_runtime || !fixture.package.join(host().runtime).exists());
+    assert!(fixture.package.join(host().installed_runtime()).is_file());
+    assert!(host().runtime == host().installed_runtime() || !fixture.package.join(host().runtime).exists());
 
     let profile = load_json_object(&fixture.launch_profile()).unwrap();
     // Receipt hook: the exact launch-profile bytes (placeholders only, no
@@ -96,10 +96,10 @@ fn installs_the_precompiled_title_and_publishes_the_runtime() {
     // and routes its file; a title without it (MM3D, dekui) has neither option.
     let shift = common::topscreen_shift();
     // A title without the TopScreen UI (MM3D: dekui) has no TopScreen option.
-    if !forge_catalog::title::ACTIVE.topscreen_ui {
+    if !forge_catalog::title::active().topscreen_ui {
         assert!(!arguments.iter().any(|a| *a == "--ui-profile" || a.starts_with("--topscreen")), "{arguments:?}");
     }
-    if forge_catalog::title::ACTIVE.topscreen_ui {
+    if forge_catalog::title::active().topscreen_ui {
         assert_eq!(arguments[8..10], ["--ui-profile", "topscreen"]);
         assert_eq!(arguments[12..14], ["--topscreen-config", "${runtime_dir}/data/config/topscreen_ui.json"]);
     } else {
@@ -109,7 +109,7 @@ fn installs_the_precompiled_title_and_publishes_the_runtime() {
     assert_eq!(arguments[10 - shift / 2..12 - shift / 2], ["--config", "${runtime_dir}/data/config/TriAevum.json"]);
     assert_eq!(arguments[24 - shift..26 - shift], ["--height", "720"]);
     // A title's desktop admission policy is the last option (auto for both titles).
-    let admission = forge_catalog::title::ACTIVE.desktop_input_admission;
+    let admission = forge_catalog::title::active().desktop_input_admission;
     let end = if admission.is_empty() {
         assert!(!arguments.contains(&"--input-admission"), "{arguments:?}");
         arguments.len()
@@ -139,7 +139,7 @@ fn installs_the_precompiled_title_and_publishes_the_runtime() {
 
     let active = load_json_object(&data.join("active-title.json")).unwrap();
     assert_eq!(active["module_sha256"], state["module"]["sha256"]);
-    if forge_catalog::title::ACTIVE.topscreen_ui {
+    if forge_catalog::title::active().topscreen_ui {
         assert_eq!(
             Value::Object(load_json_object(&data.join("config/topscreen_ui.json")).unwrap()),
             Value::Object(standard_topscreen().unwrap())
@@ -187,7 +187,7 @@ fn a_runtime_with_managed_data_paths_routes_the_data_tree() {
     assert_eq!(routing["savestate_directory"], "../../../savestates");
     assert_eq!(routing["texture_load_directory"], "../../../textures/load/0004000000033500");
     assert_eq!(routing["title_id"], "0004000000033500");
-    let runtime_path = fixture.package.join(host().installed_runtime);
+    let runtime_path = fixture.package.join(host().installed_runtime());
     let validate = |receipt: &serde_json::Map<String, Value>| {
         forge_native::validate_installed_runtime(&runtime_path, &title, &fixture.data(), receipt)
     };
@@ -263,7 +263,7 @@ fn a_second_install_reuses_the_title_and_keeps_user_state() {
     let migrated = load_json_object(&topscreen).unwrap();
     assert_eq!(migrated["hud_scale"], 1.0);
     // A title without the TopScreen UI profile never rewrites that file.
-    assert_eq!(migrated["hud_margin_x"], if forge_catalog::title::ACTIVE.topscreen_ui { 4 } else { 40 });
+    assert_eq!(migrated["hud_margin_x"], if forge_catalog::title::active().topscreen_ui { 4 } else { 40 });
     assert_eq!(migrated["camera_fov_percent"], 120);
 }
 

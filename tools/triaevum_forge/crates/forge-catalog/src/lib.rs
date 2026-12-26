@@ -39,4 +39,4 @@ pub use recipes::{
     VerifiedInput,
 };
 pub use romfs_identity::{fingerprint, RomfsFingerprint};
-pub use title::{ForgeTitle, ACTIVE as ACTIVE_TITLE};
+pub use title::ForgeTitle;

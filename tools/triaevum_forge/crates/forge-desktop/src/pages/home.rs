@@ -456,14 +456,14 @@ pub fn show(app: &mut ForgeApp, ui: &mut egui::Ui, record: &mut Recorder, action
     }
 }
 
-/// Both games, when the other one's launcher is there too.
+/// Both games, when the other one is there too.
 fn games(app: &ForgeApp, ui: &mut egui::Ui, record: &mut Recorder, actions: &mut Vec<Action>) {
-    use forge_catalog::title::{ACTIVE, KNOWN};
+    use forge_catalog::title::{active, KNOWN};
     let Some(neighbour) = &app.neighbour else { return };
     ui.horizontal_wrapped(|ui| {
         for title in KNOWN {
             let button = Button::new(RichText::new(crate::games::short_name(&title)).size(17.0)).min_size(Vec2::new(186.0, 36.0));
-            let own = title.id == ACTIVE.id;
+            let own = title == active();
             let name = if own { "game_here" } else { "game_other" };
             if record.choice(ui, own || app.idle(), name, own, button) && title == neighbour.title {
                 actions.push(Action::OtherGame);
@@ -734,7 +734,7 @@ mod tests {
         assert_eq!(ready.lines, ["Ocarina of Time 3D"]);
         assert_eq!(ready.secondary, None);
         let update = card(&input(&texts, Some(&states[3])));
-        assert_eq!(update.heading, format!("A new version of {} is here (0.8.0 to 0.8.1)", crate::texts::TITLE_NAME));
+        assert_eq!(update.heading, format!("A new version of {} is here (0.8.0 to 0.8.1)", crate::texts::title_name()));
         let config = card(&input(&texts, Some(&states[5])));
         assert_eq!(config.heading, "Settings could not be loaded");
         assert_eq!(config.secondary.map(|button| button.command), Some(Command::DataPage));

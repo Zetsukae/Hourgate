@@ -117,7 +117,7 @@ class ReleasePlatformTests(unittest.TestCase):
         self.assertEqual(launch_profile_name(LINUX), "Hourwood.launch.json")
         self.assertEqual(product_executable("oot3d", os_name="linux"), "Hourwood")
         self.assertEqual(LINUX.runtime, "TriAevum")
-        self.assertEqual(LINUX.forge, "HourwoodLauncher")
+        self.assertEqual(LINUX.forge, "Hourgate")
         mm3d = for_title("mm3d")
         self.assertEqual(mm3d.installed_runtime, "Hourfall.exe")
         self.assertEqual(mm3d.runtime, "runtime/TriAevum.exe")
@@ -125,7 +125,7 @@ class ReleasePlatformTests(unittest.TestCase):
         mm3d_linux = for_title("mm3d", LINUX)
         self.assertEqual(mm3d_linux.installed_runtime, "Hourfall")
         self.assertEqual(mm3d_linux.runtime, "TriAevum")
-        self.assertEqual(mm3d_linux.forge, "HourwoodLauncher")
+        self.assertEqual(mm3d_linux.forge, "Hourgate")
         self.assertEqual(launch_profile_name(mm3d_linux), "Hourfall.launch.json")
         self.assertEqual(for_title("oot3d", LINUX), LINUX)
         self.assertEqual(for_title("mm3d", MACOS), MACOS)
@@ -196,7 +196,7 @@ class ReleasePlatformTests(unittest.TestCase):
                     precompiled_titles.select_title(root, recipe)
 
     def test_build_linux_directory_bundle_and_windows_single_file(self):
-        for system, expected in (("linux", "TriAevumForge/TriAevumForge"), ("win32", "HourwoodLauncher.exe")):
+        for system, expected in (("linux", "Hourgate/Hourgate"), ("win32", "Hourgate.exe")):
             with self.subTest(system=system), tempfile.TemporaryDirectory() as temporary:
                 root = Path(temporary)
                 report = {"status": "inventory", "recipes": ["fixture"],

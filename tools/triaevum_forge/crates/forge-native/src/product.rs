@@ -91,7 +91,7 @@ pub fn validate_product_info_for(
     if !supported {
         return Err(preflight("Hourwood is missing NRI, F1 or TopScreen support"));
     }
-    if let Some(message) = forge_catalog::title::runtime_title_error(&forge_catalog::title::ACTIVE, info.get("titles")) {
+    if let Some(message) = forge_catalog::title::runtime_title_error(&forge_catalog::title::active(), info.get("titles")) {
         return Err(preflight(&message));
     }
     if !source_commit.is_empty() && !eq_str(get(info, "source_commit"), source_commit) {
