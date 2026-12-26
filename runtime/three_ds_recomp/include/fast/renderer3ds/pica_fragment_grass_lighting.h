@@ -7,6 +7,9 @@
 #include <string>
 
 namespace Fast::Renderer3ds {
+// Where the canonical fragment programs declare PicaFragmentUniforms. The atlas
+// replays those programs, so its layout has to offer the block there.
+inline constexpr uint32_t kPicaFragmentUniformBinding = 4;
 // Grass over a native fragment-lit surface replays that surface's canonical
 // lighting (including its LUTs), then a register-proven multiplicative TEV
 // response. Keep HDR gain until grass albedo is applied: running unit textures
@@ -16,6 +19,8 @@ inline std::string BuildPicaFragmentGrassLightingShader(
     std::string_view source, const PicaShaderHookLayout& hooks,
     bool surfaceLighting, bool coefficients,
     const PicaFragmentGrassColorResponse& response) {
+    if (source.find("binding=" + std::to_string(kPicaFragmentUniformBinding) +
+                    ",std140) uniform PicaFragmentUniforms") == std::string_view::npos) return {};
     if (!response.Valid() || !hooks.ValidFor(source) || !hooks.Supports(PicaShaderHook::PicaLighting) ||
         !hooks.Supports(PicaShaderHook::AfterNativeTev) ||
         !hooks.Has(PicaShaderSemantic::MaterialLightingPoint) ||

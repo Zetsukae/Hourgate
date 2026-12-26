@@ -156,7 +156,7 @@ bool PicaSurfaceLightingPass::Initialize(VkPhysicalDevice physical, VkDevice dev
         if (p.Format == VK_FORMAT_UNDEFINED) throw std::runtime_error("surface floating-point atlas unsupported");
         const std::array<VkDescriptorSetLayoutBinding, 4> bindings{{
             {0, VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER, 1, VK_SHADER_STAGE_VERTEX_BIT, nullptr},
-            {1, VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER, 1, VK_SHADER_STAGE_FRAGMENT_BIT, nullptr},
+            {kPicaFragmentUniformBinding, VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER, 1, VK_SHADER_STAGE_FRAGMENT_BIT, nullptr},
             {13, VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, 1, VK_SHADER_STAGE_FRAGMENT_BIT, nullptr},
             {16, VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER, 1, VK_SHADER_STAGE_FRAGMENT_BIT, nullptr}}};
         VkDescriptorSetLayoutCreateInfo dl{ VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO };
@@ -298,7 +298,10 @@ bool PicaSurfaceLightingPass::Prepare(VkCommandBuffer command, uint32_t frameSlo
             valid &= draw.FragmentUniformSize != 0 && draw.FragmentUniformOffset <= draw.UniformBuffer.Size &&
                      draw.FragmentUniformSize <= draw.UniformBuffer.Size - draw.FragmentUniformOffset;
         if (draw.SurfaceLightingUniformSize != 0)
-            valid &= draw.SurfaceLightingUniformSize == sizeof(PicaSurfaceLightingUniforms) &&
+            // A native fragment-lit draw appends its balance record to the block.
+            valid &= (draw.SurfaceLightingUniformSize == sizeof(PicaSurfaceLightingUniforms) ||
+                      (fragmentLit && draw.SurfaceLightingUniformSize ==
+                                          sizeof(PicaSurfaceLightingUniforms) + sizeof(PicaFragmentBalanceUniforms))) &&
                      draw.SurfaceLightingUniformOffset <= draw.UniformBuffer.Size &&
                      draw.SurfaceLightingUniformSize <= draw.UniformBuffer.Size - draw.SurfaceLightingUniformOffset;
         const auto bindings = scene.BindingsFor(draw);
@@ -332,7 +335,7 @@ bool PicaSurfaceLightingPass::Prepare(VkCommandBuffer command, uint32_t frameSlo
         vkUpdateDescriptorSets(p.Device, 1, &write, 0, nullptr);
         if (fragmentLit) {
             const VkDescriptorBufferInfo fragmentUniform{uniform.buffer, draw.FragmentUniformOffset, draw.FragmentUniformSize};
-            write.dstBinding = 1;
+            write.dstBinding = kPicaFragmentUniformBinding;
             write.pBufferInfo = &fragmentUniform;
             vkUpdateDescriptorSets(p.Device, 1, &write, 0, nullptr);
             if (draw.LightingLut.Bound) {

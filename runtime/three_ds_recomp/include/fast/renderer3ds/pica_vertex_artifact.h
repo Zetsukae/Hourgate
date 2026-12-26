@@ -15,12 +15,15 @@ struct PicaVertexArtifact {
     }
 };
 inline PicaVertexArtifact FindPicaVertexArtifact(std::span<const PicaVertexArtifact> artifacts,
-                                                std::string_view source) {
-    const auto id = IdentifyPicaShaderSource(source);
+                                                const PicaShaderSourceIdentity& id) {
     for (const auto& artifact : artifacts)
         if (artifact.Source.Available() && artifact.Source == id && artifact.Spirv.size() >= 5 &&
             artifact.Spirv[0] == 0x07230203U) return artifact;
     return {};
+}
+inline PicaVertexArtifact FindPicaVertexArtifact(std::span<const PicaVertexArtifact> artifacts,
+                                                std::string_view source) {
+    return FindPicaVertexArtifact(artifacts, IdentifyPicaShaderSource(source));
 }
 // The vertex programs of a pack, viewing the pack's modules.
 inline std::vector<PicaVertexArtifact> PicaVertexArtifactsFromPack(

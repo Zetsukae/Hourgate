@@ -61,8 +61,8 @@ void TestItemBar() {
   const auto chosen = ui.Update(pad, state);
   Expect(chosen.Hold && chosen.Hold->Item != 0x02 && ui.Current() == Screen::None, "letting go takes the item");
 
-  ui.NoteHeldItem(0x01);
-  ui.NoteHeldItem(0x02);
+  ui.NoteHeldItem(0x01, state);
+  ui.NoteHeldItem(0x02, state);
   const auto previous = ui.PreviousItem(state);
   Expect(previous && previous->Item == 0x01 && previous->Slot == 1, "a tap goes back to the item before");
 
@@ -142,8 +142,8 @@ void TestAdultBow() {
   Expect(chosen.Hold && chosen.Hold->Item == 0x38 && chosen.Hold->Slot == 3, "an element is held in the bow's slot");
 
   // The bow keeps its arrow while another item is held.
-  ui.NoteHeldItem(0x38);
-  ui.NoteHeldItem(0x02);
+  ui.NoteHeldItem(0x38, state);
+  ui.NoteHeldItem(0x02, state);
   state.HeldItem = 0x02, state.HeldSlot = 2;
   const auto previous = ui.PreviousItem(state);
   Expect(previous && previous->Item == 0x38 && previous->Slot == 3, "a tap goes back to the bow with fire");

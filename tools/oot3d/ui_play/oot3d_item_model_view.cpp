@@ -14,8 +14,15 @@ ItemModelView::~ItemModelView() {
   if (mThread.joinable()) mThread.join();
 }
 
+const ItemModelRecipe *ItemModelView::Subject(std::uint8_t item) {
+  if (!mLoader) return mSource ? RecipeOfItem(item) : nullptr;
+  const auto [entry, fresh] = mSubjects.try_emplace(item);
+  if (fresh) entry->second.Item = item;
+  return &entry->second;
+}
+
 ItemModelView::State ItemModelView::Show(std::optional<std::uint8_t> item, std::uint32_t size, float seconds) {
-  const auto *recipe = item && mSource ? RecipeOfItem(*item) : nullptr;
+  const auto *recipe = item ? Subject(*item) : nullptr;
   const bool changed = recipe != mShown;
   mShown = recipe;
   if (recipe == nullptr) return State::None;
@@ -61,10 +68,14 @@ bool ItemModelView::Resolve(oot3d::ui::UiTexturePixels &pixels) const {
   return true;
 }
 
-const std::vector<ItemModel> &ItemModelView::Load(const ItemModelRecipe &recipe) {
+const ItemModelView::Loaded &ItemModelView::Load(const ItemModelRecipe &recipe) {
   const auto [entry, fresh] = mLoaded.try_emplace(&recipe);
   if (!fresh) return entry->second;
   try {
+    if (mLoader) {
+      entry->second = mLoader(recipe.Item);
+      return entry->second;
+    }
     const auto archive = mSource("zelda_gi_" + std::string(recipe.Archive) + ".zar");
     const auto files = ModelsOfArchive(archive);
     std::vector<ItemModel> models;
@@ -77,7 +88,7 @@ const std::vector<ItemModel> &ItemModelView::Load(const ItemModelRecipe &recipe)
       models.back().Upright = true;
       models.back().Rising = 0.6F;
     }
-    entry->second = std::move(models);
+    entry->second = {std::move(models), recipe.Turn};
   } catch (const std::exception &) {
     // Another game's file, or a changed one: the flat picture stands in.
   }
@@ -92,9 +103,11 @@ void ItemModelView::Work() {
     const auto order = mOrder;
     mOrdered = false;
     lock.unlock();
-    const auto &models = Load(*order.Recipe);
+    const auto &[models, turn] = Load(*order.Recipe);
+    auto recipe = *order.Recipe;
+    recipe.Turn = turn;
     ModelPicture picture;
-    if (!models.empty()) picture = DrawItemModels(models, order.Size, {TurnAfter(*order.Recipe, order.Seconds), 0.22F, order.Seconds});
+    if (!models.empty()) picture = DrawItemModels(models, order.Size, {TurnAfter(recipe, order.Seconds), 0.22F, order.Seconds});
     lock.lock();
     mDrawn = std::move(picture);
     mDone = order;

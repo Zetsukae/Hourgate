@@ -75,6 +75,7 @@ class Mm3dSingleScreen {
     // path its options menu uses). Invalid text changes nothing.
     static bool ApplySettingsJson(std::string_view text, std::string* error);
     void ConfigureButtonOverlay(const NativeControlConfig&, NativePromptSet);
+    void SetWordButton(NativeControlAction);
     void SubmitButtonOverlayCommandList(uint32_t,uint32_t);
     void ObserveButtonOverlayDraw(uint64_t);
     void SelectButtonOverlay(std::span<const uint64_t>);

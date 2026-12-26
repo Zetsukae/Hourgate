@@ -98,6 +98,40 @@ bool GfxRenderingAPIVulkan::AdoptNativePicaProgram(NativePicaShaderProgram& shad
     return true;
 }
 
+uint64_t GfxRenderingAPIVulkan::NativePicaStandInKey(const GfxNativePicaDrawView& draw, bool nativeMemory) noexcept {
+    uint64_t key = 14695981039346656037ULL;
+    const auto add = [&key](uint64_t value) { key = (key ^ value) * 1099511628211ULL; key ^= key >> 29U; };
+    add(nativeMemory ? 1U : 0U);
+    add(draw.VertexShaderKey);
+    add(draw.CanonicalRasterStateId);
+    add(draw.GeometryIdentityAvailable ? draw.GeometryIdentity : 0U);
+    add(draw.AlphaTestEnabled ? 1U + static_cast<uint64_t>(draw.AlphaCompare) : 0U);
+    add(draw.VertexCount);
+    for (const auto& texture : draw.Textures) {
+        add(texture.Slot);
+        add(texture.PhysicalAddress);
+    }
+    return key;
+}
+
+void GfxRenderingAPIVulkan::RememberNativePicaStandIn(uint64_t key, NativePicaShaderProgram& program,
+                                                      Renderer3ds::PicaDevicePipelineRecord& pipeline,
+                                                      const Extension::PicaShaderPipelineResult& variant) {
+    if (mNativePicaStandIns.size() > 16384U) mNativePicaStandIns.clear();
+    mNativePicaStandIns[key] = {&program, &pipeline, variant.AppliedFeatures, variant.FragmentOutputs,
+                                variant.Decisions.Bits, variant.ReadsDrawControl};
+}
+
+const GfxRenderingAPIVulkan::NativePicaStandIn* GfxRenderingAPIVulkan::FindNativePicaStandIn(
+    uint64_t key, const Extension::PicaShaderPipelineResult& variant) const {
+    const auto found = mNativePicaStandIns.find(key);
+    if (found == mNativePicaStandIns.end()) return nullptr;
+    const auto& known = found->second;
+    const bool fits = known.Features == variant.AppliedFeatures && known.Outputs == variant.FragmentOutputs &&
+        known.Decisions == variant.Decisions.Bits && known.ReadsDrawControl == variant.ReadsDrawControl;
+    return fits ? &known : nullptr;
+}
+
 Renderer3ds::PicaDevicePipelineRecord& GfxRenderingAPIVulkan::GetOrCreateNativePicaPipeline(
     const GfxNativePicaDrawView& draw,
     NativePicaShaderProgram& shader, bool writesReactiveMask,

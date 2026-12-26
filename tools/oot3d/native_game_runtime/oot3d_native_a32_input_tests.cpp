@@ -1267,6 +1267,21 @@ int main(int argc, char** argv) {
     }
     Require(rejectedUnknownButton, "unknown native HID button was accepted");
 
+    {
+        StalledPressFilter filter;
+        using Action = NativeControlAction;
+        filter.BeginPoll(0.016);
+        Require(filter.Filter(Action::A, true) && !filter.Stalled(), "an ordinary press goes through");
+        filter.BeginPoll(0.4);
+        Require(filter.Filter(Action::A, true), "a button held since before the wait stays held");
+        Require(!filter.Filter(Action::B, true), "a press made during the wait is dropped");
+        Require(filter.Filter(Action::R, true), "the shield raised during the wait stays up");
+        filter.BeginPoll(0.016);
+        Require(!filter.Filter(Action::B, true), "a dropped press stays dropped while held");
+        Require(!filter.Filter(Action::B, false) && filter.Filter(Action::B, true),
+                "the next press goes through");
+    }
+
     std::error_code ignored;
     std::filesystem::remove(path, ignored);
     std::filesystem::remove(controlsPath, ignored);

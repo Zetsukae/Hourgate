@@ -765,6 +765,9 @@ struct NativeControlPollingState {
       PhysicalActions{};
   std::array<bool, Oot3dNativeGame::kNativeControlActionCount>
       PendingPressedActions{};
+  // Presses made while the picture stood still, and when it was last polled.
+  Oot3dNativeGame::StalledPressFilter StalledPresses;
+  std::chrono::steady_clock::time_point LastPoll{};
   int64_t PendingMouseDeltaX = 0;
   int64_t PendingMouseDeltaY = 0;
   double PendingInputSeconds = 0.0;

@@ -57,12 +57,19 @@ struct Canvas {
   // An item's picture `size` large round (x, y); `turned` stands the swords,
   // which lie slanted on the sheet, upright.
   void ItemPicture(std::uint8_t item, float x, float y, float size, UiColor color = {1, 1, 1, 1}, bool turned = false) const {
-    const auto *region = oot3d::ui::Oot3dItemIconAtlasRegion(static_cast<oot3d::ui::ItemId>(item));
-    if (region == nullptr) return;
-    const UiRect uv{static_cast<float>(region->rect.x) / oot3d::ui::kOot3dItemIconAtlasWidth,
-                    static_cast<float>(region->rect.y) / oot3d::ui::kOot3dItemIconAtlasHeight,
-                    static_cast<float>(region->rect.width) / oot3d::ui::kOot3dItemIconAtlasWidth,
-                    static_cast<float>(region->rect.height) / oot3d::ui::kOot3dItemIconAtlasHeight};
+    UiRect uv;
+    if (Pictures.IconPlace) {
+      const auto place = Pictures.IconPlace(item);
+      if (!place) return;
+      uv = {(*place)[0], (*place)[1], (*place)[2], (*place)[3]};
+    } else {
+      const auto *region = oot3d::ui::Oot3dItemIconAtlasRegion(static_cast<oot3d::ui::ItemId>(item));
+      if (region == nullptr) return;
+      uv = {static_cast<float>(region->rect.x) / oot3d::ui::kOot3dItemIconAtlasWidth,
+            static_cast<float>(region->rect.y) / oot3d::ui::kOot3dItemIconAtlasHeight,
+            static_cast<float>(region->rect.width) / oot3d::ui::kOot3dItemIconAtlasWidth,
+            static_cast<float>(region->rect.height) / oot3d::ui::kOot3dItemIconAtlasHeight};
+    }
     // The sheet is square, so its uv has the picture's proportions.
     const float scale = size / std::max(uv.width, uv.height), half = uv.width * scale * 0.5F, tall = uv.height * scale * 0.5F;
     const auto draw = [&](float shift, UiColor tint, bool shadow) {
@@ -116,10 +123,10 @@ struct Canvas {
   }
   void Number(const Cell &cell, float right, float baseline, float size) const {
     if (cell.Owned && cell.Count >= 0)
-      Text(right, baseline, size, std::to_string(cell.Count) + (cell.Item == 0x73U ? "/4" : ""), TextAlign::Right,
+      Text(right, baseline, size, std::to_string(cell.Count) + cell.Of, TextAlign::Right,
            !cell.Usable ? Colors.Disabled : cell.Full ? kFull : Colors.Text);
   }
-  [[nodiscard]] UiColor Tint(const Cell &cell) const { return cell.Usable ? UiColor{1, 1, 1, 1} : kOtherAge; }
+  [[nodiscard]] UiColor Tint(const Cell &cell) const { return cell.Usable ? MenuColor(cell.Color) : kOtherAge; }
   // A slot over the game: of the item bar, the gear bar.
   void Place(const Cell &cell, bool selected, bool gold) const {
     const auto rect = At(cell.X, cell.Y, cell.Width, cell.Height);
@@ -154,6 +161,8 @@ const char *CommandName(Command command) {
   case Command::Save: return "Save";
   case Command::LoadState: return "Load last save state";
   case Command::Map: return "Map";
+  case Command::SaveState: return "Make a save state";
+  case Command::Notebook: return "Bombers' Notebook";
   case Command::Settings: return "Settings";
   case Command::Quit: return "Quit game";
   default: return "";
@@ -189,8 +198,8 @@ void DrawHeader(const Canvas &canvas, Tab current, float open, const Snapshot &s
   const auto tab = canvas.At(kFirstTab + kTabStride * open, 0, 220, 113);
   Part(canvas.Out, kPartTab, {tab.x, 0, tab.width, tab.y + tab.height}, kPicture);
   for (std::size_t index = 0; index < kTabNames.size(); ++index)
-    canvas.Text(kFirstTab + kTabStride * static_cast<float>(index) + 110, 72, 36, kTabNames[index], TextAlign::Center,
-                index == static_cast<std::size_t>(current) ? canvas.Colors.Text : MenuColor(0xF0E4CA));
+    canvas.Text(kFirstTab + kTabStride * static_cast<float>(index) + 110, 72, 36, state.Game != nullptr ? state.Game->PageOf(static_cast<Tab>(index)).Name : kTabNames[index],
+                TextAlign::Center, index == static_cast<std::size_t>(current) ? canvas.Colors.Text : MenuColor(0xF0E4CA));
   canvas.Text(kFirstTab - 8, 71, 30, canvas.Pictures.Prompts[static_cast<std::size_t>(Control::TabPrevious)], TextAlign::Right);
   canvas.Text(kFirstTab + kTabStride * 4 + 2, 71, 30, canvas.Pictures.Prompts[static_cast<std::size_t>(Control::TabNext)]);
   // The rupees and what the wallet holds.
@@ -199,6 +208,25 @@ void DrawHeader(const Canvas &canvas, Tab current, float open, const Snapshot &s
   const float roomWidth = MeasureText(FontStyle::Heading, 30, room);
   canvas.Text(1838, 74, 30, room, TextAlign::Right, canvas.Colors.Help);
   canvas.Text(1834 - roomWidth, 74, 44, held, TextAlign::Right, state.Rupees >= most ? kFull : canvas.Colors.Text);
+  if (state.Game == nullptr) return; // the game's own stand there
+  Part(canvas.Out, kPartRupee, canvas.At(1822 - roomWidth - MeasureText(FontStyle::Heading, 44, held) - 32, 35, 30, 49), kPicture);
+  // Two rows of ten hearts, the last one as far as it is full; under them the magic.
+  constexpr float kHeart = 38, kLeft = 48;
+  const int hearts = std::min(state.HealthRoom / 16, 20);
+  const float top = hearts > 10 ? 14.0F : 32.0F;
+  for (int index = 0; index < hearts; ++index) {
+    const float x = kLeft + kHeart * static_cast<float>(index % 10), y = top + 33.0F * static_cast<float>(index / 10);
+    const float full = std::clamp(static_cast<float>(state.Health - index * 16) / 16.0F, 0.0F, 1.0F);
+    if (full < 1.0F) Part(canvas.Out, kPartHeartEmpty, canvas.At(x, y, 36, 34), kPicture);
+    auto part = kPartHeart;
+    part.Width *= full;
+    Part(canvas.Out, part, canvas.At(x, y, 36 * full, 34), kPicture);
+  }
+  if (state.MagicRoom <= 0) return;
+  const float under = top + (hearts > 10 ? 72.0F : 39.0F), wide = static_cast<float>(state.MagicRoom) * 3.9F;
+  Quad(canvas.Out, canvas.At(kLeft + 1, under, wide + 4, 14), MenuColor(0x1A120C), kPicture);
+  Quad(canvas.Out, canvas.At(kLeft + 3, under + 2, wide, 10), MenuColor(0x4A3522), kPicture);
+  Quad(canvas.Out, canvas.At(kLeft + 3, under + 2, wide * static_cast<float>(state.Magic) / static_cast<float>(state.MagicRoom), 10), MenuColor(0x5FBE3C), kPicture);
 }
 
 using ControlRow = std::pair<Control, const char *>;
@@ -353,18 +381,14 @@ void DrawControls(const Canvas &canvas) {
   column(kRightControls, 1270);
 }
 
-// How large each item's picture stands in its painted slot, and how far from
-// the middle; in dp, in the order of the slots.
-struct Standing {
-  float Size, X = 0.0F, Y = 0.0F;
-};
+// In the order of the slots.
 constexpr std::array<Standing, 23> kItemStanding{{{142}, {96}, {88}, {88, 8}, {250}, {72, 8}, {72, 8}, {72, 8}, {168}, {196, -10},
                                                   {100}, {102}, {86}, {90}, {102}, {102}, {102}, {134}, {134}, {134}, {134}, {114}, {120}}};
 
 } // namespace
 
 std::optional<std::uint8_t> PlayUi::DescribedItem(const Snapshot &state) const {
-  if (mMotion.Drawn != Screen::Pause || (mTab != Tab::Items && mTab != Tab::Collection)) return std::nullopt;
+  if (mMotion.Drawn != Screen::Pause || mTab == Tab::System || (mTab == Tab::Equipment && state.Game == nullptr)) return std::nullopt;
   const auto cells = TabCells(mTab, state);
   if (mSelected >= cells.size() || !cells[mSelected].Owned) return std::nullopt;
   return cells[mSelected].Item;
@@ -375,14 +399,18 @@ void PlayUi::DrawPause(std::vector<UiPrimitive> &output, const Snapshot &state, 
   const Tab tab = mTab;
   const std::size_t selected = mSelected;
   const float open = Settle(mMotion.Shown), turned = Settle(mMotion.Turned), chosen = Settle(mMotion.Chosen);
-  constexpr std::array<std::string_view, static_cast<std::size_t>(Tab::Count)> pages{kPageCollection, kPageEquipment, kPageItems, kPageSystem};
-  const std::array<std::span<const PageSlot>, static_cast<std::size_t>(Tab::Count)> slots{kCollectionSlots, kEquipmentSlots, kItemsSlots, kSystemSlots};
+  const auto *game = state.Game;
+  std::array<std::string_view, static_cast<std::size_t>(Tab::Count)> pages{kPageCollection, kPageEquipment, kPageItems, kPageSystem};
+  std::array<std::span<const PageSlot>, static_cast<std::size_t>(Tab::Count)> slots{kCollectionSlots, kEquipmentSlots, kItemsSlots, kSystemSlots};
+  for (std::size_t index = 0; game != nullptr && index < pages.size(); ++index)
+    pages[index] = game->PageOf(static_cast<Tab>(index)).Picture, slots[index] = game->PageOf(static_cast<Tab>(index)).Slots;
+  const bool showsLink = tab == Tab::Equipment && game == nullptr;
   const auto page = static_cast<std::size_t>(tab);
   // The page before lies under this one until it has come up. The equipment's
   // shows Link through it, so nothing may stay behind that one.
   if (turned < 1.0F) {
     DrawWhole(canvas, pages[static_cast<std::size_t>(mMotion.Before)], kShade);
-    if (tab == Tab::Equipment) canvas.Move(0U, 1.0F - turned);
+    if (showsLink) canvas.Move(0U, 1.0F - turned);
   }
   const auto content = output.size();
   DrawWhole(canvas, pages[page], kShade);
@@ -398,27 +426,29 @@ void PlayUi::DrawPause(std::vector<UiPrimitive> &output, const Snapshot &state, 
     }
     if (!cell.Owned) continue;
     const bool sword = cell.What == Cell::Kind::Gear && cell.GearType == 0U;
-    const Standing standing = cell.What == Cell::Kind::Item ? kItemStanding[index]
+    const Standing standing = game != nullptr               ? game->StandingOf(tab, index, cell)
+                              : cell.What == Cell::Kind::Item ? kItemStanding[index]
                               : sword                       ? Standing{174}
                               : cell.What == Cell::Kind::Gear ? Standing{132, 0, cell.GearType == 3U ? -6.0F : 0.0F}
                                                               : Standing{std::min(cell.Width, cell.Height) * 0.88F};
     canvas.ItemPicture(cell.Item, x + standing.X, y + standing.Y, standing.Size, canvas.Tint(cell), sword);
-    canvas.Number(cell, cell.X + cell.Width - (cell.Item == 0x01U ? 22.0F : 8.0F), cell.Y + cell.Height - 9, 36);
+    canvas.Number(cell, cell.X + cell.Width - (game == nullptr && cell.Item == 0x01U ? 22.0F : 8.0F), cell.Y + cell.Height - 9, 36);
   }
   if (tab == Tab::System) DrawControls(canvas);
   else if (selected < cells.size() && cells[selected].Owned) {
     const auto &cell = cells[selected];
-    const auto text = canvas.Pictures.Text ? canvas.Pictures.Text(cell.Item) : ItemText{};
+    auto text = canvas.Pictures.Text ? canvas.Pictures.Text(cell.Item) : ItemText{};
+    if (cell.Name[0] != '\0') text = {cell.Name, cell.Words};
     const auto words = output.size();
-    if (tab == Tab::Equipment) {
+    if (showsLink) {
       // Under Link, whom the opening shows.
       canvas.Words(960, 794, 520, text.Name, text.Description);
     } else {
-      const float x = tab == Tab::Items ? 1483.0F : 396.0F;
+      const float x = tab == Tab::Collection ? 396.0F : 1483.0F;
       if (look.Model == ItemModelView::State::Ready)
         canvas.Picture({.semantic_name = std::string(kItemModelTexture)}, {0, 0, 1, 1},
                        canvas.At(x - kItemModelSize * 0.5F, 402 - kItemModelSize * 0.5F, kItemModelSize, kItemModelSize),
-                       cell.Usable ? UiColor{1, 1, 1, 1} : kOtherAgeModel);
+                       cell.Usable ? MenuColor(cell.Color) : kOtherAgeModel);
       else if (look.Model == ItemModelView::State::None)
         canvas.ItemPicture(cell.Item, x, 420, 320, canvas.Tint(cell));
       canvas.Move(words, 1.0F, 0, 0, 0.90F + 0.10F * chosen, x, 420);
@@ -427,8 +457,10 @@ void PlayUi::DrawPause(std::vector<UiPrimitive> &output, const Snapshot &state, 
     canvas.Move(words, chosen, 0, (1.0F - chosen) * 12);
   }
   constexpr float kRight = 1852, kBaseline = 1050;
-  if (tab == Tab::Equipment)
+  if (showsLink)
     canvas.Hints({{Control::Camera, "Turn"}, {Control::Confirm, "Equip"}, {Control::Back, "Back"}}, kRight, kBaseline);
+  else if (tab == Tab::Equipment)
+    canvas.Hints({{Control::Confirm, "Wear or take off"}, {Control::Back, "Back"}}, kRight, kBaseline);
   else if (tab == Tab::Collection)
     canvas.Hints({{Control::Back, "Back"}}, kRight, kBaseline);
   else
@@ -481,7 +513,13 @@ void DrawSongs(const Canvas &canvas, std::uint8_t selected, const Snapshot &stat
     const auto place = canvas.At(x, y, width, height);
     const bool learned = state.Songs[song].Learned;
     SquareSlot(canvas.Out, place, canvas.Dp, song == selected && learned, kPanel);
-    if (learned) canvas.Picture(canvas.Pictures.OcarinaPage, SheetUv(kPlates[song].X, kPlates[song].Y, 64, 35), canvas.At(x + 9, y + 8, 136, 72));
+    if (!learned) continue;
+    auto plate = SheetUv(kPlates[song].X, kPlates[song].Y, 64, 35);
+    if (state.Game != nullptr) {
+      const auto &at = state.Game->LookOfSong(song).Plate;
+      plate = {at[0], at[1], at[2], at[3]};
+    }
+    canvas.Picture(canvas.Pictures.OcarinaPage, plate, canvas.At(x + 9, y + 8, 136, 72));
   }
   Cursor(canvas.Out, canvas.At(cursor[0], cursor[1], cursor[2], cursor[3]), canvas.Dp, kCorners);
   // The box of the game's messages.
@@ -505,7 +543,7 @@ void DrawSongs(const Canvas &canvas, std::uint8_t selected, const Snapshot &stat
       canvas.Text(770 + gap * static_cast<float>(index), kStaffTop + kStep * kHeights[note] + 15, 42,
                   canvas.Pictures.Prompts[static_cast<std::size_t>(Control::NoteL) + note], TextAlign::Center);
     }
-    canvas.Text(960, 806, 27, kSongWords[selected], TextAlign::Center, canvas.Colors.Help, FontStyle::Body);
+    canvas.Text(960, 806, 27, state.Game != nullptr ? state.Game->LookOfSong(selected).Words : kSongWords[selected], TextAlign::Center, canvas.Colors.Help, FontStyle::Body);
   }
   canvas.Move(words, chosen);
   canvas.Hints({{Control::Move, "Choose a song"}, {Control::Confirm, "Keep its notes in view"}, {Control::Back, "Back"}}, 1852, 1050);
@@ -646,13 +684,13 @@ void PlayUi::Append(std::vector<UiPrimitive> &output, const Snapshot &state, con
       Part(output, kPartArrowRight, canvas.At(960 + 106 - wide * 0.5F, kY + (kSize - tall) * 0.5F, wide, tall), kPicture);
     }
     // The bow's arrows: a small row of their own under its name.
-    constexpr std::uint8_t kBowSlot = 3U;
-    auto arrows = cells[selected].Slot == kBowSlot ? BowArrows(state) : std::vector<Cell>{};
+    const std::uint8_t bowSlot = state.Game != nullptr ? state.Game->BowSlot() : std::uint8_t{3U};
+    auto arrows = mBar == Bar::Items && cells[selected].Slot == bowSlot ? BowArrows(state) : std::vector<Cell>{};
     auto shown = cells[selected].Item;
     for (std::size_t index = 0; index < arrows.size(); ++index) {
       constexpr float kArrow = 88, kArrowStride = 112;
       auto &cell = arrows[index];
-      const bool chosen = HeldAs(cell).Item == HeldAs(cells[selected]).Item;
+      const bool chosen = HeldAs(cell, state).Item == HeldAs(cells[selected], state).Item;
       if (chosen) shown = cell.Item;
       if (mMotion.Arrows <= 0.02F) continue;
       cell.Width = cell.Height = kArrow;
@@ -705,6 +743,7 @@ void PlayUi::Append(std::vector<UiPrimitive> &output, const Snapshot &state, con
 }
 
 int WalletRoom(const Snapshot &state) noexcept {
+  if (state.Game != nullptr) return state.Game->WalletRoom(state);
   constexpr std::array<int, 4> kWallet{99, 200, 500, 500};
   return kWallet[(state.Upgrades >> 12U) & 3U];
 }

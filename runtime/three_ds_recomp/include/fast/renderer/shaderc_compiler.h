@@ -2,6 +2,7 @@
 #include "fast/renderer/spirv_cache.h"
 #include <functional>
 #include <map>
+#include <memory>
 #include <utility>
 #include <span>
 
@@ -36,6 +37,11 @@ class CachedPassShaderCompiler {
     void Configure(std::filesystem::path directory);
     std::vector<uint32_t> Resolve(std::string_view source, SpirvStage stage,
                                   const char* name, const ShaderDefines& defines = {});
+    // The same resolution as a job another thread may run: the lookups that
+    // belong to the owner happen here, the disk cache and the compiler in the
+    // job. The job stays valid without this object.
+    std::function<std::vector<uint32_t>()> Defer(std::string source, SpirvStage stage,
+                                                 std::string name, const ShaderDefines& defines = {});
     SpirvCacheStats Stats() const;
     bool Enabled() const;
     uint64_t BuiltinArtifactHits() const { return mBuiltinArtifactHits; }
@@ -51,7 +57,7 @@ class CachedPassShaderCompiler {
   private:
     std::filesystem::path mDirectory;
     std::vector<std::pair<const PassShaderArtifact*, size_t>> mArtifacts;
-    std::map<std::string, SpirvCache> mVariants;
+    std::map<std::string, std::shared_ptr<SpirvCache>> mVariants;
     TitleArtifactLookup mTitleArtifacts;
     uint64_t mBuiltinArtifactHits = 0;
     uint64_t mTitleArtifactHits = 0;

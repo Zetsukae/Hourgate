@@ -219,6 +219,14 @@ int main() {
         auto prepared = Fast::Extension::ResolvePicaPipelinePreparationItem(recipe, pack, VK_FORMAT_D32_SFLOAT);
         Check(prepared.Descriptor.DepthTest && prepared.Descriptor.DepthWrite &&
               prepared.Descriptor.Colors[0].colorWriteMask == 15);
+        // A title's own vertex program is the one its draws use: it wins over
+        // the pack's module for the same source.
+        const std::vector<uint32_t> titleSpirv{0x07230203, 0x00010000, 7, 1, 0};
+        const std::array titleVertices{Renderer3ds::PicaVertexArtifact{{1, 2, 8}, titleSpirv}};
+        Check(prepared.Descriptor.VertexSpirv[2] == 0);
+        prepared = Fast::Extension::ResolvePicaPipelinePreparationItem(
+            recipe, pack, VK_FORMAT_D32_SFLOAT, nullptr, titleVertices);
+        Check(prepared.Descriptor.VertexSpirv[2] == 7);
         recipe.OutlineOcclusionOnly = true;
         prepared = Fast::Extension::ResolvePicaPipelinePreparationItem(recipe, pack, VK_FORMAT_D32_SFLOAT);
         Check(!prepared.Descriptor.DepthTest && !prepared.Descriptor.DepthWrite &&

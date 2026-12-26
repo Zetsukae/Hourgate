@@ -76,6 +76,12 @@
 #include "fast/renderer3ds/slow_step_trace.h"
 
 namespace Fast {
+
+// A draw samples a copy whose producer this renderer never captured. The draw
+// has no picture to show; the frame around it does.
+struct UnresolvedPicaCopy final : std::runtime_error {
+    using std::runtime_error::runtime_error;
+};
 namespace {
 
 constexpr uint64_t kCustomTextureUploadBudgetBytes =

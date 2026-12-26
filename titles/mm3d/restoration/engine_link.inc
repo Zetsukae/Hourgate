@@ -55,7 +55,7 @@ Routine Engine::LinkCalc() {
     s.is_swimming=Flag(p,P::flags1,Value(Enum::Player::Flag1::InWater))&&(g.Read16(p+A::flags_94)&Value(Enum::Actor::Flag94::Grounded))==0;
     co_await FastArrow(p);
     const auto hud=g.Read32(CommonLayouts+8);
-    if(hud&&g.Read8(hud+Layout::ui_PlayHud::tatl_state)==0&&g.Read8(Common+C::save__inventory__items)==Value(Enum::Items::ItemId::Ocarina)&&g.Read16(s.gctx+G::hud_state__item_btn_opacity+8)==255&&pad&&(g.Read32(pad+Layout::pad_State::input__new_buttons)&Button::Right)) {
+    if(hud&&g.Read8(hud+Layout::ui_PlayHud::tatl_state)==Layout::ui_PlayHud::tatl_hidden&&g.Read8(Common+C::save__inventory__items)==Value(Enum::Items::ItemId::Ocarina)&&g.Read16(s.gctx+G::hud_state__item_btn_opacity+8)==255&&pad&&(g.Read32(pad+Layout::pad_State::input__new_buttons)&Button::Right)) {
         g.Write8(p+P::action_type,u8(Enum::Player::ActionType::OcarinaOrTransformation));g.Write8(p+P::action,u8(Enum::Items::Action::Ocarina));
     }co_return 0;
 }

@@ -58,13 +58,16 @@ std::optional<std::size_t> PageIndex(std::string_view name) noexcept {
     return std::nullopt;
 }
 
-void PreparePages() {
+void PreparePages(bool majora) {
     const std::lock_guard lock(gMutex);
     if (gStarted) return;
     gStarted = true;
-    for (std::size_t index = 0; index < gReady.size(); ++index)
-        if (PageData::kAll[index].Name != kPlateSheet && PageData::kAll[index].Name != kFileSheet)
-            gReady[index] = std::async(std::launch::async, Decode, index);
+    for (std::size_t index = 0; index < gReady.size(); ++index) {
+        const auto name = PageData::kAll[index].Name;
+        const bool page = name.starts_with("triaevum/menu/page_") && name != kPageSystem;
+        if (name == kPlateSheet || name == kFileSheet || (page && (name.find("majora") != name.npos) != majora)) continue;
+        gReady[index] = std::async(std::launch::async, Decode, index);
+    }
 }
 
 bool TakePage(std::size_t index, Pixels& pixels) {

@@ -399,6 +399,14 @@ NativeA32WindowSession::SaveState(const std::filesystem::path &path, bool withSe
     runtime.HostSettingsJson =
         Oot3dNativeGame::CaptureSavestateSettings(SavestateSettingsOwners());
   }
+  if (auto companion = titleSession ? titleSession->CaptureGuestCompanion() : std::nullopt) {
+    auto document = runtime.HostSettingsAvailable ? nlohmann::json::parse(runtime.HostSettingsJson, nullptr, false) : nlohmann::json::object();
+    if (document.is_object()) {
+      document["title_companion"] = std::move(*companion);
+      runtime.HostSettingsAvailable = true;
+      runtime.HostSettingsJson = document.dump();
+    }
+  }
   Oot3dNativeGame::NativeA32SavestateIoResult ioResult;
   if (!Oot3dNativeGame::SaveNativeA32State(
           path, savestateCompatibility, runtime, process, hostServices,
@@ -451,6 +459,7 @@ bool NativeA32WindowSession::LoadState(const std::filesystem::path &path,
   Oot3dNativeGame::ResetNativeActorVisibilityAfterStateLoad(widescreenProjection.ActorVisibility);
   picaCompositionTracker.Reset();
   if (titleSession) titleSession->Reset();
+  RestoreTitleCompanion(runtime);
   oot3dRumbleEvents.Reset();
   nativeControlPollingState.Rumble.Clear();
   widescreenProjection.Projection.PendingSceneFrustum.reset();
@@ -575,12 +584,19 @@ bool NativeA32WindowSession::LoadState(const std::filesystem::path &path,
   return true;
 }
 
+void NativeA32WindowSession::RestoreTitleCompanion(const Oot3dNativeGame::NativeA32SavestateRuntimeState &runtime) {
+  if (!titleSession || !runtime.HostSettingsAvailable) return;
+  const auto document = nlohmann::json::parse(runtime.HostSettingsJson, nullptr, false);
+  if (document.is_object() && document.contains("title_companion")) titleSession->RestoreGuestCompanion(document["title_companion"]);
+}
+
 void NativeA32WindowSession::ApplyLoadedSavestateSettings(
     const Oot3dNativeGame::NativeA32SavestateRuntimeState &runtime,
     bool applySettings) {
   lastSavestateMessage.clear();
   if (!applySettings) return;
-  if (!runtime.HostSettingsAvailable) {
+  if (const auto document = nlohmann::json::parse(runtime.HostSettingsJson, nullptr, false);
+      !runtime.HostSettingsAvailable || !document.is_object() || !document.contains("schema")) {
     lastSavestateMessage = "this state has no saved settings; current settings kept";
     std::cout << "oot3d_native_game: savestate settings: none stored\n";
     return;

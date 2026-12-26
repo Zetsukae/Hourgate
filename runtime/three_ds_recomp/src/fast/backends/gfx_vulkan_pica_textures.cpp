@@ -226,7 +226,7 @@ GfxRenderingAPIVulkan::ResolveNativePicaTexture(
                     texture.Height, texture.PhysicalAddress,
                     derivationError.c_str());
             }
-            throw std::runtime_error(
+            throw UnresolvedPicaCopy(
                 "raw PICA copy samples cannot be resolved: " + derivationError);
         }
         key.GpuCopyIdentity = derivesCopy
@@ -732,6 +732,9 @@ GfxRenderingAPIVulkan::ResolveNativePicaTexture(
             ::Oot3d::Renderer::
                 AzaharTextureResolveState::Ready;
         return record;
+    } catch (const UnresolvedPicaCopy&) {
+        // Not an error of the frame: the draw decides to sit out.
+        throw;
     } catch (const std::exception& exception) {
         SetNativeError(error, exception.what());
         return nullptr;

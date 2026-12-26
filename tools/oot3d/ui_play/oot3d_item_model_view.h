@@ -28,6 +28,14 @@ public:
   ItemModelView &operator=(const ItemModelView &) = delete;
 
   void SetSource(Source source) { mSource = std::move(source); }
+  // Another game's items: its models and how the first is turned. Called on
+  // the drawing thread, once for each item.
+  struct Loaded {
+    std::vector<ItemModel> Models;
+    float Turn = 0.0F;
+  };
+  using Loader = std::function<Loaded(std::uint8_t item)>;
+  void SetLoader(Loader loader) { mLoader = std::move(loader); }
 
   enum class State : std::uint8_t {
     None,    // no model: its flat picture stands in
@@ -48,10 +56,13 @@ private:
     bool operator==(const Order &) const = default;
   };
   void Work();
-  [[nodiscard]] const std::vector<ItemModel> &Load(const ItemModelRecipe &recipe);
+  [[nodiscard]] const Loaded &Load(const ItemModelRecipe &recipe);
+  [[nodiscard]] const ItemModelRecipe *Subject(std::uint8_t item);
 
   Source mSource;
+  Loader mLoader;
   // Of the frames.
+  std::map<std::uint8_t, ItemModelRecipe> mSubjects; // of the loader
   const ItemModelRecipe *mShown = nullptr;
   float mSeconds = 0.0F, mSinceOrder = 0.0F;
   ModelPicture mPicture;
@@ -65,7 +76,7 @@ private:
   ModelPicture mDrawn;
   std::thread mThread;
   // Of the thread.
-  std::map<const ItemModelRecipe *, std::vector<ItemModel>> mLoaded;
+  std::map<const ItemModelRecipe *, Loaded> mLoaded;
 };
 
 } // namespace Oot3dNativeGame::Play

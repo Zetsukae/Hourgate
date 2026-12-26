@@ -5,6 +5,7 @@
 #include "session.h"
 
 #include <memory>
+#include <nlohmann/json_fwd.hpp>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -51,6 +52,12 @@ class Mm3dRestorationPort {
     static std::vector<std::uint32_t> RegistryBoundaries();
     // Dynamic equivalent of donor s_hud.heart_group, zero before HUD Init.
     std::uint32_t HudHeartWidget() const noexcept;
+
+    // What Restoration keeps in its own memory on the console: where it built
+    // its HUD, its texts and what it counts. Lies outside the guest's memory
+    // here, so a save state carries it beside that.
+    nlohmann::json CaptureSession() const;
+    void RestoreSession(const nlohmann::json& saved);
 
   private:
     Mm3dGuestTask Run(Mm3dGuestCallContext& context, std::string_view action);

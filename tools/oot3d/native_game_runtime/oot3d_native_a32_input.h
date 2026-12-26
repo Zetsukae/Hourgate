@@ -231,6 +231,28 @@ void ApplyTopScreenStartRouting(NativeA32InputFrame& frame,
                                 bool guestRefreshWillConsume,
                                 TopScreenStartRoutingState& state) noexcept;
 
+// A face button pressed while the picture stood still (shaders built, a place
+// loading) answers a picture the player has not seen yet: played on the first
+// frame after the wait it turns an unread dialogue page. Such a press is
+// dropped until the button is released. The other buttons are held on purpose
+// (shield, targeting, running) and go through.
+class StalledPressFilter {
+public:
+    static constexpr double kStallSeconds = 0.18;
+    // Once per input poll, with the time since the previous one.
+    void BeginPoll(double secondsSincePreviousPoll) noexcept {
+        mStalled = secondsSincePreviousPoll >= kStallSeconds;
+    }
+    [[nodiscard]] bool Stalled() const noexcept { return mStalled; }
+    // The held state the game may see.
+    [[nodiscard]] bool Filter(NativeControlAction action, bool held) noexcept;
+
+private:
+    std::array<bool, kNativeControlActionCount> mHeld{};
+    std::array<bool, kNativeControlActionCount> mDropped{};
+    bool mStalled = false;
+};
+
 // SaveContext.game_mode uses 0 for ordinary play and 1 for the title
 // screen's gameplay demo; frontend modes begin at 2.
 constexpr bool

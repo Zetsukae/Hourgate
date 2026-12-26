@@ -138,11 +138,14 @@ struct Transform {
   }
 };
 
-std::vector<Transform> ReadBones(const Reader &file, std::size_t at) {
+// Majora's Mask 3D stores the same models with a little more in each part.
+constexpr std::uint32_t kMajora = 10U;
+
+std::vector<Transform> ReadBones(const Reader &file, std::size_t at, bool majora) {
   file.Expect(at, "skl ");
   std::vector<Transform> bones(Counted(file.U32(at + 8U)));
   for (std::size_t index = 0; index < bones.size(); ++index) {
-    const auto base = at + 0x10U + index * 0x28U;
+    const auto base = at + 0x10U + index * (majora ? 0x2CU : 0x28U);
     const auto parent = file.At<std::int16_t>(base + 2U);
     std::array<float, 9> v{};
     for (std::size_t value = 0; value < v.size(); ++value) v[value] = file.F32(base + 4U + value * 4U);
@@ -207,9 +210,10 @@ ColorStep::Input InputOf(std::uint16_t source, std::uint16_t part, bool alpha) {
   return input;
 }
 
-constexpr std::size_t kMaterialSize = 0x15CU, kStepSize = 0x28U;
+constexpr std::size_t kStepSize = 0x28U;
 
-std::vector<ModelMaterial> ReadMaterials(const Reader &file, std::size_t at, std::vector<std::array<std::uint32_t, 2>> &wraps) {
+std::vector<ModelMaterial> ReadMaterials(const Reader &file, std::size_t at, std::vector<std::array<std::uint32_t, 2>> &wraps, bool majora) {
+  const std::size_t kMaterialSize = majora ? 0x16CU : 0x15CU;
   file.Expect(at, "mats");
   const auto count = Counted(file.U32(at + 8U));
   const auto steps = at + 12U + count * kMaterialSize;
@@ -278,17 +282,20 @@ struct Attribute {
 
 std::vector<ArchivedModel> ModelsOfArchive(std::span<const std::uint8_t> archive) {
   const Reader file(archive);
-  file.Expect(0U, std::string_view("ZAR\x01", 4U));
+  // Majora's archives name their files twice: the second has the ending.
+  const bool majora = archive.size() > 3U && archive[0] == 'G';
+  file.Expect(0U, majora ? std::string_view("GAR\x02", 4U) : std::string_view("ZAR\x01", 4U));
   const auto count = file.U16(0xAU);
   const auto names = file.U32(0x10U), places = file.U32(0x14U);
+  const std::size_t entry = majora ? 12U : 8U;
   std::vector<ArchivedModel> models;
   for (std::size_t index = 0; index < count; ++index) {
-    auto name = file.Text(file.U32(names + index * 8U + 4U));
+    auto name = file.Text(file.U32(names + index * entry + entry - 4U));
     constexpr std::string_view ending = ".cmb";
     if (!name.ends_with(ending)) continue;
     name.resize(name.size() - ending.size());
     if (const auto folder = name.find_last_of("/\\"); folder != std::string::npos) name.erase(0, folder + 1U);
-    models.push_back({std::move(name), file.Part(file.U32(places + index * 4U), file.U32(names + index * 8U))});
+    models.push_back({std::move(name), file.Part(file.U32(places + index * 4U), file.U32(names + index * entry))});
   }
   return models;
 }
@@ -296,12 +303,15 @@ std::vector<ArchivedModel> ModelsOfArchive(std::span<const std::uint8_t> archive
 ItemModel ReadItemModel(std::span<const std::uint8_t> bytes) {
   const Reader file(bytes);
   file.Expect(0U, "cmb ");
-  const auto bones = ReadBones(file, file.U32(0x24U));
-  const std::size_t textures = file.U32(0x2CU), shapes = file.U32(0x30U), data = file.U32(0x38U), indices = file.U32(0x3CU), pixels = file.U32(0x40U);
+  const bool majora = file.U32(8U) == kMajora;
+  const std::size_t later = majora ? 4U : 0U; // one more chunk after the bones
+  const auto bones = ReadBones(file, file.U32(0x24U), majora);
+  const std::size_t textures = file.U32(0x2CU + later), shapes = file.U32(0x30U + later), data = file.U32(0x38U + later),
+                    indices = file.U32(0x3CU + later), pixels = file.U32(0x40U + later);
   ItemModel model;
   file.Expect(textures, "tex ");
   std::vector<std::array<std::uint32_t, 2>> wraps(Counted(file.U32(textures + 8U)), {0x2901U, 0x2901U});
-  model.Materials = ReadMaterials(file, file.U32(0x28U), wraps);
+  model.Materials = ReadMaterials(file, file.U32(0x28U + later), wraps, majora);
   for (std::size_t index = 0; index < wraps.size(); ++index) {
     const auto entry = textures + 0xCU + index * 0x24U;
     const auto width = file.U16(entry + 8U), height = file.U16(entry + 0xAU);
@@ -322,28 +332,30 @@ ItemModel ReadItemModel(std::span<const std::uint8_t> bytes) {
   file.Expect(list, "shp ");
   const auto shapeCount = Counted(file.U32(list + 8U));
   for (std::size_t mesh = 0, count = Counted(file.U32(meshes + 8U)); mesh < count; ++mesh) {
-    const auto shape = file.U16(meshes + 0x10U + mesh * 4U);
+    const auto meshAt = meshes + 0x10U + mesh * (majora ? 0xCU : 4U);
+    const auto shape = file.U16(meshAt);
     ModelPart part;
-    part.Material = file.U8(meshes + 0x12U + mesh * 4U);
+    part.Material = file.U8(meshAt + 2U);
     if (shape >= shapeCount || part.Material >= model.Materials.size()) throw std::runtime_error("the item model names a part it has not");
     const auto at = list + file.U16(list + 0x10U + shape * 2U);
     file.Expect(at, "sepd");
-    const auto flags = file.U16(at + 0xAU), constants = file.U16(at + 0x106U);
+    const auto flags = file.U16(at + 0xAU), constants = file.U16(at + (majora ? 0x122U : 0x106U));
     std::array<Attribute, 4> attributes{}; // place, normal, colour, coordinates
     for (std::size_t which = 0; which < attributes.size(); ++which) {
       auto &attribute = attributes[which];
-      const auto entry = at + 0x24U + which * 0x1CU;
-      attribute.Used = (flags & (1U << which)) != 0U;
+      const auto place = which + (majora && which >= 2U ? 1U : 0U); // tangents stand after the normals
+      const auto entry = at + 0x24U + place * 0x1CU;
+      attribute.Used = (flags & (1U << place)) != 0U;
       attribute.Offset = file.U32(entry);
       attribute.Scale = file.F32(entry + 4U);
       attribute.Type = file.U16(entry + 8U);
-      if ((constants & (1U << which)) != 0U || file.U16(entry + 0xAU) != 0U)
+      if ((constants & (1U << place)) != 0U || file.U16(entry + 0xAU) != 0U)
         attribute.Constant = std::array{file.F32(entry + 0xCU), file.F32(entry + 0x10U), file.F32(entry + 0x14U), file.F32(entry + 0x18U)};
-      attribute.Base = data + file.U32(data + 0x10U + which * 8U);
+      attribute.Base = data + file.U32(data + 0x10U + place * 8U);
     }
     part.Colored = attributes[2].Used;
     for (std::size_t group = 0, groups = file.U16(at + 8U); group < groups; ++group) {
-      const auto prms = at + file.U16(at + 0x108U + group * 2U);
+      const auto prms = at + file.U16(at + (majora ? 0x124U : 0x108U) + group * 2U);
       file.Expect(prms, "prms");
       const auto mode = file.U16(prms + 0xCU), boneCount = file.U16(prms + 0xEU);
       const auto boneList = prms + file.U32(prms + 0x10U), prm = prms + file.U32(prms + 0x14U);
@@ -357,7 +369,7 @@ ItemModel ReadItemModel(std::span<const std::uint8_t> bytes) {
       std::vector<std::uint32_t> known; // vertex of the file to vertex of this part, one more
       for (std::size_t index = 0; index + 2U < entries; index += 3U)
         for (std::size_t corner = 0; corner < 3U; ++corner) {
-          const auto vertex = static_cast<std::uint32_t>(Scalar(file, indices + first * (type == kUnsignedByte ? 1U : 2U), type, index + corner));
+          const auto vertex = static_cast<std::uint32_t>(Scalar(file, indices + first * (type == kUnsignedByte && !majora ? 1U : 2U), type, index + corner));
           if (vertex >= known.size()) known.resize(vertex + 1U);
           if (known[vertex] == 0U) {
             ModelVertex made;

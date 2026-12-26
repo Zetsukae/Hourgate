@@ -1116,6 +1116,7 @@ void GfxRenderingAPIVulkan::DestroyNativePicaPipelines() {
             vkDestroyPipeline(mDevice, record.Vulkan, nullptr);
         }
     }
+    mNativePicaStandIns.clear();
     mNativePicaPipelines.clear();
     mPicaPipelinePrewarmedProfiles.clear();
 }

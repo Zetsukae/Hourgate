@@ -295,6 +295,14 @@ void NativeA32WindowSession::Setup() {
   if (titleAdapter == Oot3dNativeGame::TitleAdapter::Oot3dEur)
     itemModel.SetSource([image = manifest->RomFsImagePath, offset = manifest->RomFsImageOffset, size = manifest->RomFsImageSize](
                             const std::string &name) { return Oot3dNativeGame::ReadGameFile(image, offset, size, "actor", name); });
+  if (auto *play = titleSession ? titleSession->PlayUi() : nullptr) {
+    play->Load([image = manifest->RomFsImagePath, offset = manifest->RomFsImageOffset, size = manifest->RomFsImageSize](
+                   const std::string &directory, const std::string &name) {
+                 return Oot3dNativeGame::ReadGameFile(image, offset, size, directory, name);
+               },
+               languageSettings->SystemId());
+    itemModel.SetLoader([play](std::uint8_t item) { return play->Models(item); });
+  }
   if (!launch.UiTexturePackDirectory.empty()) {
     // Forge's UI texture pack beneath the user's pack: the boot language's
     // folders, then the language-neutral textures.
@@ -313,6 +321,7 @@ void NativeA32WindowSession::Setup() {
   {
     auto& file = Fast::Extension::ActiveTitleGrassRulesFile();
     file.SetPath({});
+    file.SetDefaults(titleSession ? titleSession->GrassRuleDefaults() : std::nullopt);
     if (titleSession && !titleSession->GrassRuleNamespace().empty()) {
       const auto config = std::filesystem::absolute(
           launch.Host.ConfigurationPath.empty() ? "oot3d_native_game.json" : launch.Host.ConfigurationPath);
@@ -1763,6 +1772,10 @@ void NativeA32WindowSession::Setup() {
   auto &menuFontProvider = menuFontProviderStorage.emplace(&ocarinaText);
   menuFontProvider.SetLiveSource(std::string(Oot3dNativeGame::Play::kItemModelTexture),
                                  [this](oot3d::ui::UiTexturePixels &pixels) { return itemModel.Resolve(pixels); });
+  if (auto *play = titleSession ? titleSession->PlayUi() : nullptr) {
+    menuFontProvider.ShowMajoraPages();
+    menuFontProvider.SetLiveSource(play->Texture(), [play](oot3d::ui::UiTexturePixels &pixels) { return play->Resolve(pixels); });
+  }
   if (titleAdapter == Oot3dNativeGame::TitleAdapter::Oot3dEur)
     menuFontProvider.SetArtSource(Oot3dNativeGame::MakeGameMenuArtSource(
         manifest->RomFsImagePath, manifest->RomFsImageOffset, manifest->RomFsImageSize,
@@ -1863,6 +1876,7 @@ void NativeA32WindowSession::Setup() {
     nativeControlPollingState.PendingInputSeconds = 0.0;
     picaCompositionTracker.Reset();
     if (titleSession) titleSession->Reset();
+    RestoreTitleCompanion(restoredRuntime);
     frameCount = restoredRuntime.FrameCount;
     refreshTickRemainder = restoredRuntime.RefreshTickRemainder;
     nextVblankTick = restoredRuntime.NextVblankTick;

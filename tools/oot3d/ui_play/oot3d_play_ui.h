@@ -8,6 +8,7 @@
 
 #include "oot3d_item_model_view.h"
 #include "oot3d_menu_pad_art.h"
+#include "oot3d_menu_page_layout.h"
 #include "oot3d_ui/ui_primitives.h"
 #include "three_ds_input.h"
 
@@ -15,7 +16,9 @@
 #include <cstdint>
 #include <functional>
 #include <optional>
+#include <span>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace Oot3dNativeGame::Play {
@@ -33,7 +36,12 @@ struct Song {
   std::vector<std::uint8_t> Notes;
 };
 
+class Catalogue;
+
 struct Snapshot {
+  // What stands on the screens of a game other than Ocarina of Time; without
+  // one they are Ocarina of Time's.
+  const Catalogue *Game = nullptr;
   bool Child = false;
   std::array<std::uint8_t, kInventorySlots> Items{};
   std::array<std::uint8_t, 16> Ammo{};
@@ -51,6 +59,12 @@ struct Snapshot {
   std::uint8_t HeldSlot = kNoItem;
   // Per item: 0 adult Link, 1 child Link, 9 both.
   std::array<std::uint8_t, 0x48> ItemAge{};
+  // Hearts in quarters of a heart, and magic; the menu draws them only for
+  // another game than Ocarina of Time, whose own stand over it.
+  std::int16_t Health = 0, HealthRoom = 0, Magic = 0, MagicRoom = 0;
+  // The mask Link wears, and Majora's 24 masks by their places.
+  std::uint8_t WornMask = kNoItem;
+  std::array<std::uint8_t, 24> Masks{};
   // In the order of the game's song page: column + 4 x row.
   std::array<Song, kSongCount> Songs{};
 };
@@ -66,12 +80,13 @@ struct Pad {
 struct HoldItem {
   std::uint8_t Item = kNoItem;
   std::uint8_t Slot = kNoItem;
+  bool Mask = false; // worn or taken off, not held
 };
 struct EquipGear {
   std::uint8_t Type = 0U;  // sword, shield, tunic, boots
   std::uint8_t Value = 0U; // 1..3
 };
-enum class Command : std::uint8_t { None, Save, LoadState, Map, Settings, Quit };
+enum class Command : std::uint8_t { None, Save, LoadState, Map, Settings, Quit, SaveState, Notebook };
 enum class Cue : std::uint8_t { None, Move, Accept, Refuse, Close };
 
 struct Result {
@@ -117,6 +132,9 @@ struct PadLook {
 struct Look {
   oot3d::ui::UiTextureIdentity ItemIcons;   // icon_item_menu00
   oot3d::ui::UiTextureIdentity OcarinaPage; // menu_okarina_parts00
+  // Where an item stands on ItemIcons, in texture coordinates; the sheet of
+  // Ocarina of Time without one.
+  std::function<std::optional<std::array<float, 4>>(std::uint8_t)> IconPlace;
   std::function<ItemText(std::uint8_t)> Text;
   std::function<std::string(std::uint8_t)> SongName;
   std::array<std::string, static_cast<std::size_t>(Control::Count)> Prompts;
@@ -128,7 +146,7 @@ struct Look {
 // One place of a pause tab; also what the directions move between. Its
 // rectangle is in the pixels of a 1920 x 1080 picture.
 struct Cell {
-  enum class Kind : std::uint8_t { Item, Gear, Keepsake, Button } What = Kind::Item;
+  enum class Kind : std::uint8_t { Item, Gear, Keepsake, Button, Mask } What = Kind::Item;
   float X = 0.0F, Y = 0.0F, Width = 0.0F, Height = 0.0F;
   std::uint8_t Item = kNoItem;
   std::uint8_t Slot = kNoItem;
@@ -137,8 +155,47 @@ struct Cell {
   bool Usable = false;   // by Link at this age
   bool Equipped = false; // on the item button, or worn
   int Count = -1;
+  const char *Of = ""; // after the count
   bool Full = false;
+  // Said instead of the game's words for the item, and its colour.
+  const char *Name = "", *Words = "";
+  std::uint32_t Color = 0xFFFFFFU;
   Command Run = Command::None;
+};
+
+// How large an item's picture stands in its painted slot, and how far from
+// the middle; in dp.
+struct Standing {
+  float Size, X = 0.0F, Y = 0.0F;
+};
+
+// The row under the change button: what it changes.
+enum class Bar : std::uint8_t { Items, Masks, Count };
+
+// Another game's things on these screens.
+class Catalogue {
+public:
+  struct Page {
+    const char *Name = "";
+    std::string_view Picture;
+    std::span<const Menu::PageSlot> Slots;
+  };
+  // A song's plate on the game's sheet, in texture coordinates.
+  struct SongLook {
+    std::array<float, 4> Plate{};
+    const char *Words = "";
+  };
+  virtual ~Catalogue() = default;
+  [[nodiscard]] virtual const Page &PageOf(Tab tab) const = 0;
+  [[nodiscard]] virtual std::vector<Cell> Cells(Tab tab, const Snapshot &state) const = 0;
+  [[nodiscard]] virtual Standing StandingOf(Tab tab, std::size_t index, const Cell &cell) const = 0;
+  // What the bar offers now, by type.
+  [[nodiscard]] virtual std::vector<Cell> Holdable(const Snapshot &state, Bar bar) const = 0;
+  [[nodiscard]] virtual std::vector<Cell> Arrows(const Snapshot &state) const = 0;
+  [[nodiscard]] virtual bool IsBow(std::uint8_t item) const = 0;
+  [[nodiscard]] virtual std::uint8_t BowSlot() const = 0;
+  [[nodiscard]] virtual int WalletRoom(const Snapshot &state) const = 0;
+  [[nodiscard]] virtual const SongLook &LookOfSong(std::uint8_t song) const = 0;
 };
 
 [[nodiscard]] std::vector<Cell> TabCells(Tab tab, const Snapshot &state);
@@ -146,7 +203,7 @@ struct Cell {
 // whatever arrow it has.
 [[nodiscard]] std::vector<Cell> HoldableItems(const Snapshot &state);
 // What the button holds for a cell: an arrow is the bow with that element.
-[[nodiscard]] HoldItem HeldAs(const Cell &cell);
+[[nodiscard]] HoldItem HeldAs(const Cell &cell, const Snapshot &state);
 // The bow with its plain arrows and with each element Link has.
 [[nodiscard]] std::vector<Cell> BowArrows(const Snapshot &state);
 // The swords, shields, tunics or boots Link can wear now.
@@ -170,16 +227,18 @@ public:
   [[nodiscard]] std::uint8_t SelectedSong() const noexcept { return mSong; }
   [[nodiscard]] std::size_t SelectedCell() const noexcept { return mSelected; }
 
-  void OpenItemBar(const Snapshot &state);
+  void OpenItemBar(const Snapshot &state, Bar bar = Bar::Items);
+  [[nodiscard]] Bar CurrentBar() const noexcept { return mBar; }
   // False when there is nothing to choose between.
   bool OpenGearBar(std::uint8_t type, const Snapshot &state);
   void OpenSongSheet(const Snapshot &state);
   void OpenPause();
   void Close() noexcept { mScreen = Screen::None; }
   // The item held before the present one, if it can still be used.
-  [[nodiscard]] std::optional<HoldItem> PreviousItem(const Snapshot &state) const;
+  [[nodiscard]] std::optional<HoldItem> PreviousItem(const Snapshot &state, Bar bar = Bar::Items) const;
   // Once per refresh in play, so that the bar can put the latest first.
-  void NoteHeldItem(std::uint8_t item);
+  void NoteHeldItem(std::uint8_t item, const Snapshot &state);
+  void NoteWornMask(std::uint8_t mask);
 
   Result Update(const Pad &pad, const Snapshot &state);
   // The movement, once per presented frame. What is asked for takes effect in
@@ -235,7 +294,8 @@ private:
   bool mArrows = false;        // the bow's arrows are open under the bar
   std::uint8_t mBow = 0x03U;   // the bow as it was last held
   std::uint8_t mBowBefore = 0x03U; // as the bar opened
-  std::vector<std::uint8_t> mRecent; // latest first
+  Bar mBar = Bar::Items;
+  std::array<std::vector<std::uint8_t>, static_cast<std::size_t>(Bar::Count)> mRecent; // latest first
   Pad mPrevious{};
   Way mWay = Way::None;
   std::uint32_t mRepeat = 0U;

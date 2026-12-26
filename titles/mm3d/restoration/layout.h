@@ -381,6 +381,7 @@ inline constexpr std::uint32_t name=0x8; // const char * name
 namespace ui_PlayHud {
 inline constexpr std::uint32_t Size=0x23c;
 inline constexpr std::uint32_t tatl_state=0x19d; // TatlHudState tatl_state
+inline constexpr std::uint32_t tatl_hidden=4; // its value while Tatl does not call: where the HUD starts and ends (EUR v1.1 0x5f2e4c, 0x1958f4)
 }
 namespace ui_PlayBActionIcon {
 inline constexpr std::uint32_t Size=0x19c;

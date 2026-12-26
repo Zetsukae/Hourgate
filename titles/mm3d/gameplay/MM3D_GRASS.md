@@ -3,7 +3,9 @@
 The source/mask editor, saved grass preset, placement caches, blades/cards,
 wind, interaction field and coarse/refined grass shadow grids are shared.
 MM3D supplies only its rule-file namespace and native collision facts.
-No authored grass rule is installed by default. The owner's example and
+The game brings its own grass rules (`titles/mm3d/environment/mm3d_grass_rules.inc`,
+one per ground texture). They apply until the player authors rules of their own;
+an empty file from an older version counts as none authored. The owner's example and
 captures live outside the repository in `W/analysis/parity/GRASS`.
 
 ## Rules

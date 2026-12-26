@@ -422,7 +422,7 @@ bool MenuFontTextureProvider::IsMenuTexture(std::string_view semanticName) noexc
 }
 
 void MenuFontTextureProvider::UpdateArt() {
-    PreparePages();
+    PreparePages(mMajoraPages);
     if (!mArtSource) return;
     const std::lock_guard lock(mMutex);
     if (mComposing.valid()) {
@@ -440,7 +440,7 @@ void MenuFontTextureProvider::UpdateArt() {
 
 bool MenuFontTextureProvider::Resolve(const oot3d::ui::UiTextureIdentity& identity,
                                       oot3d::ui::UiTexturePixels& pixels, std::string* error) const {
-    if (mLiveSource && identity.semantic_name == mLiveName) return mLiveSource(pixels);
+    if (const auto live = mLive.find(identity.semantic_name); live != mLive.end()) return live->second(pixels);
     if (!IsMenuTexture(identity.semantic_name)) {
         if (mNext == nullptr) {
             if (error != nullptr) *error = "no texture provider for " + identity.semantic_name;

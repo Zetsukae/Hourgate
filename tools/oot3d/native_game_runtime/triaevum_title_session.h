@@ -17,6 +17,7 @@
 #include "fast/renderer3ds/pica_shader_source_identity.h"
 #include "fast/extension/grass_types.h"
 #include "gameplay_rumble.h"
+#include "triaevum_title_play.h"
 #include "triaevum_title_presentation.h"
 
 #include <nlohmann/json.hpp>
@@ -96,6 +97,8 @@ public:
   // The composition provider the CTR host feeds, or nullptr for the
   // session's own.
   virtual Oot3dPicaCommandListCompositionProvider *CompositionProvider() { return nullptr; }
+  // Its modern controls and play screens; null leaves the game's own.
+  virtual TitlePlayUi *PlayUi() { return nullptr; }
   // The shared renderer's native fragment lighting operand and lit shadow
   // receivers, which this title's shaders need.
   [[nodiscard]] virtual bool NativeFragmentLighting() const { return false; }
@@ -124,6 +127,11 @@ public:
       *error = "this title has no state settings";
     return false;
   }
+  // What the title keeps outside the guest's memory and the guest's state needs
+  // again: every save state carries it, with or without settings. Restored
+  // after Reset; a state without it is from before there was any.
+  [[nodiscard]] virtual std::optional<nlohmann::json> CaptureGuestCompanion() const { return std::nullopt; }
+  virtual void RestoreGuestCompanion(const nlohmann::json &) {}
   // The actor profiles (the title's own ids) whose rigid geometry may be
   // cached in static shadow layers. None by default: every actor is dynamic.
   [[nodiscard]] virtual StaticShadowActorPolicy StaticShadowActors() const { return {}; }

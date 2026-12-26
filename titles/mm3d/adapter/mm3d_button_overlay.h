@@ -62,6 +62,8 @@ public:
   // corner badge. Chord: the "ZR + X" form scaled to fit the same cell.
   enum class InlineChordStyle : uint8_t { Abbreviated, Chord };
   void SetInlineChordStyle(InlineChordStyle style) { mInlineChordStyle = style; }
+  // The key on the action button's ring, where another than A does its word.
+  void SetWordButton(NativeControlAction action) { mWordButton = action; }
   InlineChordStyle GetInlineChordStyle() const { return mInlineChordStyle; }
   static std::optional<InlineChordStyle> ParseInlineChordStyle(std::string_view text) {
     if (text == "abbreviated" || text == "glyph") return InlineChordStyle::Abbreviated;
@@ -263,7 +265,7 @@ private:
       action=NativeControlAction::A;
     bool ring=false;
     if (owner && LayoutNamed(m,*owner,"AActionIconBase") && Named(m,node,"bb00_ybtn")) {
-      action=NativeControlAction::A;ring=true;element=Mm3dTouchHudElement::ActionA;
+      action=mWordButton;ring=true;element=Mm3dTouchHudElement::ActionA;
     }
     if (owner && LayoutNamed(m,*owner,"BActionIcon") && Named(m,node,"a_button_base_pane")) {
       action=NativeControlAction::B;ring=true;element=Mm3dTouchHudElement::ActionB;
@@ -379,6 +381,7 @@ private:
   bool mTouchObserve=false;
   Mm3dTouchHudGroups mTouchGroups{};
   std::array<Mm3dTouchHudNativeMapping, kMm3dTouchHudElementCount> mApplied{};
+  NativeControlAction mWordButton=NativeControlAction::A;
   InlineChordStyle mInlineChordStyle=InlineChordStyle::Abbreviated;
   struct Style { NativeControlConfig Controls;NativePromptSet Prompts; };
   using Key=std::tuple<uint32_t,uint32_t,float,float>;

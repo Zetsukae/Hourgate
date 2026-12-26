@@ -677,7 +677,13 @@ if (TARGET oot3d_native_a32_aot OR TARGET oot3d_native_whole_aot OR
     if(TRIAEVUM_TITLE_MM3D)
         target_sources(oot3d_native_game PRIVATE
             titles/mm3d/adapter/mm3d_title_session.cpp
-            titles/mm3d/adapter/mm3d_window_icon.cpp)
+            titles/mm3d/adapter/mm3d_window_icon.cpp
+            titles/mm3d/play/mm3d_play_catalogue.cpp
+            titles/mm3d/play/mm3d_play_icons.cpp
+            titles/mm3d/play/mm3d_play_runtime.cpp
+            titles/mm3d/play/mm3d_play_texts.cpp)
+        set_source_files_properties(titles/mm3d/play/mm3d_play_catalogue.cpp
+            PROPERTIES INCLUDE_DIRECTORIES "${CMAKE_CURRENT_SOURCE_DIR}/titles/mm3d/restoration")
         target_compile_definitions(oot3d_native_game PRIVATE TRIAEVUM_TITLE_MM3D=1)
         # MM3D's built-in shader packs (PARITY_PLAN P7.1, produced by CATALOGS):
         # embedded exactly when both exist, as OoT3D's are; MM3D then has

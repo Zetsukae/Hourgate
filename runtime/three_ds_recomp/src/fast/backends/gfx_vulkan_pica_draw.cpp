@@ -19,6 +19,7 @@
 #include "fast/extension/grass_placement_audit.h"
 #include "fast/extension/grass_stage_profile.h"
 
+#include <map>
 #include <filesystem>
 #include <fstream>
 #include <iterator>
@@ -894,6 +895,9 @@ bool GfxRenderingAPIVulkan::PreparePicaSequenceDraw(
 #endif
         mDiagnostics.RecordNriDirectionalShadowPreparation(caster, !resolution.Cacheable);
         return true;
+    } catch (const UnresolvedPicaCopy&) {
+        // A caster without its texture stays out of the map.
+        return true;
     } catch (const std::exception& exception) {
         SetNativeError(error, exception.what());
         return false;
@@ -901,6 +905,23 @@ bool GfxRenderingAPIVulkan::PreparePicaSequenceDraw(
 }
 
 bool GfxRenderingAPIVulkan::SubmitPicaDraw(
+    const GfxNativePicaDrawView& draw, std::string* error) {
+    mMemoryTwin.Source = nullptr;
+    if (!SubmitPicaDrawPass(draw, error)) return false;
+    if (auto* source = mMemoryTwin.Source; source != nullptr) {
+        // Nothing is drawn: only the native-memory program of the same draw is
+        // asked for. A failure leaves it to the pass that will need it.
+        mMemoryTwin.Preparing = true;
+        mMemoryTwin.Ready = false;
+        std::string ignored;
+        const bool prepared = SubmitPicaDrawPass(draw, &ignored);
+        mMemoryTwin.Preparing = false;
+        source->MemoryTwinSettled = !prepared || mMemoryTwin.Ready;
+    }
+    return true;
+}
+
+bool GfxRenderingAPIVulkan::SubmitPicaDrawPass(
     const GfxNativePicaDrawView& draw, std::string* error) {
     Renderer3ds::SlowStepScope slowStep("pica_draw");
     try {
@@ -954,7 +975,7 @@ bool GfxRenderingAPIVulkan::SubmitPicaDraw(
             throw std::runtime_error("native PICA framebuffer dimensions are zero");
         }
 
-        if (mNativePicaCompositionSchedule.Valid()) {
+        if (!mMemoryTwin.Preparing && mNativePicaCompositionSchedule.Valid()) {
             std::string scheduleError;
             const bool matched =
                 mNativePicaCompositionSchedule.ConsumeDraw(
@@ -996,7 +1017,7 @@ bool GfxRenderingAPIVulkan::SubmitPicaDraw(
             if (sceneDraw && draw.DepthWriteEnabled && !UsesTranslucentBlend(draw.Blend))
                 ++mRimStats[static_cast<size_t>(draw.Composition.Layer) & 7U][2];
         }
-        const bool nativeMemoryOnly = mNativePicaCompositionSchedule.Purpose() ==
+        const bool nativeMemoryOnly = mMemoryTwin.Preparing || mNativePicaCompositionSchedule.Purpose() ==
             Renderer3ds::PicaCompositionPurpose::NativeMemory;
 
         const auto& graphicsSettings = mFrameGraphicsSettings;
@@ -2199,6 +2220,21 @@ bool GfxRenderingAPIVulkan::SubmitPicaDraw(
         if (!mPreparationQueue) AdoptNativePicaProgram(shaderIt->second, true);
         finishCpuStage(cpuTimings.ShaderCacheMilliseconds);
 
+        if (mMemoryTwin.Preparing) {
+            if (AdoptNativePicaProgram(shaderIt->second, false)) {
+                bool twinPending = false;
+                mNativePicaDrawGeometryGuideAtReset = false;
+                auto& twin = GetOrCreateNativePicaPipeline(
+                    effectiveDraw, shaderIt->second, shaderVariant.Reactive, shaderVariant.Domain,
+                    shaderVariant.RequestedFeatures, shaderVariant.AppliedFeatures, true, false, false,
+                    NativePicaPipelineAcquisition::Background, &twinPending);
+                mMemoryTwin.Ready = !twinPending;
+                if (!twinPending)
+                    RememberNativePicaStandIn(NativePicaStandInKey(draw, true), shaderIt->second, twin, shaderVariant);
+            }
+            return true;
+        }
+
         if (!nativeMemoryOnly && mInteractiveGrassProviderPlan.Valid() && opaqueWorldDraw) {
             auto latestGrassPerspective =
                 Extension::SceneViewRuntime::Instance()
@@ -2406,10 +2442,49 @@ bool GfxRenderingAPIVulkan::SubmitPicaDraw(
                 counters.UberToonDraws += decisions.Has(Extension::PicaEffectDecisions::Toon) ? 1U : 0U;
             }
         }
+        const bool worldDraw = sceneDraw && draw.Composition.Layer != Renderer3ds::PicaCompositionLayer::Ui;
+        const bool standsIn = worldDraw && draw.FragmentOperationMode == 0U && mPreparationQueue &&
+            !mFrameReproducibleProgramSelection;
+        const uint64_t standInKey = standsIn ? NativePicaStandInKey(draw, nativeMemoryOnly) : 0U;
+        if (standsIn && selectedPipeline == nullptr) {
+            if (const auto* standIn = FindNativePicaStandIn(standInKey, shaderVariant)) {
+                selectedPipeline = standIn->Pipeline;
+                selectedProgram = standIn->Program;
+                ++mNativePicaPreparationCounters.StandInDraws;
+            }
+        }
         if (selectedPipeline == nullptr && mPreparationQueue && mWorldArrival.Passes != 0U &&
             mFrameCounter < mWorldArrival.ExpiresFrame && sceneDraw && grassPerspectiveProjection &&
             draw.Composition.Layer != Renderer3ds::PicaCompositionLayer::Ui) {
             ++mWorldArrival.DeferredDraws;
+            return true;
+        }
+        // A program first met during play is built by the preparation workers:
+        // the draw joins the picture when it is ready instead of stopping it.
+        // Interface parts follow the same rule when they go straight to the
+        // screen. What may be drawn only once (interface textures, memory-only
+        // draws), untextured washes (a missing fade would flash the picture)
+        // and fixed-step sessions still complete their program here.
+        const bool screenInterfaceDraw = draw.UiFrameExtensionY > 1.0F && !draw.Textures.empty();
+        if (selectedPipeline == nullptr && mPreparationQueue && !mFrameReproducibleProgramSelection &&
+            !nativeMemoryOnly && draw.FragmentOperationMode == 0U && (worldDraw || screenInterfaceDraw)) {
+            if (static const bool traced = std::getenv("TRIAEVUM_PREPARATION_TRACE") != nullptr; traced) {
+                static std::map<const void*, std::pair<uint64_t, uint64_t>> ages;
+                auto& [first, last] = ages[&shaderIt->second];
+                if (last + 2U < mFrameCounter) first = mFrameCounter;
+                if (last != mFrameCounter && mFrameCounter - first == 90U) {
+                    const auto& preparation = shaderIt->second.Preparation;
+                    std::fprintf(stderr,
+                        "TRIAEVUM_DEFERRED_LONG frame=%llu preparing=%d done=%d contract=%d vs=%016llx fs=%016llx layer=%u queue=%zu pipelines=%zu\n",
+                        static_cast<unsigned long long>(mFrameCounter), preparation != nullptr,
+                        preparation == nullptr || preparation->Task == nullptr || preparation->Task->Done(),
+                        shaderIt->second.NriDescriptorContract, static_cast<unsigned long long>(draw.VertexShaderKey),
+                        static_cast<unsigned long long>(draw.FragmentShaderKey),
+                        static_cast<unsigned>(draw.Composition.Layer), mPreparationQueue->Pending(), mNativePicaPipelines.size());
+                }
+                last = mFrameCounter;
+            }
+            ++mNativePicaPreparationCounters.DeferredDraws;
             return true;
         }
         if (selectedPipeline == nullptr) {
@@ -2423,12 +2498,28 @@ bool GfxRenderingAPIVulkan::SubmitPicaDraw(
                 ++mNativePicaPreparationCounters.CompletedDraws;
                 const double milliseconds = std::chrono::duration<double, std::milli>(
                     std::chrono::steady_clock::now() - completionStart).count();
+                if (static const bool traced = std::getenv("TRIAEVUM_PREPARATION_TRACE") != nullptr; traced && milliseconds > 20.0)
+                    std::fprintf(stderr,
+                        "TRIAEVUM_COMPLETED_DRAW frame=%llu ms=%.0f scene=%d ui=%.2f textures=%zu operation=%u memory=%d layer=%u drawn=%zu\n",
+                        static_cast<unsigned long long>(mFrameCounter), milliseconds, sceneDraw, draw.UiFrameExtensionY,
+                        draw.Textures.size(), static_cast<unsigned>(draw.FragmentOperationMode), nativeMemoryOnly,
+                        static_cast<unsigned>(draw.Composition.Layer), mNativePicaPipelines.size());
                 mNativePicaPreparationCounters.CompleteMilliseconds += milliseconds;
                 mNativePicaPreparationCounters.MaximumCompleteMilliseconds =
                     std::max(mNativePicaPreparationCounters.MaximumCompleteMilliseconds, milliseconds);
             }
         } else if (selectedProgram == &shaderIt->second) {
             ++mNativePicaPreparationCounters.SpecializedDraws;
+            if (standsIn) RememberNativePicaStandIn(standInKey, shaderIt->second, *selectedPipeline, shaderVariant);
+            // The game now and then draws its whole scene once more into its
+            // own memory (a transformation, a picture taken), with another
+            // program for every draw. Idle workers prepare those beforehand.
+            if (worldDraw && !nativeMemoryOnly && draw.FragmentOperationMode == 0U && mPreparationQueue &&
+                !mFrameReproducibleProgramSelection && !selectedPipeline->MemoryTwinSettled &&
+                mFrameCounter >= selectedPipeline->MemoryTwinFrame && mPreparationQueue->Pending() == 0U) {
+                selectedPipeline->MemoryTwinFrame = mFrameCounter + 20U;
+                mMemoryTwin.Source = selectedPipeline;
+            }
         }
         mDiagnostics.RecordNriPicaShaderContract(
             selectedProgram->NriDescriptorContract,
@@ -3065,10 +3156,14 @@ bool GfxRenderingAPIVulkan::SubmitPicaDraw(
         const float viewportRight = draw.ViewportX + draw.ViewportWidth;
         const float viewportBottom = draw.ViewportY + draw.ViewportHeight;
         Renderer3ds::PicaUiFrameContentEvidence frameContent;
-        frameContent.CoversWholeTarget =
-            draw.ViewportX <= 0.0F && draw.ViewportY <= 0.0F &&
-            viewportRight >= static_cast<float>(draw.FramebufferWidth) &&
-            viewportBottom >= static_cast<float>(draw.FramebufferHeight);
+        // A title may keep its screen in a wider colour buffer (MM3D: 480 of 512
+        // columns). A draw with an interface frame has the screen as its
+        // viewport, so an untextured one can be a fade over the whole picture.
+        const bool titleScreenWash = draw.UiFrameExtensionY > 1.0F && draw.Textures.empty();
+        frameContent.CoversWholeTarget = titleScreenWash ||
+            (draw.ViewportX <= 0.0F && draw.ViewportY <= 0.0F &&
+             viewportRight >= static_cast<float>(draw.FramebufferWidth) &&
+             viewportBottom >= static_cast<float>(draw.FramebufferHeight));
         const bool wholeTargetUi = !draw.UiFramePlaced &&
             draw.CompositionDomain == Renderer3ds::PicaCompositionDomain::Ui &&
             frameContent.CoversWholeTarget &&
@@ -4338,6 +4433,10 @@ bool GfxRenderingAPIVulkan::SubmitPicaDraw(
                 draw.DepthTestEnabled,
                 draw.DepthWriteEnabled, UsesTranslucentBlend(draw.Blend),
                 draw.ColorWriteMask).Enable);
+        return true;
+    } catch (const UnresolvedPicaCopy&) {
+        // Reported where it was found: this draw sits out, the game goes on.
+        ++mGpuTextureCopySamplerCost.UnresolvedDraws;
         return true;
     } catch (const std::exception& exception) {
         SetNativeError(error, exception.what());

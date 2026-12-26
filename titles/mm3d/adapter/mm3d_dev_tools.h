@@ -297,7 +297,7 @@ public:
     o = {};
     player = 0;
     busy = -1;
-    if (!p || p != Play(g) || !CodeMatches(g))
+    if (!p || p != Mm3dDevAbi::Play(g) || !CodeMatches(g))
       return false;
     uint8_t state = 0, trigger = 0, mode = 0, form = 0;
     uint16_t overrideEntrance = 0, pause = 0, camIndex = 0;

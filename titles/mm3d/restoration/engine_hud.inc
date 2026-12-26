@@ -109,7 +109,7 @@ Routine Engine::HudDpad(u32 game) {
         if(old!=g.Read32(icon+Layout::ui_ItemIcon::icon_id))Opacity(widget,can?1:.3f);else AddOpacity(widget,can?.25f:-.25f,.3f);
     }
     const auto hud=g.Read32(CommonLayouts+8);
-    if(g.Read8(hud+Layout::ui_PlayHud::tatl_state)!=0){Opacity(w[14],0);fade=false;}
+    if(g.Read8(hud+Layout::ui_PlayHud::tatl_state)!=Layout::ui_PlayHud::tatl_hidden){Opacity(w[14],0);fade=false;}
     else if(game&&g.Read8(Common+C::save__inventory__items)==Value(I::Ocarina)) {
         const bool can=co_await CanUseItem(Value(I::Ocarina));AddOpacity(w[14],can?.25f:-.25f,.3f);
         const auto icon=g.Read32(w[14]+Layout::ui_Widget::layout),source=g.Read32(s.hud+H::icon_c_btn02);

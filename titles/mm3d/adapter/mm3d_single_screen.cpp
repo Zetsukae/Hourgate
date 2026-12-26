@@ -106,6 +106,7 @@ void Mm3dSingleScreen::ConfigureButtonOverlay(const NativeControlConfig& config,
     mButtonOverlay->ApplyTouchHud(ThreeDsRecomp::Input::OverlayTouchAnchors().Snapshot(), 240.0F * 16.0F / 9.0F,
                                   ResolveTopScreenTouchControlShape);
 }
+void Mm3dSingleScreen::SetWordButton(NativeControlAction action) { mButtonOverlay->SetWordButton(action); }
 void Mm3dSingleScreen::SubmitButtonOverlayCommandList(uint32_t address,uint32_t bytes) { mButtonOverlay->SubmitCommandList(address,bytes); }
 void Mm3dSingleScreen::ObserveButtonOverlayDraw(uint64_t draw) { mButtonOverlay->ObserveDraw(draw); }
 void Mm3dSingleScreen::SelectButtonOverlay(std::span<const uint64_t> draws) { mButtonOverlay->Select(draws); }

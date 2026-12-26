@@ -317,8 +317,97 @@ def system_page():
     return image, None
 
 
+# Majora's Mask: the items stand round a clock, the masks in places cut like
+# faces (titles/mm3d/play/mm3d_play_catalogue.cpp fills them).
+CLOCK = (725, 646)
+
+
+def face(x, y, w, h):
+    return [(x - w * 0.62, y - h), (x + w * 0.62, y - h), (x + w, y - h * 0.5), (x + w * 0.88, y + h * 0.3), (x + w * 0.4, y + h),
+            (x - w * 0.4, y + h), (x - w * 0.88, y + h * 0.3), (x - w, y - h * 0.5)]
+
+
+def majora_item_slots():
+    out = [disc(CLOCK[0] + 322 * math.sin(i * math.pi / 6), CLOCK[1] - 322 * math.cos(i * math.pi / 6), 73) for i in range(12)]
+    out += [hexagon(186 + 119 * i, 1240, 54, 92, 48) for i in range(7)]
+    return out + [chamfered(x, 1240, 54, 74, 22, 22) for x in (1032, 1150, 1268)]
+
+
+def majora_mask_slots():
+    out = [face(x, 400, 122, 136) for x in (274, 575, 876, 1177)]
+    return out + [face(250 + 237 * (i % 5), 698 + 194 * (i // 5), 86, 88) for i in range(20)]
+
+
+def majora_collection_slots():
+    out = [chamfered(1240, y, 98, 98, 34, 34) for y in (400, 720, 1040)]
+    out += [disc(1687 + 184 * math.sin(i * math.pi / 2), 560 - 184 * math.cos(i * math.pi / 2), 78) for i in range(4)] + [disc(1687, 560, 74)]
+    out += [hexagon(x, 1050, 78, 96, 42) for x in (1505, 1687, 1869)]
+    out += [lying(2235, 330, 184, 80, 50)] + [disc(x, y, 80) for y in (540, 750) for x in (2130, 2340)]
+    return out + [chamfered(x, 1000, 86, 108, 30, 30) for x in (2130, 2340)]
+
+
+def majora_items_page():
+    def carving(layer):
+        x, y = CLOCK
+        vine(layer, 54, 316, 54, 1420, 26, 84, 9)
+        vine(layer, 136, 1096, 1310, 1096, 17, 53, 6.5)
+        frame(layer, 104, 222, 1346, 1400)
+        for r, w in ((226, 12), (204, 6), (408, 10)):
+            layer.pen.ellipse([v * 2 for v in (x - r, y - r, x + r, y + r)], outline=255, width=w)
+        for i in range(60):
+            a, long = i * math.pi / 30, i % 5 == 0
+            layer.stroke([(x + math.sin(a) * r, y - math.cos(a) * r, 8 if long else 4) for r in (168 if long else 184, 200)])
+        # The sun and the moon share its middle.
+        layer.stroke([(x + math.cos(a) * 92, y + math.sin(a) * 92, 9) for a in np.linspace(0, 2 * math.pi, 90)])
+        for i in range(16):
+            a = i * math.pi / 8 + math.pi / 16
+            layer.stroke([(x + math.cos(a) * 104, y + math.sin(a) * 104, 11), (x + math.cos(a + 0.1) * (150 if i % 2 else 134), y + math.sin(a + 0.1) * (150 if i % 2 else 134), 2)])
+        layer.stroke([(x + 20 + math.cos(a) * 62, y + math.sin(a) * 74, 4 + 9 * abs(math.sin((a - math.pi / 2) / 2 * 2))) for a in np.linspace(math.pi * 0.5, math.pi * 1.5, 50)])
+        layer.stroke(spiral(x + 22, y, 40, math.pi, 1, 7, 1.3))
+        for sx in (1, -1):
+            for sy in (1, -1):
+                angle = math.atan2(-sy, -sx)
+                layer.stroke(spiral(x + sx * 520, y + sy * 318, 62, angle, sx * sy, 11, 1.7))
+                layer.stroke(spiral(x + sx * 554, y + sy * 196, 32, angle, -sx * sy, 8, 1.5))
+
+    return dark_side(carved(carving), 1394, False), None
+
+
+def majora_masks_page():
+    def carving(layer):
+        vine(layer, 54, 316, 54, 1420, 26, 84, 9)
+        vine(layer, 136, 574, 1310, 574, 15, 47, 6)
+        frame(layer, 104, 222, 1346, 1400)
+        for x in (424, 725, 1026):
+            layer.stroke([(x, 300, 3), (x, 400, 9), (x, 500, 3)])
+            for side in (1, -1):
+                layer.stroke(spiral(x + side * 2, 400 + side * 40, 20, math.pi if side > 0 else 0, 1, 6, 1.2))
+
+    return dark_side(carved(carving), 1394, False), None
+
+
+def majora_collection_page():
+    def carving(layer):
+        vine(layer, 2506, 316, 2506, 1310, 26, 84, 9)
+        vine(layer, 1390, 268, 1390, 1220, 21, 63, 7.5)
+        vine(layer, 1984, 268, 1984, 1220, 21, 63, 7.5)
+        for y in (560, 880):
+            vine(layer, 1150, y, 1330, y, 16, 51, 6.5)
+        frame(layer, 1100, 222, 2456, 1240)
+        for r in (91, 272):
+            layer.pen.ellipse([v * 2 for v in (1687 - r, 560 - r, 1687 + r, 560 + r)], outline=255, width=10)
+        for i in range(4):
+            a = i * math.pi / 2 + math.pi / 4
+            layer.stroke(spiral(1687 + 182 * math.cos(a), 560 + 182 * math.sin(a), 42, a + math.pi, 1, 9, 1.5))
+
+    return dark_side(carved(carving), 1056, True), None
+
+
 PAGES = {"items": (items_page, item_slots), "equipment": (equipment_page, gear_slots), "collection": (collection_page, collection_slots),
-         "system": (system_page, system_slots)}
+         "system": (system_page, system_slots), "majora_items": (majora_items_page, majora_item_slots),
+         "majora_masks": (majora_masks_page, majora_mask_slots), "majora_collection": (majora_collection_page, majora_collection_slots)}
+# The pages where something is worn or held.
+GOLDEN = ("items", "equipment", "majora_items", "majora_masks")
 
 
 def paper(w, h, x=0, y=0, coverage=None):
@@ -455,6 +544,50 @@ def chevrons():
     return shadowed(np.broadcast_to(np.array((255, 255, 255), "f4"), (72, 76, 3)).copy(), layer.done(), 4, 0.8, 2)
 
 
+def heart(full):
+    """One heart of Link's strength, lit from the top left like the wood."""
+    w, h = 72, 68
+    t = np.linspace(0, 2 * math.pi, 120)
+    points = [(36 + 1.86 * 16 * math.sin(a) ** 3, 30 - 1.86 * (13 * math.cos(a) - 5 * math.cos(2 * a) - 2 * math.cos(3 * a) - math.cos(4 * a))) for a in t[:-1]]
+    middle = (36, 32)
+
+    def cover(by):
+        layer = Layer(w, h)
+        layer.polygon([(middle[0] + (x - middle[0]) * by, middle[1] + (y - middle[1]) * by) for x, y in points])
+        return layer.done()
+
+    outer, inner = cover(1.0), cover(0.80)
+    yy, xx = np.mgrid[0:h, 0:w].astype("f4")
+    if full:
+        light = np.clip(1.16 - ((xx - 24) ** 2 + (yy - 20) ** 2) / 2100, 0.42, 1.2)[..., None]
+        color = np.array((214, 44, 40), "f4") * light
+        shine = np.exp(-(((xx - 22) / 6.5) ** 2 + ((yy - 20) / 4.5) ** 2))[..., None]
+        color = color + (np.array((255, 226, 210), "f4") - color) * shine * 0.75
+        rim = (58, 16, 14)
+    else:
+        color, rim = np.broadcast_to(np.array((40, 27, 20), "f4"), (h, w, 3)).copy(), (104, 80, 56)
+    return shadowed(over(np.broadcast_to(np.asarray(rim, "f4"), (h, w, 3)).copy(), color, inner), outer, 3, 0.6, 2)
+
+
+def rupee():
+    w, h = 56, 92
+    gem = [(28, 4), (50, 24), (50, 66), (28, 86), (6, 66), (6, 24)]
+    face = [(28, 22), (38, 31), (38, 59), (28, 68), (18, 59), (18, 31)]
+    shades = [(150, 238, 132), (62, 158, 70), (34, 108, 50), (26, 88, 42), (84, 190, 84), (176, 246, 150)]
+    color, layer = np.zeros((h, w, 3), "f4"), Layer(w, h)
+    layer.polygon(gem)
+    for i, shade in enumerate(shades):
+        side = Layer(w, h)
+        side.polygon([gem[i], gem[(i + 1) % 6], face[(i + 1) % 6], face[i]])
+        color = over(color, shade, np.clip(side.done() * 1.2, 0, 1))
+    middle = Layer(w, h)
+    middle.polygon(face)
+    color = over(color, (104, 214, 100), middle.done())
+    inner = Layer(w, h)
+    inner.polygon(grown(gem, -2.5))
+    return shadowed(over(np.broadcast_to(np.array((16, 52, 26), "f4"), (h, w, 3)).copy(), color, inner.done()), layer.done(), 3, 0.6, 2)
+
+
 PARTS = {
     "Band": band, "Tab": tab, "Plaque": plaque,
     "PlaqueGold": lambda: piece(lying(220, 60, 212, 52, 38), 440, 120, True),
@@ -465,7 +598,7 @@ PARTS = {
     "ArrowRight": lambda: arrow(44, 72, [(38, 36), (8, 6), (16, 36), (8, 66)], (250, 246, 236)),
     "RuleEnd": rule_end,
     "Answer": answer, "AnswerRing": lambda: ringed(capsule(RING + 212, RING + 52, 212, 52), 424 + 2 * RING, 104 + 2 * RING),
-    "Chevrons": chevrons,
+    "Chevrons": chevrons, "Heart": lambda: heart(True), "HeartEmpty": lambda: heart(False), "Rupee": rupee,
 }
 
 
@@ -706,7 +839,7 @@ def main():
         for points in shapes:
             x0, y0, x1, y1 = bounds(points)
             gold = None
-            if name in ("items", "equipment"):
+            if name in GOLDEN:
                 worn = image.copy()
                 slot(worn, points, True)
                 gold = len(golds)
@@ -776,7 +909,7 @@ def main():
            f"inline constexpr float kPartSheetWidth = 2048.0F, kPartSheetHeight = {part_height}.0F;",
            f"inline constexpr float kHeaderHeight = {HEADER}.0F / kPageTexelsPerDp;", ""]
     for name, rows in layout:
-        out.append(f"inline constexpr std::array<PageSlot, {len(rows)}> k{name.capitalize()}Slots{{{{")
+        out.append(f"inline constexpr std::array<PageSlot, {len(rows)}> k{"".join(word.capitalize() for word in name.split("_"))}Slots{{{{")
         for x, y, w, h, gold, index in rows:
             g = golds[gold] if gold is not None else None
             r = rings[index]

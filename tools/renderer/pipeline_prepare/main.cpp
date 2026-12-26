@@ -325,6 +325,9 @@ int TriAevumPipelinePrepareMain(int argc, char** argv) {
                 : titlePrograms  ? Fast::Extension::UberFragmentArtifacts()
                                  : Fast::Extension::StartupUberFragmentArtifacts(false, false),
                 Renderer3ds::NativeFragmentArtifacts(), startupDevice);
+        const Fast::Extension::PicaLocallyCompiledShaders compiled(args.at("--cache-dir"));
+        // Every draw looks here before the pack (oot3d_native_pica_vulkan_bridge.cpp).
+        const auto drawVertices = Oot3dNativeGame::TitleVertexArtifacts();
         const size_t total = parts.size() + entries.size();
         const auto progress = [&](size_t attempted, size_t prepared, size_t failed, const std::string& last) {
             flusher.Notice(prepared);
@@ -347,7 +350,8 @@ int TriAevumPipelinePrepareMain(int argc, char** argv) {
         if (!startup.Cancelled)
             recipes.Run(entries.size(), workers, [&](size_t index, std::string& why) {
                 const auto item = Fast::Extension::ResolvePicaPipelinePreparationItem(entries[index], pack, depthFormat,
-                                                                                &Fast::Extension::FindPicaBuiltInFragmentSpirv);
+                                                                                &Fast::Extension::FindPicaBuiltInFragmentSpirv,
+                                                                                drawVertices, &compiled);
                 const bool prepared = bridge.PreparePipeline(item.Descriptor);
                 if (!prepared) why = "NRI rejected pipeline " + std::to_string(index);
                 return validated(prepared, why);

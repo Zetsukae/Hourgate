@@ -220,6 +220,11 @@ void CachedPassShaderCompiler::AddArtifacts(std::span<const PassShaderArtifact> 
 
 std::vector<uint32_t> CachedPassShaderCompiler::Resolve(
     std::string_view source, SpirvStage stage, const char* name, const ShaderDefines& defines) {
+    return Defer(std::string(source), stage, name != nullptr ? name : "", defines)();
+}
+
+std::function<std::vector<uint32_t>()> CachedPassShaderCompiler::Defer(
+    std::string source, SpirvStage stage, std::string name, const ShaderDefines& defines) {
     auto artifact = FindBuiltinPassShaderSpirv(source, stage, defines);
     for (const auto& [data, size] : mArtifacts) {
         if (!artifact.empty()) break;
@@ -227,33 +232,37 @@ std::vector<uint32_t> CachedPassShaderCompiler::Resolve(
     }
     if (!artifact.empty()) {
         ++mBuiltinArtifactHits;
-        return {artifact.begin(), artifact.end()};
+        return [artifact] { return std::vector<uint32_t>(artifact.begin(), artifact.end()); };
     }
     if (mTitleArtifacts && defines.empty()) {
         if (const auto title = mTitleArtifacts(source, stage); !title.empty()) {
             ++mTitleArtifactHits;
-            return {title.begin(), title.end()};
+            return [title] { return std::vector<uint32_t>(title.begin(), title.end()); };
         }
     }
     // A fixed pass absent from the built-in catalogue (resolved once per pipeline).
     std::fprintf(stderr, "TRIAEVUM_PASS_ARTIFACT_MISS name=%s stage=%d defines=%zu\n",
-                 name != nullptr ? name : "", static_cast<int>(stage), defines.size());
+                 name.c_str(), static_cast<int>(stage), defines.size());
     std::string variant = "/pass-vulkan1.2/performance/main/v1";
     for (const auto& [key, value] : defines)
         variant += "/" + std::to_string(key.size()) + ":" + key +
                    "/" + std::to_string(value.size()) + ":" + value;
     auto [entry, inserted] = mVariants.try_emplace(variant);
     if (inserted) {
+        entry->second = std::make_shared<SpirvCache>();
         const auto& compiler = ShadercCompilerContract();
-        entry->second.Configure(mDirectory, compiler.empty() ? std::string{} : compiler + variant);
+        entry->second->Configure(mDirectory, compiler.empty() ? std::string{} : compiler + variant);
     }
-    return entry->second.Resolve(source, stage, [&] { return CompilePassShaderSpirv(source, stage, name, defines); });
+    return [cache = entry->second, source = std::move(source), stage, name = std::move(name), defines] {
+        return cache->Resolve(source, stage,
+                              [&] { return CompilePassShaderSpirv(source, stage, name.c_str(), defines); });
+    };
 }
 
 SpirvCacheStats CachedPassShaderCompiler::Stats() const {
     SpirvCacheStats total;
     for (const auto& [variant, cache] : mVariants) {
-        const auto& stats = cache.Stats();
+        const auto& stats = cache->Stats();
         total.Requests += stats.Requests; total.Hits += stats.Hits;
         total.Misses += stats.Misses; total.Rejected += stats.Rejected;
         total.Compilations += stats.Compilations; total.CompilationFailures += stats.CompilationFailures;

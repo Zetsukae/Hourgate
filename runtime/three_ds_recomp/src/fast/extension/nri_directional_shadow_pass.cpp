@@ -8,6 +8,7 @@
 #include "fast/extension/pica_directional_shadow_caster.h"
 #include "fast/extension/pica_directional_shadow_semantics.h"
 #include "fast/extension/resource_state_tracker.h"
+#include "fast/renderer/background_shader_programs.h"
 #include "fast/renderer3ds/pica_room_shadow_selection.h"
 #include "fast/renderer3ds/pica_native_point_replacement.h"
 #include "fast/renderer3ds/shadow_caster_stability_trace.h"
@@ -328,6 +329,7 @@ struct NriDirectionalShadowPass::Impl {
     std::unordered_set<uint64_t> FailedShadowPipelines;
     std::unordered_map<uint64_t, nri::Pipeline*> PointPipelines;
     std::unordered_set<uint64_t> FailedPointPipelines;
+    Renderer::BackgroundShaderPrograms AlphaCasterPrograms;
     std::unordered_map<uint64_t, nri::Descriptor*> CasterSamplers;
     // Contact shadows (Godot's screen space contact shadows compute).
     nri::PipelineLayout* ContactLayout = nullptr;
@@ -468,6 +470,18 @@ struct NriDirectionalShadowPass::Impl {
         return hash;
     }
 
+    // The alpha tested caster's fragment program, empty while it compiles.
+    std::optional<std::vector<uint32_t>> AlphaCasterProgram(const PicaSceneDrawRecord& caster) {
+        return AlphaCasterPrograms.Find(caster.FragmentShader->Key, [&]() -> Renderer::BackgroundShaderPrograms::Job {
+            auto shader = BuildPicaShadowCasterAlphaFragmentShader(
+                caster.FragmentShader->Source, caster.FragmentShader->Key, caster.FragmentShader->FragmentHooks);
+            if (!shader.Applied())
+                return []() -> std::vector<uint32_t> { throw std::runtime_error("alpha caster program not derivable"); };
+            return Interop->Shaders().Defer(std::move(shader.Source), Renderer::SpirvStage::Fragment,
+                                            "oot3d_nri_shadow_caster_alpha.frag");
+        });
+    }
+
     nri::Descriptor* SampledView(const PicaSceneTextureBinding& texture) {
         const auto image = FromSceneNativeHandle<VkImage>(texture.NativeImageHandle);
         if (image == VK_NULL_HANDLE || texture.ImageWidth == 0U || texture.ImageHeight == 0U ||
@@ -556,13 +570,10 @@ struct NriDirectionalShadowPass::Impl {
             vertex = Compile(Interop->Shaders(), casterShader.Source, Renderer::SpirvStage::Vertex,
                              "oot3d_nri_directional_shadow.vert");
             if (UsesAlphaCasterProgram(caster)) {
-                const auto alphaShader = BuildPicaShadowCasterAlphaFragmentShader(
-                    caster.FragmentShader->Source, caster.FragmentShader->Key, caster.FragmentShader->FragmentHooks);
-                if (!alphaShader.Applied()) {
-                    return reject();
-                }
-                fragment = Compile(Interop->Shaders(), alphaShader.Source, Renderer::SpirvStage::Fragment,
-                                   "oot3d_nri_shadow_caster_alpha.frag");
+                auto program = AlphaCasterProgram(caster);
+                if (!program)
+                    return nullptr; // Still compiling: this caster joins in a later frame.
+                fragment = std::move(*program);
             } else {
                 fragment = Compile(Interop->Shaders(), kPicaDirectionalShadowFragmentShader,
                                    Renderer::SpirvStage::Fragment, "oot3d_nri_directional_shadow.frag");
@@ -784,12 +795,10 @@ struct NriDirectionalShadowPass::Impl {
             vertex = Compile(Interop->Shaders(), casterShader.Source, Renderer::SpirvStage::Vertex,
                              "oot3d_nri_point_shadow.vert");
             if (UsesAlphaCasterProgram(caster)) {
-                const auto alphaShader = BuildPicaShadowCasterAlphaFragmentShader(
-                    caster.FragmentShader->Source, caster.FragmentShader->Key, caster.FragmentShader->FragmentHooks);
-                if (!alphaShader.Applied())
-                    return reject();
-                fragment = Compile(Interop->Shaders(), alphaShader.Source, Renderer::SpirvStage::Fragment,
-                                   "oot3d_nri_shadow_caster_alpha.frag");
+                auto program = AlphaCasterProgram(caster);
+                if (!program)
+                    return nullptr; // Still compiling: this caster joins in a later frame.
+                fragment = std::move(*program);
             } else {
                 fragment = Compile(Interop->Shaders(), kPicaDirectionalShadowFragmentShader,
                                    Renderer::SpirvStage::Fragment, "oot3d_nri_directional_shadow.frag");
@@ -2449,7 +2458,7 @@ void NriDirectionalShadowPass::Shutdown() {
     if (mImpl->ReceiverSampler != VK_NULL_HANDLE && mImpl->Device != VK_NULL_HANDLE) {
         vkDestroySampler(mImpl->Device, mImpl->ReceiverSampler, nullptr);
     }
-    *mImpl = {};
+    mImpl = std::make_unique<Impl>();
     mImpl->Reason = "NRI directional shadow pass is not initialized";
 }
 

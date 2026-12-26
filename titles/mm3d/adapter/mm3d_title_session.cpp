@@ -1,6 +1,7 @@
 // MM3D's title session: its hooks and guest patches (mm3d-dekui, Project
 // Restoration, lighting), its scene view and environment, its interface frame
 // and its developer tools, at the points the native A32 window session calls.
+#include "../environment/mm3d_title_grass_rules.h"
 #include "triaevum_developer_overrides.h"
 #include "triaevum_title_session.h"
 #include "../shaders/mm3d_builtin_shader_packs.h"
@@ -26,6 +27,8 @@
 #include "../gameplay/mm3d_actor_visibility.h"
 #include "../gameplay/mm3d_foliage_distance.h"
 #include "../dekui/hud_adjustments.h"
+#include "../dekui/hud_buttons.h"
+#include "../play/mm3d_play_runtime.h"
 #include "oot3d_dev_warp.h"
 #include "oot3d_native_a32_process.h"
 #include "oot3d_native_a32_registry.h"
@@ -58,6 +61,19 @@
 namespace Oot3dNativeGame {
 namespace {
 
+// The generated A32 registry is made from the game's code and is not in the
+// source tree. A product built without it runs the compiled title module, which
+// holds the blocks itself; every hook is still guarded by its code words.
+bool HasRegistry() {
+  return Oot3dNativeA32Registry().shard_count != 0U;
+}
+bool StartsBlock(uint32_t pc) {
+#if defined(OOT3D_WHOLE_AOT_PRODUCT_MODE)
+  if (!HasRegistry()) return true;
+#endif
+  return oot3d::recomp::a32::FindBlock(Oot3dNativeA32Registry(), pc) != nullptr;
+}
+
 class Mm3dTitleSession final : public TitleSession, public Oot3dPicaCommandListCompositionProvider {
 public:
   const char *GameName() const override { return "Majora's Mask 3D"; }
@@ -84,9 +100,24 @@ public:
   bool ApplySavestateTitleSettings(const nlohmann::json& settings, std::string* error) override {
     return Mm3dSingleScreen::ApplySettingsJson(settings.dump(), error);
   }
+  std::optional<nlohmann::json> CaptureGuestCompanion() const override {
+    if (!mRestoration) return std::nullopt;
+    return mRestoration->CaptureSession();
+  }
+  void RestoreGuestCompanion(const nlohmann::json& saved) override {
+    if (mRestoration) mRestoration->RestoreSession(saved);
+  }
   bool HasButtonOverlay() const override { return true; }
+  TitlePlayUi *PlayUi() override { return &mPlay; }
   void ConfigureButtonOverlay(const NativeControlConfig& config, NativePromptSet prompts) override {
-    if (mSingleScreen) mSingleScreen->ConfigureButtonOverlay(config, prompts);
+    if (mSingleScreen) mSingleScreen->ConfigureButtonOverlay(config, prompts), mSingleScreen->SetWordButton(mPlay.WordButton());
+    // The console's item buttons go out of the picture: the slots of the play
+    // screens (mm3d_play_runtime.h) stand there. A keeps its ring and its word.
+    for (std::size_t button = 1; button < Mm3dDekui::HudButtons::touch.size(); ++button) {
+      auto &place = Mm3dDekui::HudButtons::touch[button];
+      if (place.active) continue; // on the touch controls
+      place.scale = 1.0F, place.x = 0.0F, place.y = -200.0F, place.active = true;
+    }
   }
   void ObserveButtonOverlayDraw(uint64_t draw) override { if (mSingleScreen) mSingleScreen->ObserveButtonOverlayDraw(draw); }
   void SelectButtonOverlay(std::span<const uint64_t> draws) override { if (mSingleScreen) mSingleScreen->SelectButtonOverlay(draws); }
@@ -94,6 +125,7 @@ public:
     return mSingleScreen ? mSingleScreen->ButtonOverlay(scale, gameplayHudVisible) : std::vector<oot3d::ui::UiPrimitive>{};
   }
   std::string_view GrassRuleNamespace() const override { return "mm3d"; }
+  std::optional<nlohmann::json> GrassRuleDefaults() const override { return Mm3dTitleGrassRuleDefaults(); }
   std::vector<Fast::Extension::GrassInteractor> ActorInteractions(
       oot3d::recomp::a32::MemoryBus& memory, uint64_t sourceFrame) const override {
     auto contacts = CollectMm3dActorInteractions(memory, sourceFrame, mActorInteractionGuards);
@@ -281,7 +313,7 @@ public:
       // atmosphere spans) arm only once their guard words and blocks are
       // verified. Unverified, every draw stays in the Unknown layer and the
       // scene effects (AO, shadows, reflections, temporal AA) never run.
-      if (!mComposition.VerifyHooks(process.Memory(), &Oot3dNativeA32Registry()))
+      if (!mComposition.VerifyHooks(process.Memory(), HasRegistry() ? &Oot3dNativeA32Registry() : nullptr))
         throw std::runtime_error("MM3D lighting: wrong image or missing observer block; regenerate registry boundaries");
 #else
       // Each site whose code matches the mounted image replaces its
@@ -323,18 +355,18 @@ public:
 #endif
     }
     const bool visibility = mVisibility.Verify(process.Memory(), [](uint32_t pc) {
-      return oot3d::recomp::a32::FindBlock(Oot3dNativeA32Registry(), pc) != nullptr;
+      return StartsBlock(pc);
     });
     Mm3dDekui::ActorDrawDistance::result_policy_owned.store(visibility);
     if (!visibility) std::fprintf(stderr, "MM3D actor visibility disabled: guard or registry block mismatch\n");
     if (!mFoliage.Verify(process.Memory(), [](uint32_t pc) {
-          return oot3d::recomp::a32::FindBlock(Oot3dNativeA32Registry(), pc) != nullptr;
+          return StartsBlock(pc);
         })) std::fprintf(stderr, "MM3D foliage distance disabled: guard or registry block mismatch\n");
     if (!mTiming.Verify(process.Memory(), [](uint32_t pc) {
-          return oot3d::recomp::a32::FindBlock(Oot3dNativeA32Registry(), pc) != nullptr;
+          return StartsBlock(pc);
         })) std::fprintf(stderr, "MM3D timing receipts disabled: guard or registry block mismatch\n");
     if (!mFramePacing.Verify(process.Memory(), [](uint32_t pc) {
-          return oot3d::recomp::a32::FindBlock(Oot3dNativeA32Registry(), pc) != nullptr;
+          return StartsBlock(pc);
         })) std::fprintf(stderr, "MM3D frame pacing disabled: EUR guard or registry mismatch\n");
     mHostMemory = &process.Memory();
     if (!mLightArena.Verify(process.Memory()))
@@ -676,6 +708,7 @@ private:
   // MM3D's single-screen mode: its settings and the typed replacements of
   // guest instructions that read them.
   std::optional<Mm3dSingleScreen> mSingleScreen;
+  Mm3dPlay::PlayRuntime mPlay;
   Mm3dGuestCalls mGuestCalls;
   std::optional<Mm3dRestorationPort> mRestoration;
   Mm3dGuestPatches mGuestPatches;

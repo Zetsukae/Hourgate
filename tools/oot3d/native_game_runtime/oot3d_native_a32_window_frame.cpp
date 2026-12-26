@@ -815,10 +815,12 @@ bool NativeA32WindowSession::RunFrame() {
                                   activeTopScreenConfig.TouchLayout &&
                                   ThreeDsRecomp::Input::AnyTouchAnchored(touchAnchors);
   // The pause menu lies under the hearts and rupees, the others over the HUD.
+  auto *const titlePlay = titleSession ? titleSession->PlayUi() : nullptr;
+  if (titlePlay) titlePlay->Advance(static_cast<float>(presentationElapsedSeconds));
   playUi.Advance(static_cast<float>(presentationElapsedSeconds));
   const auto playScreen = playUi.DrawnScreen();
   itemModelState = itemModel.Show(
-      activeTopScreenConfig.ModernControls ? playUi.DescribedItem() : std::nullopt,
+      titlePlay ? titlePlay->DescribedItem() : activeTopScreenConfig.ModernControls ? playUi.DescribedItem() : std::nullopt,
       static_cast<std::uint32_t>(std::ceil(static_cast<float>(uiRegion.Height) * Oot3dNativeGame::Play::kItemModelSize / 1080.0F)),
       static_cast<float>(presentationElapsedSeconds));
   const auto playLook = activeTopScreenConfig.ModernControls ? PlayUiLook() : Oot3dNativeGame::Play::Look{};
@@ -3620,6 +3622,15 @@ const char *PlayDpadActionName(Oot3dNativeGame::TopScreenDpadAction action) {
 
 // The modern controls: maps the pad, opens and drives the play screens.
 void NativeA32WindowSession::UpdatePlayUi(Oot3dNativeGame::NativeA32InputFrame &inputFrame) {
+  if (auto *play = titleSession ? titleSession->PlayUi() : nullptr) {
+    Oot3dNativeGame::TitlePlayUi::Outcome outcome;
+    play->HasState = savestateLibrary && savestateLibrary->LastState().has_value();
+    std::string error;
+    if (!play->Update(*processStorage, inputFrame, kTopScreenDirectCallReturn, &outcome, &error))
+      throw std::runtime_error("the play screens failed: " + error);
+    RunPlayCommand(outcome.Run);
+    return;
+  }
   if (!nativeCandidateDispatch.TopScreenUiProfile) return;
   using Oot3dNativeGame::Play::Command;
   if (wideItemsStorage) {
@@ -3640,6 +3651,17 @@ void NativeA32WindowSession::UpdatePlayUi(Oot3dNativeGame::NativeA32InputFrame &
   case Command::Save: nativeCandidateDispatch.PauseTransaction->RequestSelectSave(); break;
   case Command::Map:
     nativeCandidateDispatch.PauseTransaction->RequestOpenLastPage(Oot3dNativeGame::NativeA32TopScreenPage::Map);
+    break;
+  default: RunPlayCommand(outcome.Run); break;
+  }
+}
+
+// What the menu asks of the session itself.
+void NativeA32WindowSession::RunPlayCommand(Oot3dNativeGame::Play::Command command) {
+  using Oot3dNativeGame::Play::Command;
+  switch (command) {
+  case Command::SaveState:
+    if (savestateLibrary) savestateLibrary->Request({Oot3dNativeGame::SavestateRequestKind::Save, false, {}});
     break;
   case Command::LoadState:
     if (savestateLibrary && savestateLibrary->LastState())
@@ -3741,8 +3763,10 @@ Oot3dNativeGame::Play::Look NativeA32WindowSession::PlayUiLook() const {
 void NativeA32WindowSession::UpdateCinematicSkip(Oot3dNativeGame::NativeA32InputFrame &inputFrame) {
   using Oot3dNativeGame::NativeA32HidButton;
   using Key = Oot3dNativeGame::Play::CinematicSkip::Key;
-  if (!nativeCandidateDispatch.TopScreenUiProfile) return;
+  auto *const titlePlay = titleSession ? titleSession->PlayUi() : nullptr;
+  if (!nativeCandidateDispatch.TopScreenUiProfile && titlePlay == nullptr) return;
   constexpr auto mask = Oot3dNativeGame::NativeA32HidButtonMask;
+  auto &memory = processStorage->Memory();
   auto &buttons = inputFrame.Hid.Buttons;
   auto &startPressed = nativeCandidateDispatch.TopScreenStartRouting.OpenRequested;
   const std::uint32_t held = buttons & (mask(NativeA32HidButton::Start) | mask(NativeA32HidButton::Y));
@@ -3751,7 +3775,7 @@ void NativeA32WindowSession::UpdateCinematicSkip(Oot3dNativeGame::NativeA32Input
   const auto key = startPressed || (pressed & mask(NativeA32HidButton::Start)) != 0U ? Key::Menu
                    : pressed != 0U                                                   ? Key::PutAway
                                                                                      : Key::None;
-  const auto step = cinematicSkip.Refresh(Oot3dNativeGame::ReadCinematic(processStorage->Memory()), key);
+  const auto step = cinematicSkip.Refresh(titlePlay != nullptr ? titlePlay->Cinematic(memory) : Oot3dNativeGame::ReadCinematic(memory), key);
   if (step.TakesKeys) {
     buttons &= ~held;
     startPressed = false;
@@ -3790,6 +3814,16 @@ void NativeA32WindowSession::SubmitAnswers(const oot3d::ui::N64UiOutputRegion &u
 }
 
 void NativeA32WindowSession::SubmitPlayUi(const oot3d::ui::N64UiOutputRegion &uiRegion) {
+  if (auto *play = titleSession ? titleSession->PlayUi() : nullptr) {
+    if (inGameMenuStorage->IsOpen()) return;
+    const float width = 240.0F * static_cast<float>(uiRegion.Width) / static_cast<float>(std::max<uint32_t>(1U, uiRegion.Height));
+    auto look = PlayUiLook();
+    play->CompleteLook(look);
+    std::vector<oot3d::ui::UiPrimitive> primitives;
+    play->Append(primitives, look, width, 240.0F, !photoModeHudHidden);
+    PresentPlayPrimitives(std::move(primitives), uiRegion);
+    return;
+  }
   if (!activeTopScreenConfig.ModernControls || inGameMenuStorage->IsOpen()) return;
   const float width = 240.0F * static_cast<float>(uiRegion.Width) / static_cast<float>(std::max<uint32_t>(1U, uiRegion.Height));
   std::vector<oot3d::ui::UiPrimitive> primitives;

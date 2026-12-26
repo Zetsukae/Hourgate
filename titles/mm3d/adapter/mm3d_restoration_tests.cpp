@@ -235,6 +235,21 @@ void TestReadMessageEdits() {
 // F07 diagnostic: the env trace prefix names restoration sites by action
 // (rst.MainScreen_...), as the real Register builds them; the dispatch name
 // stays the hook file. A prefix that names no action reports nothing.
+// A save state keeps what the port knows beside the guest's memory.
+void TestSessionInSaveStates() {
+    Mm3dGuestCalls calls;
+    Mm3dRestorationPort port(calls);
+    auto saved = port.CaptureSession();
+    Require(!saved.at("hud_ready").get<bool>(), "a new port already has its hud");
+    saved["hud_ready"] = true;
+    saved["bomber_data"][2] = 7;
+    saved["npc_positions"] = nlohmann::json::array({nlohmann::json::array({0x08300000U, 1.5F, 3})});
+    port.RestoreSession(saved);
+    Require(port.CaptureSession() == saved, "the session did not come back as it was saved");
+    port.RestoreSession({{"hud_ready", false}});
+    Require(port.CaptureSession() == saved, "another version's session replaced the running one");
+}
+
 void TestTraceNamesRealRegistration() {
     WordMemory memory;
     for(const auto& site:SourceSites)for(unsigned i=0;i<site.guard_count;++i)memory.Words[site.guards[i].first]=site.guards[i].second;
@@ -259,6 +274,7 @@ int main(int argc,char** argv) {
     TestItemAssign();
     TestSites();
     TestCalc();
+    TestSessionInSaveStates();
     TestTraceNamesRealRegistration();
     TestReadMessageEdits();
     RestorationPortTests::All(argc>1?argv[1]:nullptr);

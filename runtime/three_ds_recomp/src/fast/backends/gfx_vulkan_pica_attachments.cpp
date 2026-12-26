@@ -17,7 +17,7 @@ void CheckAttachmentVk(VkResult result, const char* operation) {
 } // namespace
 
 Extension::PicaAttachmentRequirements GfxRenderingAPIVulkan::ActivePicaAttachmentRequirements() const noexcept {
-    return mNativePicaCompositionSchedule.Purpose() == Renderer3ds::PicaCompositionPurpose::NativeMemory
+    return mMemoryTwin.Preparing || mNativePicaCompositionSchedule.Purpose() == Renderer3ds::PicaCompositionPurpose::NativeMemory
         ? Extension::PicaAttachmentRequirements{}
         : mFramePicaAttachmentRequirements;
 }

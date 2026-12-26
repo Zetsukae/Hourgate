@@ -55,10 +55,15 @@ enum class PicaShaderInstrumentationFeature : uint32_t {
 #endif
 };
 
-// Every defined feature (FaceNormalGuide is the highest): persisted masks such
-// as pipeline recipes accept exactly these. A new feature extends it here.
+// Every defined feature except the developers' ShadowProbe: persisted masks
+// such as pipeline recipes accept exactly these. A new feature extends it here;
+// a recipe with an unknown one is refused, and its pipeline is then built (and
+// waited for) during play.
 inline constexpr uint32_t kPicaShaderInstrumentationFeatureBits =
-    (static_cast<uint32_t>(PicaShaderInstrumentationFeature::FaceNormalGuide) << 1U) - 1U;
+    ((static_cast<uint32_t>(PicaShaderInstrumentationFeature::FaceNormalGuide) << 1U) - 1U) |
+    static_cast<uint32_t>(PicaShaderInstrumentationFeature::FragmentLightingOperand) |
+    static_cast<uint32_t>(PicaShaderInstrumentationFeature::FragmentLightingBalance) |
+    static_cast<uint32_t>(PicaShaderInstrumentationFeature::NativeFragmentLitShadows);
 
 constexpr PicaShaderInstrumentationFeature operator|(PicaShaderInstrumentationFeature left,
                                                      PicaShaderInstrumentationFeature right) noexcept {

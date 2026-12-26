@@ -1775,3 +1775,50 @@ TEST(TitleGrassRulesFile, RefusesUnknownOrCorruptFilesAndSurfacesWriteFailure) {
     EXPECT_FALSE(file.Store(graphics, root, host));
     std::filesystem::remove_all(dir);
 }
+
+// A title's shipped grass reaches a player who has no rule file, or the empty
+// one an earlier version wrote; rules they edit or clear are theirs.
+TEST(Oot3dGraphicsSettingsPersistence, ShippedTitleGrassRulesYieldToAuthoredOnes) {
+    using namespace Fast::Extension;
+    const auto directory = std::filesystem::temp_directory_path() / "triaevum-shipped-grass-rules";
+    std::filesystem::remove_all(directory);
+    const auto path = directory / "rules.json";
+    const nlohmann::json rule{{"RuleId", 1}, {"Channel", "Green"}, {"InputBlack", 0.0}, {"InputWhite", 0.25},
+        {"Target", {{"AssetName", ""}, {"Rgba8Hash", "be15aff93dfdcd88"}, {"Width", 256}, {"Height", 256}, {"MapperSlotMask", 7}}}};
+    TitleGrassRulesFile file;
+    file.SetPath(path);
+    const auto load = [&] {
+        GraphicsSettingsLoadResult settings;
+        file.LoadSettings(settings);
+        return settings.Value;
+    };
+    const auto store = [&](const GraphicsSettings& value) {
+        nlohmann::json host;
+        return file.Store(SerializeGraphicsSettings(value), nlohmann::json::object(), host);
+    };
+    EXPECT_TRUE(load().Grass.Rules.empty());
+    ASSERT_TRUE(store({}));  // the empty file of a version without shipped rules
+    file.SetDefaults(nlohmann::json{{"Sources", nlohmann::json::array({rule})}, {"Masks", nlohmann::json::array()}});
+    auto shipped = load();
+    ASSERT_EQ(shipped.Grass.Rules.size(), 1U);
+    EXPECT_FLOAT_EQ(shipped.Grass.Rules.front().InputWhite, 0.25F);
+    EXPECT_EQ(shipped.GrassSavedPreset.Rules.size(), 1U);
+
+    // Saving other settings does not freeze the shipped rules into the file.
+    ASSERT_TRUE(store(shipped));
+    auto second = rule;
+    second["RuleId"] = 2;
+    second["Target"]["Rgba8Hash"] = "be15aff93dfdcd89";
+    file.SetDefaults(nlohmann::json{{"Sources", nlohmann::json::array({rule, second})}, {"Masks", nlohmann::json::array()}});
+    auto updated = load();
+    EXPECT_EQ(updated.Grass.Rules.size(), 2U);
+
+    updated.Grass.Rules.pop_back();
+    ASSERT_TRUE(store(updated));
+    EXPECT_EQ(load().Grass.Rules.size(), 1U);
+    updated.Grass.Rules.clear();
+    updated.GrassSavedPreset.Rules.clear();
+    ASSERT_TRUE(store(updated));
+    EXPECT_TRUE(load().Grass.Rules.empty());
+    std::filesystem::remove_all(directory);
+}

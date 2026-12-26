@@ -434,7 +434,7 @@ bool PlayUiRuntime::Update(NativeA32Process &process, const TopScreenUiConfig &c
       else if (mElementBow != 0U && mState.Items[kElementSlots[mElementBow - 0x38U]] != kNoItem &&
                memory.Write8(kButtonItems + 3U, mElementBow))
         mState.HeldItem = mElementBow;
-      mUi.NoteHeldItem(mState.HeldItem);
+      mUi.NoteHeldItem(mState.HeldItem, mState);
       constexpr std::uint32_t kTap = 10U;
       // A direction that changes gear: a short press is the game's, a long one
       // opens the row to choose from.

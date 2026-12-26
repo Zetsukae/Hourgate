@@ -212,6 +212,14 @@ PollNativeA32Input(Fast::Fast3dWindow &window,
   Oot3dNativeGame::ObserveOverlayAcceptanceTouch(touchControls.Held,touchControls.Pressed,hostGuiVisible);
 #endif
 
+  const auto pollTime = std::chrono::steady_clock::now();
+  pollingState.StalledPresses.BeginPoll(
+      pollingState.LastPoll.time_since_epoch().count() == 0
+          ? 0.0
+          : std::chrono::duration<double>(pollTime - pollingState.LastPoll).count());
+  pollingState.LastPoll = pollTime;
+  if (pollingState.KeyTrace && pollingState.StalledPresses.Stalled())
+    SPDLOG_WARN("TRIAEVUM_INPUT_TRACE the picture stood still: presses made meanwhile are dropped");
   for (size_t index = 0; index < kNativeControlActionCount; ++index) {
     if (hostGuiVisible) pollingState.PendingPressedActions[index] = false;
     const auto &binding = config.Bindings[index];
@@ -220,8 +228,10 @@ PollNativeA32Input(Fast::Fast3dWindow &window,
         MapNativeControlActionToThreeDsControl(static_cast<NativeControlAction>(index), &control)
             ? VirtualPad::Bit(control)
             : 0U;
-    const bool physicalHeld = ThreeDsRecomp::Input::IsHostBindingHeld(
-        binding, enabledDevices, buttonSource) || (touchControls.Held & touchBit) != 0U;
+    const bool physicalHeld = pollingState.StalledPresses.Filter(
+        static_cast<NativeControlAction>(index),
+        ThreeDsRecomp::Input::IsHostBindingHeld(binding, enabledDevices, buttonSource) ||
+            (touchControls.Held & touchBit) != 0U);
     if (pollingState.KeyTrace) {
       // Each bound key's edges: the key state the window keeps from SDL
       // (raw), and what gameplay reads from it after the keyboard switch and

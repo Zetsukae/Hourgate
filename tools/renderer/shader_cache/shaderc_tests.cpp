@@ -1,3 +1,4 @@
+#include "fast/renderer/background_shader_programs.h"
 #include "fast/renderer/shaderc_compiler.h"
 #include <chrono>
 #include <iostream>
@@ -25,6 +26,34 @@ int main() {
         });
         if (actual != expected || cache.Stats().Hits != 1 || cache.Stats().Compilations != 0)
             throw std::runtime_error("warm compiler output changed");
+        // A pass that can wait for its program gets the same words from a
+        // background job, made once, even when the compiler object is gone.
+        BackgroundShaderPrograms background(2);
+        int prepared = 0;
+        const auto await = [&](uint64_t key, const std::function<BackgroundShaderPrograms::Job()>& prepare) {
+            for (;;) {
+                if (auto words = background.Find(key, prepare)) return *words;
+                std::this_thread::sleep_for(std::chrono::milliseconds(1));
+            }
+        };
+        const auto deferred = [&]() -> BackgroundShaderPrograms::Job {
+            ++prepared;
+            CachedPassShaderCompiler passes;
+            passes.Configure(directory);
+            return passes.Defer(source, SpirvStage::Fragment, "background-test.frag");
+        };
+        CachedPassShaderCompiler direct;
+        direct.Configure(directory);
+        const auto words = direct.Resolve(source, SpirvStage::Fragment, "background-test.frag");
+        if (await(1, deferred) != words || await(1, deferred) != words || prepared != 1)
+            throw std::runtime_error("background program differs from the direct one");
+        for (int attempt = 0; attempt < 2; ++attempt) {
+            bool failed = false;
+            try {
+                await(2, [] { return []() -> std::vector<uint32_t> { throw std::runtime_error("expected"); }; });
+            } catch (const std::runtime_error&) { failed = true; }
+            if (!failed) throw std::runtime_error("background failure was swallowed");
+        }
         std::cout << "Real shaderc cold/warm parity: " << expected.size() << " words; " << contract << '\n';
     } catch (const std::exception& error) { std::cerr << error.what() << '\n'; result = 1; }
     std::filesystem::remove_all(directory);

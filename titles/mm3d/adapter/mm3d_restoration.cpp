@@ -16,6 +16,48 @@ Mm3dRestorationPort::~Mm3dRestorationPort()=default;
 void Mm3dRestorationPort::SetDekuiBridge(DekuiBridge bridge){mSession->dekui=std::move(bridge);}
 u32 Mm3dRestorationPort::HudHeartWidget() const noexcept{return mSession->hud_widgets[3];}
 
+namespace {
+// One list of the fields for both ways.
+template<class S,class F> void SessionFields(S& s,F&& field) {
+    field("initialised",s.initialised);field("camera_initialised",s.camera_initialised);
+    field("is_swimming",s.is_swimming);field("use_fast_swim",s.use_fast_swim);
+    field("going_back_in_time",s.going_back_in_time);field("gctx",s.gctx);
+    field("a_press_duration",s.a_press_duration);field("magic_timer",s.magic_timer);
+    field("bomber_data",s.bomber_data);field("odolwa_collided",s.odolwa_collided);
+    field("arena",s.arena);field("arena_used",s.arena_used);field("hud",s.hud);field("hud_ready",s.hud_ready);
+    field("hud_widgets",s.hud_widgets);field("strings",s.strings);field("sot_info",s.sot_info);
+}
+} // namespace
+nlohmann::json Mm3dRestorationPort::CaptureSession() const {
+    auto saved=nlohmann::json::object();const Session& s=*mSession;
+    SessionFields(s,[&](const char* name,const auto& value){saved[name]=value;});
+    saved["played_songs"]=s.played_songs.to_ulong();
+    if(s.arrow_action)saved["arrow_action"]=*s.arrow_action;
+    if(s.arrow_slot)saved["arrow_slot"]=*s.arrow_slot;
+    if(s.gyorg_inhale_frames)saved["gyorg_inhale_frames"]=*s.gyorg_inhale_frames;
+    if(s.twin)saved["twin"]={{"red_life",s.twin->red_life},{"hit_counter",s.twin->hit_counter},{"sane",s.twin->sane}};
+    for(const auto& [actor,position]:s.npc_positions)saved["npc_positions"].push_back({actor,position.last,position.ticks});
+    return saved;
+}
+void Mm3dRestorationPort::RestoreSession(const nlohmann::json& saved) {
+    Session s;
+    try {
+        SessionFields(s,[&](const char* name,auto& value){saved.at(name).get_to(value);});
+        s.played_songs=saved.at("played_songs").get<unsigned long>();
+        const auto maybe=[&](const char* name,auto& value){
+            if(saved.contains(name))value=saved.at(name).get<typename std::remove_reference_t<decltype(value)>::value_type>();};
+        maybe("arrow_action",s.arrow_action);maybe("arrow_slot",s.arrow_slot);maybe("gyorg_inhale_frames",s.gyorg_inhale_frames);
+        if(saved.contains("twin")) {
+            const auto& twin=saved.at("twin");
+            s.twin=Session::Twin{twin.at("red_life").get<s8>(),twin.at("hit_counter").get<u16>(),twin.at("sane").get<bool>()};
+        }
+        if(saved.contains("npc_positions"))for(const auto& entry:saved.at("npc_positions"))
+            s.npc_positions[entry.at(0).get<u32>()]={entry.at(1).get<float>(),entry.at(2).get<int>()};
+    } catch(const nlohmann::json::exception&) {return;} // another version's: what runs is kept
+    s.dekui=std::move(mSession->dekui);s.message_edits=std::move(mSession->message_edits);
+    *mSession=std::move(s);
+}
+
 std::optional<std::vector<MessageEdit>> Mm3dRestorationPort::ReadMessageEdits(std::string_view text,
                                                                               std::string* error) {
     const auto bytes = [](const std::string& hex, std::vector<u8>* out) {

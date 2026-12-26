@@ -110,19 +110,30 @@ int main() {
         try { reader.Resolve("source", SpirvStage::Vertex, [] { return std::vector<uint32_t>{0x07230203}; }); }
         catch (const std::runtime_error&) { failed = true; }
         Check(failed && reader.Stats().CompilationFailures == 2);
+        // A file tells by itself what it was compiled from.
+        const auto own = root.Path / "readable";
+        SpirvCache writer;
+        writer.Configure(own, "compiler");
+        writer.Resolve("source", SpirvStage::Fragment, Compile);
+        const auto file = std::filesystem::directory_iterator(SpirvCacheDirectory(own))->path();
+        const auto entry = ReadSpirvCacheEntry(file);
+        Check(entry && entry->Stage == SpirvStage::Fragment && entry->CompilerContract == "compiler" &&
+              entry->Source == "source" && entry->Words == module);
+        std::filesystem::resize_file(file, std::filesystem::file_size(file) - 1U);
+        Check(!ReadSpirvCacheEntry(file) && !ReadSpirvCacheEntry(own / "absent.spvc"));
         // Shared publication with concurrent writers/readers: no partial final file.
         const auto concurrent = root.Path / "concurrent.bin";
         const std::vector<uint8_t> first(65536, 17), second(65536, 29);
         Check(WriteCacheFileAtomically(concurrent, {}, first));
         std::atomic<bool> good = true;
         std::atomic<unsigned> writes = 0, busyWrites = 0;
-        auto writer = [&](const auto& bytes) {
+        auto publish = [&](const auto& bytes) {
             for (int i = 0; i < 50; ++i) {
                 if (WriteCacheFileAtomically(concurrent, {}, bytes)) ++writes;
                 else ++busyWrites;
             }
         };
-        std::thread a([&] { writer(first); }), b([&] { writer(second); });
+        std::thread a([&] { publish(first); }), b([&] { publish(second); });
         unsigned busyReads = 0;
         for (int i = 0; i < 100; ++i) {
             std::ifstream input(concurrent, std::ios::binary);

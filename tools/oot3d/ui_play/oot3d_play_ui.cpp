@@ -73,7 +73,10 @@ Cell ArrowCell(const Snapshot &state, int element, float x, float y, float width
   return cell;
 }
 
-bool IsBow(std::uint8_t item) { return item == kBow || (item >= kFireBow && item < kFireBow + 3U); }
+bool IsBow(std::uint8_t item, const Snapshot &state) {
+  return state.Game != nullptr ? state.Game->IsBow(item) : item == kBow || (item >= kFireBow && item < kFireBow + 3U);
+}
+std::uint8_t BowSlot(const Snapshot &state) { return state.Game != nullptr ? state.Game->BowSlot() : static_cast<std::uint8_t>(kSlotBow); }
 
 // A cell takes the place of the painted slot with its number: the cells of a
 // tab and the slots of its page have the same order.
@@ -133,6 +136,7 @@ std::vector<Cell> CollectionCells(const Snapshot &state) {
   // The pieces of the next heart: its picture stays, dim while there are none.
   const int pieces = static_cast<int>(state.Quest >> 28U);
   cells.push_back(Keepsake(0x73, true, pieces));
+  cells.back().Of = "/4";
   cells.back().Usable = pieces != 0;
   const auto ocarina = state.Items[kSlotOcarina];
   cells.push_back(Keepsake(ocarina == kOcarinaOfTime ? kOcarinaOfTime : kFairyOcarina, ocarina != kNoItem));
@@ -172,6 +176,7 @@ std::vector<Cell> SystemCells(const Snapshot &state) {
 } // namespace
 
 std::vector<Cell> TabCells(Tab tab, const Snapshot &state) {
+  if (state.Game != nullptr) return state.Game->Cells(tab, state);
   switch (tab) {
   case Tab::Collection: return CollectionCells(state);
   case Tab::Equipment: return GearCells(state);
@@ -182,6 +187,7 @@ std::vector<Cell> TabCells(Tab tab, const Snapshot &state) {
 }
 
 std::vector<Cell> HoldableItems(const Snapshot &state) {
+  if (state.Game != nullptr) return state.Game->Holdable(state, Bar::Items);
   constexpr std::array<std::uint8_t, 13> before{kSlotStick, kSlotSlingshot, kSlotBoomerang, kSlotHammer, kSlotHookshot, kSlotNut,
                                                kSlotBomb, kSlotBombchu, kSlotBean, kSlotDin, kSlotFarore, kSlotNayru, kSlotLens};
   std::vector<Cell> cells;
@@ -189,7 +195,7 @@ std::vector<Cell> HoldableItems(const Snapshot &state) {
     if (cell.Usable) cells.push_back(cell);
   };
   auto bow = ItemCell(state, kSlotBow, 0, 0, 0, 0);
-  bow.Equipped = bow.Owned && state.HeldSlot == kSlotBow && IsBow(state.HeldItem);
+  bow.Equipped = bow.Owned && state.HeldSlot == kSlotBow && IsBow(state.HeldItem, state);
   add(bow);
   for (const auto slot : before) add(ItemCell(state, slot, 0, 0, 0, 0));
   for (std::uint8_t bottle = 0; bottle < 4; ++bottle) add(ItemCell(state, static_cast<std::uint8_t>(kSlotBottle + bottle), 0, 0, 0, 0));
@@ -198,7 +204,8 @@ std::vector<Cell> HoldableItems(const Snapshot &state) {
   return cells;
 }
 
-HoldItem HeldAs(const Cell &cell) {
+HoldItem HeldAs(const Cell &cell, const Snapshot &state) {
+  if (state.Game != nullptr) return {cell.Item, cell.Slot};
   switch (cell.Item) {
   case kFireArrow: return {kFireBow, kSlotBow};
   case kIceArrow: return {kFireBow + 1U, kSlotBow};
@@ -208,6 +215,7 @@ HoldItem HeldAs(const Cell &cell) {
 }
 
 std::vector<Cell> BowArrows(const Snapshot &state) {
+  if (state.Game != nullptr) return state.Game->Arrows(state);
   std::vector<Cell> cells;
   if (auto bow = ItemCell(state, kSlotBow, 0, 0, 0, 0); bow.Usable) {
     cells.push_back(bow);
@@ -245,13 +253,14 @@ void PutOnItemButton(ItemPage &page, std::uint8_t slot) {
 }
 
 std::vector<Cell> PlayUi::BarItems(const Snapshot &state) const {
-  auto cells = HoldableItems(state);
+  auto cells = mBar == Bar::Masks && state.Game != nullptr ? state.Game->Holdable(state, mBar) : HoldableItems(state);
   // The bow is shown as it will be held.
   for (auto &cell : cells)
-    if (cell.Slot == kSlotBow) cell.Item = Held(cell, state).Item;
+    if (mBar == Bar::Items && cell.Slot == BowSlot(state)) cell.Item = Held(cell, state).Item;
   if (mLatestFirst) {
     const auto rank = [&](const Cell &cell) {
-      return std::find(mRecent.begin(), mRecent.end(), HeldAs(cell).Item) - mRecent.begin();
+      const auto &recent = mRecent[static_cast<std::size_t>(mBar)];
+      return std::find(recent.begin(), recent.end(), HeldAs(cell, state).Item) - recent.begin();
     };
     std::stable_sort(cells.begin(), cells.end(), [&](const Cell &a, const Cell &b) { return rank(a) < rank(b); });
   }
@@ -259,25 +268,49 @@ std::vector<Cell> PlayUi::BarItems(const Snapshot &state) const {
 }
 
 HoldItem PlayUi::Held(const Cell &cell, const Snapshot &state) const {
-  if (cell.Slot != kSlotBow) return HeldAs(cell);
-  for (const auto &arrow : BowArrows(state))
-    if (HeldAs(arrow).Item == mBow) return HeldAs(arrow);
-  return {kBow, kSlotBow};
+  if (cell.Slot != BowSlot(state)) return HeldAs(cell, state);
+  const auto arrows = BowArrows(state);
+  for (const auto &arrow : arrows)
+    if (HeldAs(arrow, state).Item == mBow) return HeldAs(arrow, state);
+  return arrows.empty() ? HoldItem{cell.Item, cell.Slot} : HeldAs(arrows.front(), state);
 }
 
-void PlayUi::NoteHeldItem(std::uint8_t item) {
-  if (IsBow(item)) {
-    if (item != mBow) std::erase(mRecent, mBow);
+namespace {
+void Note(std::vector<std::uint8_t> &recent, std::uint8_t item) {
+  if (item == kNoItem || (!recent.empty() && recent.front() == item)) return;
+  std::erase(recent, item);
+  recent.insert(recent.begin(), item);
+}
+} // namespace
+
+void PlayUi::NoteHeldItem(std::uint8_t item, const Snapshot &state) {
+  auto &recent = mRecent[static_cast<std::size_t>(Bar::Items)];
+  if (IsBow(item, state)) {
+    if (item != mBow) std::erase(recent, mBow);
     mBow = item;
   }
-  if (item == kNoItem || (!mRecent.empty() && mRecent.front() == item)) return;
-  std::erase(mRecent, item);
-  mRecent.insert(mRecent.begin(), item);
+  Note(recent, item);
 }
 
-std::optional<HoldItem> PlayUi::PreviousItem(const Snapshot &state) const {
+void PlayUi::NoteWornMask(std::uint8_t mask) { Note(mRecent[static_cast<std::size_t>(Bar::Masks)], mask); }
+
+std::optional<HoldItem> PlayUi::PreviousItem(const Snapshot &state, Bar bar) const {
+  if (bar == Bar::Masks) {
+    // The mask worn comes off, else the last one goes on again.
+    if (state.Game == nullptr) return std::nullopt;
+    const auto masks = state.Game->Holdable(state, bar);
+    const auto find = [&](std::uint8_t mask) -> std::optional<HoldItem> {
+      for (const auto &cell : masks)
+        if (cell.Item == mask) return HoldItem{cell.Item, cell.Slot, true};
+      return std::nullopt;
+    };
+    if (state.WornMask != kNoItem) return find(state.WornMask);
+    for (const auto mask : mRecent[static_cast<std::size_t>(bar)])
+      if (const auto found = find(mask)) return found;
+    return std::nullopt;
+  }
   const auto cells = HoldableItems(state);
-  for (const auto item : mRecent) {
+  for (const auto item : mRecent[static_cast<std::size_t>(Bar::Items)]) {
     if (item == state.HeldItem) continue;
     for (const auto &cell : cells)
       if (const auto held = Held(cell, state); held.Item == item) return held;
@@ -285,8 +318,9 @@ std::optional<HoldItem> PlayUi::PreviousItem(const Snapshot &state) const {
   return std::nullopt;
 }
 
-void PlayUi::OpenItemBar(const Snapshot &state) {
+void PlayUi::OpenItemBar(const Snapshot &state, Bar bar) {
   mScreen = Screen::ItemBar;
+  mBar = bar;
   mArrows = false;
   mBowBefore = mBow;
   mAge = 0U;
@@ -393,7 +427,7 @@ Result PlayUi::Update(const Pad &pad, const Snapshot &state) {
       mSelected = std::min(mSelected, cells.size() - 1U);
       const auto arrows = BowArrows(state);
       const bool closing = mArrows && pressed(&Pad::B);
-      if (pressed(&Pad::X) && cells[mSelected].Slot == kSlotBow && arrows.size() > 1U) {
+      if (pressed(&Pad::X) && mBar == Bar::Items && cells[mSelected].Slot == BowSlot(state) && arrows.size() > 1U) {
         mArrows = !mArrows;
         result.Sound = mArrows ? Cue::Accept : Cue::Close;
       } else if (closing) {
@@ -403,8 +437,8 @@ Result PlayUi::Update(const Pad &pad, const Snapshot &state) {
         if (way == Way::Left || way == Way::Right) {
           std::size_t at = 0U;
           for (std::size_t index = 0; index < arrows.size(); ++index)
-            if (HeldAs(arrows[index]).Item == mBow) at = index;
-          mBow = HeldAs(arrows[(at + (way == Way::Right ? 1U : arrows.size() - 1U)) % arrows.size()]).Item;
+            if (HeldAs(arrows[index], state).Item == mBow) at = index;
+          mBow = HeldAs(arrows[(at + (way == Way::Right ? 1U : arrows.size() - 1U)) % arrows.size()], state).Item;
           result.Sound = Cue::Move;
         }
       } else if (pressed(&Pad::Y)) {
@@ -423,9 +457,10 @@ Result PlayUi::Update(const Pad &pad, const Snapshot &state) {
         Close();
         result.Sound = Cue::Close;
       } else if (!pad.Change || pressed(&Pad::A)) {
-        const auto chosen = Held(BarItems(state)[mSelected], state);
-        if (chosen.Slot != kSlotBow) mBow = mBowBefore;
-        if (chosen.Item != state.HeldItem || chosen.Slot != state.HeldSlot) {
+        const auto cell = BarItems(state)[mSelected];
+        const auto chosen = mBar == Bar::Masks ? HoldItem{cell.Item, cell.Slot, true} : Held(cell, state);
+        if (chosen.Slot != BowSlot(state)) mBow = mBowBefore;
+        if (chosen.Mask ? !cell.Equipped : chosen.Item != state.HeldItem || chosen.Slot != state.HeldSlot) {
           result.Hold = chosen;
           result.Sound = Cue::Accept;
         }
@@ -503,8 +538,11 @@ Result PlayUi::Update(const Pad &pad, const Snapshot &state) {
         result.Sound = cell.Usable ? Cue::Accept : Cue::Refuse;
       } else if (cell.What != Cell::Kind::Keepsake) {
         result.Sound = cell.Usable ? Cue::Accept : Cue::Refuse;
-        if (cell.Usable && !cell.Equipped) {
-          if (cell.What == Cell::Kind::Item) result.Hold = HeldAs(cell);
+        if (cell.Usable && cell.What == Cell::Kind::Mask) {
+          result.Hold = HoldItem{cell.Item, cell.Slot, true};
+          Close();
+        } else if (cell.Usable && !cell.Equipped) {
+          if (cell.What == Cell::Kind::Item) result.Hold = HeldAs(cell, state);
           else result.Equip = EquipGear{cell.GearType, cell.GearValue};
         }
       }

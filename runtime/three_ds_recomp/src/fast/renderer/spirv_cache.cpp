@@ -44,7 +44,7 @@ bool ValidWords(std::span<const uint32_t> words) {
 }
 
 void SpirvCache::Configure(std::filesystem::path directory, std::string compilerContract) {
-    mDirectory = directory.empty() ? directory : directory / "spirv-v2";
+    mDirectory = SpirvCacheDirectory(directory);
     mCompilerContract = std::move(compilerContract);
     std::lock_guard lock(mStatsMutex);
     mLastWriteError.clear();
@@ -60,40 +60,50 @@ std::filesystem::path SpirvCache::EntryPath(std::string_view source, SpirvStage 
     return mDirectory / name.str();
 }
 
+std::optional<SpirvCacheEntry> ReadSpirvCacheEntry(const std::filesystem::path& path) {
+    std::error_code error;
+    const auto size = std::filesystem::file_size(path, error);
+    if (error || size < kHeaderBytes || size > SpirvCache::MaximumEntryBytes) return std::nullopt;
+    std::ifstream input(path, std::ios::binary);
+    std::array<uint8_t, kHeaderBytes> header{};
+    if (!input.read(reinterpret_cast<char*>(header.data()), header.size())) return std::nullopt;
+    const auto stage = Read(header, 8, 4), contract = Read(header, 12, 4), source = Read(header, 16, 4),
+               count = Read(header, 20, 4);
+    if (Read(header, 0, 4) != kMagic || Read(header, 4, 4) != kVersion || stage < 1 || stage > 3 || count < 5 ||
+        Read(header, 24, 8) != size - kHeaderBytes || contract + source + count * 4 != size - kHeaderBytes)
+        return std::nullopt;
+    std::vector<uint8_t> data(static_cast<size_t>(size - kHeaderBytes));
+    if (!input.read(reinterpret_cast<char*>(data.data()), data.size()) ||
+        input.peek() != std::char_traits<char>::eof() || Hash(data) != Read(header, 32, 8)) return std::nullopt;
+    SpirvCacheEntry entry;
+    entry.Stage = static_cast<SpirvStage>(stage);
+    const auto contractEnd = data.begin() + static_cast<std::ptrdiff_t>(contract);
+    const auto sourceEnd = contractEnd + static_cast<std::ptrdiff_t>(source);
+    entry.CompilerContract.assign(data.begin(), contractEnd);
+    entry.Source.assign(contractEnd, sourceEnd);
+    entry.Words.reserve(static_cast<size_t>(count));
+    for (size_t offset = static_cast<size_t>(contract + source); offset < data.size(); offset += 4)
+        entry.Words.push_back(static_cast<uint32_t>(Read(data, offset, 4)));
+    if (!ValidWords(entry.Words)) return std::nullopt;
+    return entry;
+}
+
+std::filesystem::path SpirvCacheDirectory(const std::filesystem::path& cacheDirectory) {
+    return cacheDirectory.empty() ? cacheDirectory : cacheDirectory / "spirv-v2";
+}
+
 bool SpirvCache::Load(const std::filesystem::path& path, std::string_view source,
                       SpirvStage stage, std::vector<uint32_t>& words) {
     words.clear();
     std::error_code error;
-    const auto size = std::filesystem::file_size(path, error);
-    if (error) return false;
-    const auto reject = [&] {
+    if (!std::filesystem::exists(path, error) || error) return false;
+    auto entry = ReadSpirvCacheEntry(path);
+    if (!entry || entry->Stage != stage || entry->CompilerContract != mCompilerContract || entry->Source != source) {
         std::lock_guard lock(mStatsMutex);
         ++mStats.Rejected;
         return false;
-    };
-    if (size < kHeaderBytes || size > MaximumEntryBytes) return reject();
-    std::ifstream input(path, std::ios::binary);
-    std::array<uint8_t, kHeaderBytes> header{};
-    if (!input.read(reinterpret_cast<char*>(header.data()), header.size())) return reject();
-    const auto count = Read(header, 20, 4);
-    if (Read(header, 0, 4) != kMagic || Read(header, 4, 4) != kVersion ||
-        Read(header, 8, 4) != static_cast<uint32_t>(stage) ||
-        Read(header, 12, 4) != mCompilerContract.size() || Read(header, 16, 4) != source.size() ||
-        count < 5 || Read(header, 24, 8) != size - kHeaderBytes ||
-        mCompilerContract.size() + source.size() + count * 4 != size - kHeaderBytes) return reject();
-    std::vector<uint8_t> data(static_cast<size_t>(size - kHeaderBytes));
-    if (!input.read(reinterpret_cast<char*>(data.data()), data.size()) ||
-        input.peek() != std::char_traits<char>::eof() || Hash(data) != Read(header, 32, 8)) return reject();
-    const auto contractEnd = data.begin() + mCompilerContract.size();
-    const auto sourceEnd = contractEnd + source.size();
-    if (!std::equal(data.begin(), contractEnd, Bytes(mCompilerContract).begin()) ||
-        !std::equal(contractEnd, sourceEnd, Bytes(source).begin())) return reject();
-    std::vector<uint32_t> candidate;
-    candidate.reserve(static_cast<size_t>(count));
-    for (size_t offset = mCompilerContract.size() + source.size(); offset < data.size(); offset += 4)
-        candidate.push_back(static_cast<uint32_t>(Read(data, offset, 4)));
-    if (!ValidWords(candidate)) return reject();
-    words = std::move(candidate);
+    }
+    words = std::move(entry->Words);
     return true;
 }
 

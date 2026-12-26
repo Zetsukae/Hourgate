@@ -26,7 +26,8 @@ namespace {
 constexpr uint32_t kFrameSlots = 2U;
 // One descriptor set per executed copy or derived region; a strided raw copy
 // contributes one region per translation it contains.
-constexpr uint32_t kMaximumCopiesPerFrame = 256U;
+// A skipped cinematic runs through several of the game's frames in one of ours.
+constexpr uint32_t kMaximumCopiesPerFrame = 1024U;
 constexpr uint32_t kDescriptorSetCount =
     kFrameSlots * kMaximumCopiesPerFrame;
 

@@ -37,6 +37,7 @@ endif()
 set(runtime "${root}/runtime/three_ds_recomp")
 add_library(triaevum_pipeline_preparation STATIC
     "${runtime}/src/fast/renderer/cache_file.cpp"
+    "${runtime}/src/fast/renderer/spirv_cache.cpp"
     "${runtime}/src/fast/renderer/pipeline_preparation_job.cpp"
     "${runtime}/src/fast/renderer/preparation_host.cpp"
     "${runtime}/src/fast/renderer3ds/vulkan_pipeline_cache_store.cpp"

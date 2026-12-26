@@ -4,6 +4,7 @@
 #include <filesystem>
 #include <functional>
 #include <mutex>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -17,6 +18,16 @@ struct SpirvCacheStats {
     uint64_t Writes = 0, WriteFailures = 0;
     uint64_t CompileNanoseconds = 0, ReadNanoseconds = 0, WriteNanoseconds = 0;
 };
+
+// One file of the cache: what was compiled, by whom, and the result.
+struct SpirvCacheEntry {
+    SpirvStage Stage = SpirvStage::Vertex;
+    std::string CompilerContract, Source;
+    std::vector<uint32_t> Words;
+};
+// Nothing for a file that is damaged or of another version.
+std::optional<SpirvCacheEntry> ReadSpirvCacheEntry(const std::filesystem::path& path);
+std::filesystem::path SpirvCacheDirectory(const std::filesystem::path& cacheDirectory);
 
 // Resolve may run on preparation threads (different sources concurrently);
 // Configure belongs to the owner. Separate instances/processes may share its

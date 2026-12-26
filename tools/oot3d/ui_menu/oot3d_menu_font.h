@@ -16,6 +16,7 @@
 #include <cstdint>
 #include <functional>
 #include <future>
+#include <map>
 #include <mutex>
 #include <optional>
 #include <span>
@@ -98,25 +99,25 @@ class MenuFontTextureProvider final : public oot3d::ui::UiTextureProvider {
     // Where the menu art's pictures come from; without it plain shapes stand
     // in. Called again until its result is not provisional.
     void SetArtSource(std::function<MenuArtSources()> source) { mArtSource = std::move(source); }
-    // A picture that is drawn anew for every frame, by its name.
+    // A picture that others make, for every frame or once, by its name.
     void SetLiveSource(std::string name, std::function<bool(oot3d::ui::UiTexturePixels&)> source) {
-        mLiveName = std::move(name);
-        mLiveSource = std::move(source);
+        mLive[std::move(name)] = std::move(source);
     }
     // Once per presented frame: composes the art on another thread as soon as
     // its pictures are loaded, and again after the texture pack changed.
     void UpdateArt();
+    void ShowMajoraPages() { mMajoraPages = true; }
 
   private:
     const oot3d::ui::UiTextureProvider* mNext = nullptr;
     mutable std::mutex mMutex;
     std::function<MenuArtSources()> mArtSource;
-    std::string mLiveName;
-    std::function<bool(oot3d::ui::UiTexturePixels&)> mLiveSource;
+    std::map<std::string, std::function<bool(oot3d::ui::UiTexturePixels&)>, std::less<>> mLive;
     mutable oot3d::ui::UiTexturePixels mBody, mHeading, mBodyOutline, mHeadingOutline, mArt;
     std::future<MenuArtImage> mComposing;
     std::uint64_t mComposingRevision = 0;
     std::uint64_t mArtRevision = 0;
+    bool mMajoraPages = false;
     bool mArtFinal = false;
     std::uint32_t mArtWait = 0;
 };

@@ -216,6 +216,7 @@ class GfxRenderingAPIVulkan final : public GfxRenderingAPI,
         std::string* error = nullptr) override;
     bool SubmitPicaDraw(const GfxNativePicaDrawView& draw,
                         std::string* error = nullptr) override;
+    bool SubmitPicaDrawPass(const GfxNativePicaDrawView& draw, std::string* error);
     [[nodiscard]] bool WantsPicaSequenceDrawPreparation(
         const ::Fast::Renderer3ds::PicaCompositionDrawReference& draw) const override;
     bool PreparePicaSequenceDraw(const GfxNativePicaDrawView& draw,
@@ -623,6 +624,8 @@ class GfxRenderingAPIVulkan final : public GfxRenderingAPI,
         uint64_t SpecializedDraws = 0;
         uint64_t UberDraws = 0;
         uint64_t CompletedDraws = 0;
+        uint64_t DeferredDraws = 0; // left out while their program was prepared
+        uint64_t StandInDraws = 0; // drawn with the program of a moment ago
         uint64_t ProgramTasks = 0;
         std::array<uint64_t, static_cast<size_t>(NativePicaUberUnavailable::Count)> UberUnavailable{};
         double CompleteMilliseconds = 0.0;
@@ -1781,6 +1784,7 @@ class GfxRenderingAPIVulkan final : public GfxRenderingAPI,
         uint64_t FallbackUncapturedProducer = 0;
         uint64_t FallbackLayout = 0;
         uint64_t FallbackMipChain = 0;
+        uint64_t UnresolvedDraws = 0; // left out for want of their producer
         uint64_t Regions = 0;
         uint64_t ProducerRestores = 0;
         double ResolveSeconds = 0.0;
@@ -2136,6 +2140,31 @@ class GfxRenderingAPIVulkan final : public GfxRenderingAPI,
         uint32_t Passes = 0;       // presentations that may still leave draws out
         uint32_t DeferredDraws = 0; // of the current presentation
     } mWorldArrival;
+    // The native-memory program of a presented draw, prepared ahead of its use.
+    struct MemoryTwinPreparation {
+        Renderer3ds::PicaDevicePipelineRecord* Source = nullptr;
+        bool Preparing = false;
+        bool Ready = false;
+    } mMemoryTwin;
+    // A scene that changes its light asks for another program per draw at
+    // once. Until each is ready its draw keeps the program it had: the same
+    // vertex program, textures, raster state and outputs, only the fragment
+    // lighting is that of a moment ago.
+    struct NativePicaStandIn {
+        NativePicaShaderProgram* Program = nullptr;
+        Renderer3ds::PicaDevicePipelineRecord* Pipeline = nullptr;
+        Extension::PicaShaderInstrumentationFeature Features = Extension::PicaShaderInstrumentationFeature::None;
+        Extension::PicaFragmentInstrumentationOutputLayout Outputs;
+        uint32_t Decisions = 0;
+        bool ReadsDrawControl = false;
+    };
+    std::unordered_map<uint64_t, NativePicaStandIn> mNativePicaStandIns;
+    [[nodiscard]] static uint64_t NativePicaStandInKey(const GfxNativePicaDrawView& draw, bool nativeMemory) noexcept;
+    void RememberNativePicaStandIn(uint64_t key, NativePicaShaderProgram& program,
+                                   Renderer3ds::PicaDevicePipelineRecord& pipeline,
+                                   const Extension::PicaShaderPipelineResult& variant);
+    [[nodiscard]] const NativePicaStandIn* FindNativePicaStandIn(
+        uint64_t key, const Extension::PicaShaderPipelineResult& variant) const;
     void CompleteWorldArrivalPreparation();
     // Persists the NRI pipeline cache while the session runs; stopped before
     // the final store at shutdown.

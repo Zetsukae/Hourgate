@@ -327,6 +327,7 @@ private:
   // applySettings applies the settings a state carries before the renderer restore, so the restored
   // content is rebuilt at their scale. lastSavestateMessage describes the outcome.
   bool LoadState(const std::filesystem::path &path, bool applySettings = false);
+  void RestoreTitleCompanion(const Oot3dNativeGame::NativeA32SavestateRuntimeState &runtime);
   void ApplyLoadedSavestateSettings(const Oot3dNativeGame::NativeA32SavestateRuntimeState &runtime,
                                     bool applySettings);
   // F5/F8 and the F1 Save states tab: one request per frame boundary.
@@ -417,6 +418,7 @@ private:
   uint64_t mapPagesBefore = 0; // map pages drawn when no map was open
   bool playUiSettingsRequested = false; // opens the settings at the next poll
   void UpdatePlayUi(Oot3dNativeGame::NativeA32InputFrame &inputFrame);
+  void RunPlayCommand(Oot3dNativeGame::Play::Command command);
   [[nodiscard]] Oot3dNativeGame::Play::Look PlayUiLook() const;
   void SubmitPlayUi(const oot3d::ui::N64UiOutputRegion &uiRegion);
   Oot3dNativeGame::Play::AnswerButtons answerButtons;

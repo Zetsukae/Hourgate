@@ -197,12 +197,10 @@ if (EXISTS "${_oot3d_a32_generated_header}" AND
     target_link_libraries(oot3d_native_a32_aot PUBLIC
         oot3d_native_a32_runtime)
     oot3d_target_defaults(oot3d_native_a32_aot FOLDER Tools)
-elseif (TRIAEVUM_PRODUCT_TITLE STREQUAL "mm3d" AND NOT TRIAEVUM_DEVELOPER_TOOLS)
-    # Without a generated registry Oot3dNativeA32Registry() is empty and the MM3D
-    # product stops at start ("MM3D lighting: wrong image or missing observer
-    # block"); refuse the configuration instead of shipping it (rule D8).
-    message(FATAL_ERROR "MM3D product runtime needs the rule-D8 A32 registry: set "
-        "OOT3D_A32_AOT_GENERATED_DIR to a32_generated_overlay_r18 (missing: ${_oot3d_a32_generated_registry})")
+elseif (TRIAEVUM_TITLE_MM3D AND NOT OOT3D_WHOLE_AOT_PRODUCT_MODE)
+    # Only the compiled title module can stand in for the generated registry
+    # (StartsBlock in titles/mm3d/adapter/mm3d_title_session.cpp).
+    message(STATUS "MM3D cannot start in this build: no generated A32 registry (${_oot3d_a32_generated_registry})")
 endif()
 
 add_executable(oot3d_native_a32_runtime_tests EXCLUDE_FROM_ALL

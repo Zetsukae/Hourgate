@@ -516,6 +516,19 @@ bool ApplyTopScreenVersionChoiceReveal(
     return true;
 }
 
+bool StalledPressFilter::Filter(NativeControlAction action, bool held) noexcept {
+    const auto index = static_cast<std::size_t>(action);
+    const bool face = action == NativeControlAction::A || action == NativeControlAction::B ||
+                      action == NativeControlAction::X || action == NativeControlAction::Y;
+    if (!held) {
+        mDropped[index] = false;
+    } else if (face && mStalled && !mHeld[index]) {
+        mDropped[index] = true;
+    }
+    mHeld[index] = held;
+    return held && !mDropped[index];
+}
+
 void ApplyTopScreenStartRouting(NativeA32InputFrame& frame,
                                 bool topScreenProfile,
                                 bool routeGameplayStartToLastPage,
