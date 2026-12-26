@@ -258,7 +258,7 @@ private:
       if (Named(m,node,"disp_1_pane")) {action=NativeControlAction::X;modifier=NativeControlAction::Zr;element=Mm3dTouchHudElement::ItemI;}
       if (Named(m,node,"disp_2_pane")) {action=NativeControlAction::Y;modifier=NativeControlAction::Zr;element=Mm3dTouchHudElement::ItemII;}
     }
-    const bool dpad=owner && LayoutNamed(m,*owner,"HudDpad") && Named(m,node,"pane_dpad");
+    const bool dpad=mTouchObserve && owner && LayoutNamed(m,*owner,"HudDpad") && Named(m,node,"pane_dpad");
     if(dpad) {action=NativeControlAction::DpadUp;element=Mm3dTouchHudElement::Dpad;}
     const bool hud = action != NativeControlAction::Count && !text && (!parts || *texture != parts);
     if (owner && LayoutNamed(m,*owner,"MessageWindow") && Named(m,node,"e_waitIcon"))
@@ -270,10 +270,12 @@ private:
     if (owner && LayoutNamed(m,*owner,"BActionIcon") && Named(m,node,"a_button_base_pane")) {
       action=NativeControlAction::B;ring=true;element=Mm3dTouchHudElement::ActionB;
     }
+    // A's ring without a word says nothing.
+    if (ring && element==Mm3dTouchHudElement::ActionA && action==NativeControlAction::Count && !mTouchObserve) return true;
     if(action!=NativeControlAction::Count)++mStats.Candidates;
     if (action==NativeControlAction::Count) return false;
     if (mTouchObserve && element==Mm3dTouchHudElement::Count) return false;
-    if (!mTouchObserve && ((!dpad && !NativeButtonOverlayGlyph(action,mPrompts,mControls)) ||
+    if (!mTouchObserve && (!NativeButtonOverlayGlyph(action,mPrompts,mControls) ||
         (modifier!=NativeControlAction::Count && !NativeButtonOverlayGlyph(modifier,mPrompts,mControls)))) {
       ++mStats.UnboundCandidates; return false;
     }
@@ -300,9 +302,8 @@ private:
         mTouchGroups[size_t(element)]=group;
       return false;
     }
-    // A/B letters occupy the top of the 38x38 native ring. The crop is a
-    // title asset fact (HUD atlas A:24..32,0..10; B:64..72,0..10).
-    if (ring) { if (*w!=38 || *h!=38) {++mStats.RingGeometryRejected;return false;} *x+=16; *w=8; *h=10; }
+    // The word stands in the middle of its 38x38 ring; the button goes right above it.
+    if (ring) { if (*w!=38 || *h!=38) {++mStats.RingGeometryRejected;return false;} *x+=14; *y+=2.5f; *w=10; *h=13; }
     const float cx=*x+*w*.5f, cy=*y+*h*.5f;
     NativeButtonOverlaySlot slot;
     slot.Action=action;slot.Modifier=modifier;
@@ -338,41 +339,19 @@ private:
     const auto cursor=m.Read(CommandCursorAddress);
     if(!cursor || !Pointer(*cursor,8) || (*cursor&7)){++mStats.GuardRejected;return false;}
     if(PendingLabels()>=1020 || mPending.size()>=1020){++mStats.CapacityRejected;return false;}
-    bool suppress=!ring;
     const Key key{*cursor,node,slot.X,slot.Y};
     // Dedup only the same emission destination, not a later native frame
     // which happens to reuse the same pane and position before host draining.
     if (mSeen.insert(key).second) {
       PendingPane pane{*cursor,key,{},mStyle};
-      if(dpad) {
-        // Four independently bound directions, positioned within the native
-        // D-pad pane. Never replace the mask/instrument content around it.
-        constexpr NativeControlAction actions[]{NativeControlAction::DpadUp,NativeControlAction::DpadDown,
-            NativeControlAction::DpadLeft,NativeControlAction::DpadRight};
-        constexpr float dx[]{0,0,-1,1},dy[]{-1,1,0,0};
-        for(unsigned i=0;i<4;++i) {
-          auto key=slot;key.Action=actions[i];key.Height=slot.Height*.36f;key.Width=key.Height;
-          key.X+=(*xx*dx[i]* *w+*xy*dy[i]* *h)*.32f;
-          key.Y+=(*yx*dx[i]* *w+*yy*dy[i]* *h)*.32f;
-          if(NativeButtonOverlayGlyph(key.Action,mPrompts,mControls)) {pane.Slots.push_back(key);++mStats.Labels;++mStats.Dpad;}
-          else suppress=false;
-        }
-      } else {
-        pane.Slots.push_back(slot); ++mStats.Labels;
-        if (ring) ++mStats.Rings; else if (hud) ++mStats.Hud; else ++mStats.Parts;
-        if(owner && LayoutNamed(m,*owner,"Pictogram")) ++mStats.Pictograms;
-        if(text) ++mStats.Text;
-      }
+      pane.Slots.push_back(slot); ++mStats.Labels;
+      if (ring) ++mStats.Rings; else if (hud) ++mStats.Hud; else ++mStats.Parts;
+      if(owner && LayoutNamed(m,*owner,"Pictogram")) ++mStats.Pictograms;
+      if(text) ++mStats.Text;
       mPending.push_back(std::move(pane));
     }
     else ++mStats.DuplicateCandidates;
-    // Mixed A/B ring art remains native. A partially unbound D-pad retains
-    // its cross; pure labels/pictograms and the exact ZR+ legend are replaced.
-    if(dpad) for(auto direction:{NativeControlAction::DpadUp,NativeControlAction::DpadDown,
-        NativeControlAction::DpadLeft,NativeControlAction::DpadRight})
-      if(!NativeButtonOverlayGlyph(direction,mPrompts,mControls))suppress=false;
-    if(dpad && !suppress)++mStats.UnboundCandidates;
-    return suppress;
+    return true;
   }
   Counters mStats;
   NativeControlConfig mControls;

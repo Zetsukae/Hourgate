@@ -47,7 +47,9 @@ void TestCapture(){
  Check(replacement.Capture(m,layout,node,3),"pure native letter geometry replaced, not double printed");
  auto mixed=Fixture();mixed.Name(0x10020100,"AActionIconBase");mixed.Name(0x10020200,"bb00_ybtn");
  mixed.F(geo+0x20,38);mixed.F(geo+0x24,38);
- Check(!replacement.Capture(mixed,layout,node,3),"mixed ring art retained");
+ Check(replacement.Capture(mixed,layout,node,3),"the ring gives way to the button above its word");
+ {const auto labels=replacement.Stats().Labels;replacement.SetWordButton(NativeControlAction::Count);
+  Check(replacement.Capture(mixed,layout,node,3)&&replacement.Stats().Labels==labels,"no word, no ring and no button");}
  Check(Capture(m,NativeControlDefaults(),NativePromptSet::Touch).empty(),"touch keeps native letters");
  auto config=NativeControlDefaults();config.NativeButtonLabels=false;m.reads=0;
  Check(Capture(m,config).empty()&&m.reads==0,"Original performs no reads");
@@ -93,9 +95,7 @@ void TestPictogramAndDpad(){
  m.F(node+0x114,0);
  m.words[record+4]=12<<16;Check(Capture(m).empty(),"foreign atlas stays native");
  m=Fixture();m.Name(0x10020100,"HudDpad");m.Name(0x10020200,"pane_dpad");
- auto out=Capture(m);Check(out.size()>=4,"four D-pad binding glyphs");
- auto controls=NativeControlDefaults();controls.Bindings[size_t(NativeControlAction::DpadLeft)]={};
- Check(Capture(m,controls).size()<out.size(),"unbound D-pad direction not invented");
+ Check(Capture(m).empty(),"the cross stays the game's own");
 }
 void TestText(){
  auto m=Fixture();m.Name(0x10020100,"MenuItem");m.words[geo+4]=3;

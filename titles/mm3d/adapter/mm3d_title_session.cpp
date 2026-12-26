@@ -112,7 +112,9 @@ public:
   void ConfigureButtonOverlay(const NativeControlConfig& config, NativePromptSet prompts) override {
     if (mSingleScreen) mSingleScreen->ConfigureButtonOverlay(config, prompts), mSingleScreen->SetWordButton(mPlay.WordButton());
     // The console's item buttons go out of the picture: the slots of the play
-    // screens (mm3d_play_runtime.h) stand there. A keeps its ring and its word.
+    // screens (mm3d_play_runtime.h) stand there. A's word stands beside them, as in Ocarina of Time.
+    if (auto &word = Mm3dDekui::HudButtons::touch[0]; prompts != NativePromptSet::Touch)
+      word.scale = 0.77F, word.x = 101.0F, word.y = -40.0F, word.active = true;
     for (std::size_t button = 1; button < Mm3dDekui::HudButtons::touch.size(); ++button) {
       auto &place = Mm3dDekui::HudButtons::touch[button];
       if (place.active) continue; // on the touch controls

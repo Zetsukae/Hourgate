@@ -264,6 +264,7 @@ void PlayRuntime::CompleteLook(Play::Look &look) const {
 }
 
 NativeControlAction PlayRuntime::WordButton() const {
+  if (mInPlay != 0U && mWord == kNone) return NativeControlAction::Count;
   if (mInPlay == 0U || mWord == kHop || mWord == kAttack) return NativeControlAction::A;
   return mWord == kPutAway ? NativeControlAction::Y : NativeControlAction::B;
 }
