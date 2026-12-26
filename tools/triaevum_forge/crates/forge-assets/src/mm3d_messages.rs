@@ -572,9 +572,9 @@ pub fn prepare(data: &[u8], mask: u32, spec: &Value) -> Result<(Vec<u8>, Vec<Val
     let table_end = 16 + native.len() * 20;
     let mut packed = data[..table_end].to_vec();
     for (i, (id, source)) in native.iter().enumerate() {
-        if packed.len() % 2 != 0 {
-            packed.push(0);
-        }
+        // The game looks for a sound's number at the next multiple of four in
+        // memory: a text in between loses its first two letters.
+        packed.resize(packed.len().next_multiple_of(4), 0);
         let offset = packed.len();
         let mut raw = source.bytes.to_vec();
         if let Some(index) = by_id.get(id) {
@@ -623,6 +623,30 @@ mod tests {
         let spec = json!({"language_mask":16,"prices":[{"id":"003e","original_sha256":sha256_hex(raw),"original_metadata":0xfffffc0au32,"replacements":[{"old":"10","new":"20"}],"double_fields":[0,10,20]}]});
         let out = compile(&data, 16, &spec).unwrap();
         assert_eq!(out[0]["edited_metadata"], 0xfffffc14u32);
+    }
+    #[test]
+    fn packed_texts_start_at_multiples_of_four() {
+        let texts = ["odd", "Price 10", "two."].map(|text| {
+            encode(&[Token::Control(0x32, 42u32.to_le_bytes().to_vec()), Token::Text(text.into()), Token::Control(0, vec![])])
+        });
+        let mut data = b"GMSG\x01\0\0\0".to_vec();
+        data.extend([3u32, 16].iter().flat_map(|v| v.to_le_bytes()));
+        let mut offset = 16 + 20 * texts.len();
+        for (i, raw) in texts.iter().enumerate() {
+            data.extend((62 + i as u32).to_le_bytes());
+            data.extend([0xffffffffu32, 0, offset as u32, raw.len() as u32].iter().flat_map(|v| v.to_le_bytes()));
+            offset += raw.len().next_multiple_of(4);
+        }
+        for raw in &texts {
+            data.extend(raw);
+            data.resize(data.len().next_multiple_of(4), 0);
+        }
+        let (packed, _) = prepare(&data, 16, &json!({"language_masks":[16],"language_mask":16,"edits":[],"prices":[]})).unwrap();
+        for (i, raw) in texts.iter().enumerate() {
+            let at = dword(&packed, 16 + i * 20 + 12).unwrap() as usize;
+            assert_eq!(at % 4, 0);
+            assert_eq!(&packed[at..at + raw.len()], &raw[..]);
+        }
     }
     #[test]
     fn codec_and_truncation() {

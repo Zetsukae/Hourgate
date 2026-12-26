@@ -541,6 +541,7 @@ struct LoadJob {
     std::vector<uint8_t> MapRgba8;
     uint32_t MapWidth = 0;
     uint32_t MapHeight = 0;
+    uint32_t Sheet = 0; // or a sheet the program knows
 };
 
 } // namespace
@@ -1013,8 +1014,10 @@ class AzaharTexturePackRuntime::Impl {
     bool QueueMapRedrawLocked(const AzaharTextureRequest& request, uint64_t hash) {
         if (request.MipLevel != 0U) return false;
         if (mRedrawnMaps.contains(hash) || mPendingMaps.contains(hash)) return true;
-        if (!LooksRedrawable(request.NativeRgba8, request.Width, request.Height)) return false;
+        const auto sheet = FindSheet(request.NativeBytes, request.Width, request.Height);
+        if (sheet == 0U && !LooksRedrawable(request.NativeRgba8, request.Width, request.Height)) return false;
         LoadJob job;
+        job.Sheet = sheet;
         job.Hash = hash;
         job.Generation = mGeneration;
         job.MapRgba8.assign(request.NativeRgba8.begin(), request.NativeRgba8.end());
@@ -1030,11 +1033,13 @@ class AzaharTexturePackRuntime::Impl {
         std::shared_ptr<AzaharTextureReplacement> redrawn;
         try {
             auto pixels = std::make_shared<std::vector<uint8_t>>(
-                Oot3d::Renderer::RedrawPicture(job.MapRgba8, job.MapWidth, job.MapHeight));
+                job.Sheet != 0U ? RedrawKnownSheet(job.Sheet, job.MapRgba8, job.MapWidth, job.MapHeight)
+                                : Oot3d::Renderer::RedrawPicture(job.MapRgba8, job.MapWidth, job.MapHeight));
+            const auto scale = job.Sheet != 0U ? SheetScale(job.MapWidth, job.MapHeight) : kMapRedrawScale;
             if (!pixels->empty()) {
                 redrawn = std::make_shared<AzaharTextureReplacement>();
-                redrawn->Width = job.MapWidth * kMapRedrawScale;
-                redrawn->Height = job.MapHeight * kMapRedrawScale;
+                redrawn->Width = job.MapWidth * scale;
+                redrawn->Height = job.MapHeight * scale;
                 redrawn->NativeHash = job.Hash;
                 redrawn->PixelContentHash = AzaharCityHash64(*pixels);
                 redrawn->Generation = job.Generation;

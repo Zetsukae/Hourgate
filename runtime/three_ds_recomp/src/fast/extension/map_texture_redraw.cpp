@@ -3,6 +3,8 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <future>
+#include <thread>
 #include <cstddef>
 #include <utility>
 
@@ -671,6 +673,149 @@ std::vector<uint8_t> RedrawSheet(std::span<const uint8_t> rgba8, uint32_t width,
     return result;
 }
 } // namespace
+
+namespace {
+SheetLibrary& Library() {
+    static SheetLibrary library;
+    return library;
+}
+} // namespace
+
+void SetSheetLibrary(SheetLibrary library) { Library() = std::move(library); }
+
+uint32_t FindSheet(std::span<const uint8_t> native, uint32_t width, uint32_t height) {
+    return Library().Find ? Library().Find(native, width, height) : 0U;
+}
+
+uint32_t SheetScale(uint32_t width, uint32_t height) noexcept {
+    return static_cast<uint64_t>(width) * height <= 512U * 256U ? 8U : 4U;
+}
+
+std::vector<uint8_t> RedrawKnownSheet(uint32_t sheet, std::span<const uint8_t> rgba8, uint32_t width, uint32_t height) {
+    const auto scale = SheetScale(width, height);
+    auto result = Library().Ready ? Library().Ready(sheet) : std::vector<uint8_t>{};
+    if (result.size() == rgba8.size() * scale * scale) return result;
+    result = EnlargeSharp(rgba8, width, height, scale);
+    if (!result.empty() && Library().Finish) Library().Finish(sheet, rgba8, result, scale);
+    return result;
+}
+
+std::vector<uint8_t> EnlargeSharp(std::span<const uint8_t> rgba8, uint32_t width, uint32_t height, uint32_t scale) {
+    if (scale == 0U || width == 0U || height == 0U || rgba8.size() != static_cast<size_t>(width) * height * 4U) return {};
+    using Pixel = std::array<float, 4>;
+    const int w = static_cast<int>(width), h = static_cast<int>(height), s = static_cast<int>(scale);
+    // Colour times alpha, and alpha, all of 255.
+    std::vector<Pixel> native(static_cast<size_t>(width) * height);
+    for (size_t i = 0; i < native.size(); ++i) {
+        const float alpha = rgba8[i * 4U + 3U] / 255.0F;
+        native[i] = {rgba8[i * 4U] * alpha, rgba8[i * 4U + 1U] * alpha, rgba8[i * 4U + 2U] * alpha, alpha * 255.0F};
+    }
+    const auto at = [w, h](const std::vector<Pixel>& picture, int x, int y) -> const Pixel& {
+        return picture[static_cast<size_t>(std::clamp(y, 0, h - 1)) * w + std::clamp(x, 0, w - 1)];
+    };
+    const auto soften = [&](const std::vector<Pixel>& picture, float sigma) {
+        std::array<float, 5> weights{};
+        float sum = 0.0F;
+        for (int i = -2; i <= 2; ++i) sum += weights[i + 2] = std::exp(-static_cast<float>(i * i) / (2.0F * sigma * sigma));
+        std::vector<Pixel> across(picture.size()), result(picture.size());
+        for (int y = 0; y < h; ++y)
+            for (int x = 0; x < w; ++x)
+                for (int i = -2; i <= 2; ++i)
+                    for (size_t c = 0; c < 4U; ++c) across[static_cast<size_t>(y) * w + x][c] += at(picture, x + i, y)[c] * weights[i + 2] / sum;
+        for (int y = 0; y < h; ++y)
+            for (int x = 0; x < w; ++x)
+                for (int i = -2; i <= 2; ++i)
+                    for (size_t c = 0; c < 4U; ++c) result[static_cast<size_t>(y) * w + x][c] += at(across, x, y + i)[c] * weights[i + 2] / sum;
+        return result;
+    };
+    // The darkest and the lightest value next to each pixel: what an edge
+    // through it runs between.
+    std::vector<Pixel> low(native.size()), high(native.size());
+    for (int y = 0; y < h; ++y)
+        for (int x = 0; x < w; ++x) {
+            Pixel least = at(native, x, y), most = least;
+            for (int j = -1; j <= 1; ++j)
+                for (int i = -1; i <= 1; ++i)
+                    for (size_t c = 0; c < 4U; ++c) {
+                        least[c] = std::min(least[c], at(native, x + i, y + j)[c]);
+                        most[c] = std::max(most[c], at(native, x + i, y + j)[c]);
+                    }
+            low[static_cast<size_t>(y) * w + x] = least;
+            high[static_cast<size_t>(y) * w + x] = most;
+        }
+    low = soften(low, 0.6F);
+    high = soften(high, 0.6F);
+    const auto shape = soften(native, 0.5F);
+    // Along the rows first, then row by row downwards.
+    const auto weights = [s](int index, bool cubic, int& first) {
+        const float position = (static_cast<float>(index) + 0.5F) / static_cast<float>(s) - 0.5F;
+        first = static_cast<int>(std::floor(position));
+        return Weights(position - static_cast<float>(first), cubic);
+    };
+    const int wide = w * s, tall = h * s;
+    const auto widen = [&](const std::vector<Pixel>& picture, bool cubic) {
+        std::vector<Pixel> result(static_cast<size_t>(wide) * h);
+        for (int x = 0; x < wide; ++x) {
+            int first = 0;
+            const auto share = weights(x, cubic, first);
+            for (int y = 0; y < h; ++y)
+                for (int i = 0; i < 4; ++i)
+                    if (share[i] != 0.0F)
+                        for (size_t c = 0; c < 4U; ++c)
+                            result[static_cast<size_t>(y) * wide + x][c] += share[i] * at(picture, first - 1 + i, y)[c];
+        }
+        return result;
+    };
+    std::array<std::vector<Pixel>, 4> rows;
+    {
+        auto lows = std::async(std::launch::async, [&] { return widen(low, false); });
+        auto highs = std::async(std::launch::async, [&] { return widen(high, false); });
+        auto shapes = std::async(std::launch::async, [&] { return widen(shape, true); });
+        rows[3] = widen(native, true);
+        rows[0] = lows.get(), rows[1] = highs.get(), rows[2] = shapes.get();
+    }
+    std::vector<uint8_t> result(static_cast<size_t>(wide) * tall * 4U);
+    const auto draw = [&](int from, int to) {
+    std::array<std::vector<Pixel>, 4> line;
+    for (int y = from; y < to; ++y) {
+        for (size_t kind = 0; kind < 4U; ++kind) {
+            int first = 0;
+            const auto share = weights(y, kind >= 2U, first);
+            line[kind].assign(static_cast<size_t>(wide), Pixel{});
+            for (int j = 0; j < 4; ++j) {
+                if (share[j] == 0.0F) continue;
+                const Pixel* row = &rows[kind][static_cast<size_t>(std::clamp(first - 1 + j, 0, h - 1)) * wide];
+                for (int x = 0; x < wide; ++x)
+                    for (size_t c = 0; c < 4U; ++c) line[kind][x][c] += share[j] * row[x][c];
+            }
+        }
+        for (int x = 0; x < wide; ++x) {
+            const Pixel &least = line[0][x], &most = line[1][x], &middle = line[2][x], &plain = line[3][x];
+            float contrast = 0.0F;
+            for (size_t c = 0; c < 4U; ++c) contrast = std::max(contrast, most[c] - least[c]);
+            const float sharp = std::clamp((contrast - 18.0F) / 50.0F, 0.0F, 1.0F);
+            Pixel value{};
+            for (size_t c = 0; c < 4U; ++c) {
+                const float range = std::max(most[c] - least[c], 1.0F);
+                const float edge = least[c] + range * SmoothStep((middle[c] - least[c]) / range, 0.3F, 0.7F);
+                value[c] = std::clamp(edge * sharp + plain[c] * (1.0F - sharp), 0.0F, 255.0F);
+            }
+            uint8_t* out = &result[(static_cast<size_t>(y) * wide + x) * 4U];
+            for (size_t c = 0; c < 3U; ++c)
+                out[c] = value[3] > 0.0F ? static_cast<uint8_t>(std::lround(std::min(value[c] * 255.0F / value[3], 255.0F))) : 0U;
+            out[3] = static_cast<uint8_t>(std::lround(value[3]));
+        }
+    }
+    };
+    // A screen waits for these: half of the processor, eight threads at most.
+    const int hands = std::clamp(static_cast<int>(std::thread::hardware_concurrency()) / 2, 1, 8);
+    std::vector<std::future<void>> parts;
+    for (int hand = 1; hand < hands; ++hand)
+        parts.push_back(std::async(std::launch::async, draw, tall * hand / hands, tall * (hand + 1) / hands));
+    draw(0, tall / hands);
+    for (auto& part : parts) part.get();
+    return result;
+}
 
 bool LooksRedrawable(std::span<const uint8_t> rgba8, uint32_t width, uint32_t height) noexcept {
     return LooksLikeMap(rgba8, width, height) || LooksLikePlates(rgba8, width, height) ||

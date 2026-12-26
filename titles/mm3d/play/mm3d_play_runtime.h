@@ -28,6 +28,7 @@ public:
   ~PlayRuntime() override;
 
   void Load(FileReader read, std::uint8_t systemLanguage) override;
+  void Prepare(FileReader read, std::uint8_t systemLanguage, std::function<std::vector<std::uint8_t>()> plates) override;
   bool Update(NativeA32Process &process, NativeA32InputFrame &frame, std::uint32_t returnAddress, Outcome *outcome,
               std::string *error) override;
   [[nodiscard]] Play::Cinematic Cinematic(NativeA32Memory &memory) const override;
@@ -49,6 +50,7 @@ public:
 
 private:
   struct Link;
+  bool Flip(NativeA32Process &process, const Link &link, std::uint32_t returnAddress, std::string *error);
   bool Move(NativeA32Process &process, NativeA32InputFrame &frame, const Link &link, std::uint32_t raw, std::uint32_t fresh,
             std::uint32_t returnAddress, std::string *error);
   void AppendSlots(std::vector<oot3d::ui::UiPrimitive> &output, const Play::Look &look, float width) const;
@@ -71,6 +73,7 @@ private:
   bool mReleaseZl = false, mReleaseZr = false;
   std::uint32_t mInPlay = 0U, mItemsHeld = 0U, mMasksHeld = 0U;
   std::uint32_t mMoveAsked = 0U, mTargetHeld = 0U, mStrike = 0U, mShieldDown = 0U;
+  std::uint32_t mFlips = 0U; // the two take turns
   bool mAskedRoll = false, mSprint = false, mDoes = false;
   std::uint16_t mWord = 0U;
   bool mMusicLow = false;

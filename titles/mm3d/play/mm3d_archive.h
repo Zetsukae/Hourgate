@@ -71,4 +71,21 @@ inline std::span<const std::uint8_t> FileOfArchive(std::span<const std::uint8_t>
   return {};
 }
 
+// Every file of an unpacked archive: its name with its ending, and its bytes.
+template <class Each> void ForEachFile(std::span<const std::uint8_t> archive, const Each &each) {
+  if (archive.size() < 0x20U || std::memcmp(archive.data(), "GAR\x02", 4U) != 0) return;
+  const auto count = Little32(archive, 8U) >> 16U;
+  const auto names = Little32(archive, 0x10U), places = Little32(archive, 0x14U);
+  for (std::size_t index = 0; index < count; ++index) {
+    const auto at = Little32(archive, names + index * 12U + 8U);
+    if (at >= archive.size()) continue;
+    const auto *text = reinterpret_cast<const char *>(archive.data() + at);
+    std::string_view name(text, strnlen(text, archive.size() - at));
+    if (const auto folder = name.find_last_of("/\\"); folder != std::string_view::npos) name.remove_prefix(folder + 1U);
+    const auto from = Little32(archive, places + index * 4U), size = Little32(archive, names + index * 12U);
+    if (from > archive.size() || size > archive.size() - from) throw std::runtime_error("the archive is cut short");
+    each(name, archive.subspan(from, size));
+  }
+}
+
 } // namespace Oot3dNativeGame::Mm3dPlay

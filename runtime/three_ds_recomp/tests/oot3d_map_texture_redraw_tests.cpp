@@ -235,6 +235,54 @@ TEST(MapTextureRedraw, RedrawsPlaceNames) {
     EXPECT_EQ(GreyAt(redrawn, 256U, 10U * kMapRedrawScale, 16U * kMapRedrawScale)[1], 0U);
 }
 
+TEST(MapTextureRedraw, EnlargesSheetsWithCleanEdges) {
+    constexpr uint32_t kSide = 32U, kScale = 8U;
+    Sheet sheet(kSide, kSide);
+    // The lower left half of the picture, cut along the diagonal.
+    for (uint32_t y = 0; y < kSide; ++y) sheet.Fill(0, y, y, y + 1U, 200, 255);
+    const auto large = EnlargeSharp(sheet.Pixels, kSide, kSide, kScale);
+    ASSERT_EQ(large.size(), sheet.Pixels.size() * kScale * kScale);
+    const auto wide = kSide * kScale;
+    // Flat parts keep their colour, clear ones stay clear, no pixel is brighter.
+    EXPECT_EQ(GreyAt(large, kSide, 4U * kScale, 28U * kScale)[0], 200U);
+    EXPECT_EQ(GreyAt(large, kSide, 4U * kScale, 28U * kScale)[1], 255U);
+    EXPECT_EQ(GreyAt(large, kSide, 28U * kScale, 4U * kScale)[1], 0U);
+    // The edge is a straight line, not a stair, and only a few pixels soft.
+    int least = 1000, most = -1000;
+    for (uint32_t y = 8U * kScale; y < 24U * kScale; ++y) {
+        uint32_t x = 0U, soft = 0U;
+        for (uint32_t at = 0; at < wide; ++at) {
+            const auto alpha = GreyAt(large, kSide, at, y)[1];
+            if (alpha >= 128U) x = at;
+            soft += alpha > 12U && alpha < 243U ? 1U : 0U;
+        }
+        least = std::min(least, static_cast<int>(x) - static_cast<int>(y));
+        most = std::max(most, static_cast<int>(x) - static_cast<int>(y));
+        EXPECT_LE(soft, 10U);
+    }
+    EXPECT_LE(most - least, 4);
+    EXPECT_TRUE(EnlargeSharp(sheet.Pixels, kSide, kSide + 1U, kScale).empty());
+}
+
+TEST(MapTextureRedraw, TakesKnownSheetsFromTheProgram) {
+    const std::vector<uint8_t> native(16U, 7U);
+    std::vector<uint8_t> made;
+    SetSheetLibrary({[&](std::span<const uint8_t> bytes, uint32_t width, uint32_t) { return width == 8U && bytes[0] == 7U ? 3U : 0U; },
+                     [](uint32_t sheet, std::span<const uint8_t>, std::vector<uint8_t>& large, uint32_t) { large[0] = static_cast<uint8_t>(sheet); },
+                     [&](uint32_t) { return std::move(made); }});
+    EXPECT_EQ(FindSheet(native, 8U, 8U), 3U);
+    EXPECT_EQ(FindSheet(native, 16U, 8U), 0U);
+    Sheet sheet(8U, 8U);
+    sheet.Fill(0, 0, 8, 8, 90, 255);
+    EXPECT_EQ(RedrawKnownSheet(3U, sheet.Pixels, 8U, 8U)[0], 3U);
+    made.assign(sheet.Pixels.size() * 64U, 55U);
+    EXPECT_EQ(RedrawKnownSheet(3U, sheet.Pixels, 8U, 8U)[1], 55U);
+    SetSheetLibrary({});
+    EXPECT_EQ(FindSheet(native, 8U, 8U), 0U);
+    EXPECT_EQ(SheetScale(512U, 256U), 8U);
+    EXPECT_EQ(SheetScale(512U, 512U), 4U);
+}
+
 TEST(MapTextureRedraw, LeavesOtherSheetsAlone) {
     Sheet full(256U, 256U);
     full.Fill(0, 0, 256, 256, 90, 255); // opaque, no clear lines

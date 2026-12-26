@@ -65,6 +65,29 @@ void SetSheetPainter(SheetPainter painter);
 // Everything that is painted over: the arrows and the program's sheets.
 void PaintSheets(std::span<uint8_t> rgba8, uint32_t width, uint32_t height, uint32_t scale);
 
+// Sheets of small pictures the program knows by their encoded bytes. They are
+// enlarged with clean edges: SheetScale times, eight for most of them and four
+// for the largest. `Find` runs for every new texture and has to be quick: a
+// number for a sheet it knows, 0 for anything else. `Finish` may paint over the
+// enlarged picture; it runs on the loader's threads. Set before the first
+// texture loads.
+struct SheetLibrary {
+    std::function<uint32_t(std::span<const uint8_t> native, uint32_t width, uint32_t height)> Find;
+    std::function<void(uint32_t sheet, std::span<const uint8_t> rgba8, std::vector<uint8_t>& large, uint32_t scale)> Finish;
+    // A finished picture made ahead of time, given away; empty when there is none.
+    std::function<std::vector<uint8_t>(uint32_t sheet)> Ready;
+};
+void SetSheetLibrary(SheetLibrary library);
+[[nodiscard]] uint32_t FindSheet(std::span<const uint8_t> native, uint32_t width, uint32_t height);
+[[nodiscard]] uint32_t SheetScale(uint32_t width, uint32_t height) noexcept;
+[[nodiscard]] std::vector<uint8_t> RedrawKnownSheet(
+    uint32_t sheet, std::span<const uint8_t> rgba8, uint32_t width, uint32_t height);
+// The enlargement alone. Where two flat colours meet, the edge between them
+// runs through the pixels it crosses instead of along their steps; soft
+// changes stay soft.
+[[nodiscard]] std::vector<uint8_t> EnlargeSharp(
+    std::span<const uint8_t> rgba8, uint32_t width, uint32_t height, uint32_t scale);
+
 // The names of places and bosses: one line or two of light grey letters with a
 // black outline on nothing.
 [[nodiscard]] bool LooksLikeLettering(std::span<const uint8_t> rgba8,

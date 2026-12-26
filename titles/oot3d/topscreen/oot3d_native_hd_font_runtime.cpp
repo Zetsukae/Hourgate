@@ -1,6 +1,7 @@
 #include "oot3d_native_hd_font_runtime.h"
 
 #include <algorithm>
+#include <cmath>
 #include <cstring>
 #include <nlohmann/json.hpp>
 #include <zip.h>
@@ -117,6 +118,72 @@ bool NativeHdFontRuntime::LoadNative(std::vector<std::uint8_t> qbf, std::string*
     mFonts.clear();
     mFonts.push_back(std::move(font));
     mStaticAtlases.clear();
+    Reset();
+    return true;
+}
+
+bool NativeHdFontRuntime::PaintSheets(std::span<const std::uint8_t> gzfx, std::uint32_t density,
+                                      const NativeFontCoverage::Painter& painter) {
+    const auto half = [&](std::size_t at) { return std::uint32_t(gzfx[at] | gzfx[at + 1U] << 8U); };
+    const auto word = [&](std::size_t at) { return half(at) | half(at + 2U) << 16U; };
+    if (!painter || density == 0U || density > 16U || mStaticAtlases.empty() || gzfx.size() < 48U || gzfx.size() > kMaxFontBytes ||
+        !std::equal(gzfx.begin(), gzfx.begin() + 4, "GZFX")) return false;
+    const std::uint32_t header = half(8U), pageBytes = half(10U), letterBytes = half(12U), pages = word(16U), count = word(20U);
+    const std::uint32_t cellWidth = half(38U), cellHeight = half(40U);
+    if (pages != mStaticAtlases.size() || count == 0U || count > 65536U || header < 48U || pageBytes < 8U || letterBytes < 12U ||
+        cellWidth == 0U || cellHeight == 0U || cellWidth > 128U || cellHeight > 128U ||
+        std::size_t(header) + std::size_t(pages) * pageBytes + std::size_t(count) * letterBytes > gzfx.size()) return false;
+    const auto place = [](std::uint32_t x, std::uint32_t y, std::uint32_t width) {
+        const auto spread = [](std::uint32_t v) { return (v & 1U) | (v & 2U) << 1U | (v & 4U) << 2U; };
+        return std::size_t(y / 8U * (width / 8U) + x / 8U) * 64U + spread(x & 7U) + 2U * spread(y & 7U);
+    };
+    const auto width = cellWidth * density, height = cellHeight * density;
+    std::vector<std::vector<std::uint8_t>> sheets;
+    for (const auto& atlas : mStaticAtlases) sheets.emplace_back(std::size_t(atlas.Width) * atlas.Height * density * density / 2U);
+    std::vector<std::uint8_t> letter;
+    std::unordered_map<std::uint32_t, bool> drawn;
+    for (std::uint32_t index = 0; index < count; ++index) {
+        const auto record = std::size_t(header) + std::size_t(pages) * pageBytes + std::size_t(index) * letterBytes;
+        const auto page = half(record + 6U), cell = half(record + 10U);
+        if (page >= pages) return false;
+        // The first letter of a shared cell draws it.
+        if (!drawn.emplace(page << 16U | cell, true).second) continue;
+        const auto& atlas = mStaticAtlases[page];
+        const auto left = (cell & 255U) * cellWidth, top = (cell >> 8U) * cellHeight;
+        if (left + cellWidth > atlas.Width || top + cellHeight > atlas.Height) return false;
+        letter.assign(std::size_t(width) * height, 0U);
+        if (!painter(word(record), float(half(record + 8U)), float(half(record + 4U)), width, height, letter)) {
+            // A sign the painter does not know: its own pixels, with round edges.
+            const auto at = [&](int x, int y) {
+                if (x < 0 || y < 0 || x >= int(cellWidth) || y >= int(cellHeight)) return 0.0F;
+                const auto pixel = place(left + std::uint32_t(x), top + std::uint32_t(y), atlas.Width);
+                return float(atlas.Native[pixel / 2U] >> pixel % 2U * 4U & 15) / 15.0F;
+            };
+            for (std::uint32_t y = 0; y < height; ++y)
+                for (std::uint32_t x = 0; x < width; ++x) {
+                    const float u = (float(x) + 0.5F) / float(density) - 0.5F, v = (float(y) + 0.5F) / float(density) - 0.5F;
+                    const int column = int(std::floor(u)), row = int(std::floor(v));
+                    const float s = u - float(column), t = v - float(row);
+                    const float value = (at(column, row) * (1.0F - s) + at(column + 1, row) * s) * (1.0F - t) +
+                                        (at(column, row + 1) * (1.0F - s) + at(column + 1, row + 1) * s) * t;
+                    const float edge = std::clamp((value - 0.32F) / 0.36F, 0.0F, 1.0F);
+                    letter[std::size_t(y) * width + x] = std::uint8_t(std::lround(edge * edge * (3.0F - 2.0F * edge) * 255.0F));
+                }
+        }
+        auto& sheet = sheets[page];
+        for (std::uint32_t y = 0; y < height; ++y)
+            for (std::uint32_t x = 0; x < width; ++x) {
+                const auto pixel = place(left * density + x, top * density + y, atlas.Width * density);
+                const auto value = (std::uint32_t(letter[std::size_t(y) * width + x]) + 8U) / 17U;
+                sheet[pixel / 2U] |= std::uint8_t(value << pixel % 2U * 4U);
+            }
+    }
+    for (std::size_t page = 0; page < pages; ++page) {
+        auto& atlas = mStaticAtlases[page];
+        atlas.Density = density;
+        atlas.Hash = HashOot3dPicaSnapshot(sheets[page]);
+        atlas.Coverage = std::make_shared<const std::vector<std::uint8_t>>(std::move(sheets[page]));
+    }
     Reset();
     return true;
 }

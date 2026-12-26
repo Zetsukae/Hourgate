@@ -369,14 +369,19 @@ bool NativeA32CtrHostServices::RestoreState(const nlohmann::json& state,
                 // mods or development layers).
                 const uint64_t expectedOffset =
                     mConfig.RomFsLayers != nullptr ? 0U : mConfig.RomFsImageOffset;
-                if (object->FileOffset != expectedOffset || object->FileSize != RomFsServiceViewSize()) {
+                if (object->FileSize != staged.RomFsServiceViewSize() && mConfig.RomFsLayers != nullptr &&
+                    mConfig.EarlierRomFsLayers) {
+                    if (auto earlier = mConfig.EarlierRomFsLayers(object->FileSize))
+                        staged.mConfig.RomFsLayers = std::move(earlier);
+                }
+                if (object->FileOffset != expectedOffset || object->FileSize != staged.RomFsServiceViewSize()) {
                     throw std::runtime_error(
                         "restored RomFS service view is incompatible (the save state "
                         "was made with different RomFS mods or game data)");
                 }
             }
             if (!object->FileClosed && isRomFsFile && mConfig.RomFsLayers != nullptr) {
-                object->FileBackend = mConfig.RomFsLayers;
+                object->FileBackend = staged.mConfig.RomFsLayers;
             } else if (!object->FileClosed && mConfig.Filesystem != nullptr && (isRomFsFile || isSaveFile)) {
                 uint32_t openFlags = 0U;
                 if (isRomFsFile || (object->FileOpenMode & 1U) != 0U) {

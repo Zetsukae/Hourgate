@@ -19,6 +19,21 @@ inline U32 Instruction(U32 pc,U32 word){
     if(pc==LockPC&&word==LockWord)return 0xef000000|LockSVC;
     return word;
 }
+// With the shield up the game tilts the view with the console itself (Camera_Update,
+// modes 10, 19 and 23). Here the same readings come from the stick, the mouse or a pad
+// lying in the hand, so the view sank and turned by itself. Each update the resting
+// position becomes the present one: the tilt is none.
+template<class M> bool ShieldStaysLevel(M& m,U32 cam) {
+    constexpr U32 Motion=0x006b1df8;
+    const U32 mode=m.Read(cam+0x158)&0xffff;
+    if(mode!=10&&mode!=19&&mode!=23)return false;
+    const auto value=[&](U32 at){return std::bit_cast<float>(m.Read(at));};
+    m.Write(cam+0x8c,std::bit_cast<U32>(value(Motion+4)*value(Motion+0x44)));
+    m.Write(cam+0x90,std::bit_cast<U32>(value(Motion+8)*value(Motion+0x40)));
+    m.Write(cam+0x98,0);m.Write(cam+0x9c,0); // as after a change of mode
+    m.Write(cam+0x194,0);                     // both turns still being eased
+    return true;
+}
 template<class M> bool CodeMatches(M& m) {
     constexpr std::array<U32,8> code{0xeeb40ac9,0xeef1fa10,0xeef01a4b,0xeeb01a6a,
         0x3eb00a49,Word,0xeb02a152,0xed8d0a00}; // ref 0xeb02a14c
@@ -32,6 +47,20 @@ template<class M> bool CodeMatches(M& m) {
         if(m.RestorationCameraPort())return true;
     if(m.Read(LockPC)!=LockWord||m.Read(0x007cf188)!=0xe12fff1e)return false;
     return CameraLive::ChangeModeCodeMatches(m)&&CameraLive::DialogueCameraCodeMatches(m);
+}
+// The closest the ordinary camera comes in this place: its smallest radius for
+// the player's height, or the lower limit of the native free camera.
+template<class M> float NearestRadius(M& m,U32 cam,U32 form) {
+    constexpr float native=130.f;
+    const auto state=m.Read(cam+0x154);
+    if(!state||(*state>>16)==0||(*state>>16)>=0x5b)return native;
+    const auto modes=m.Read(0x667894+(*state>>16)*12+8);if(!modes||!*modes)return native;
+    const auto info=m.Read(*modes),params=m.Read(*modes+4);
+    if(!info||(*info!=0xa0002&&*info!=0xa0018)||!params||!*params)return native;
+    const auto minimum=m.Read(*params+4);if(!minimum||(*minimum>>16)!=1)return native;
+    const float height=form==1?80.f:form==2?74.f:44.f;
+    const float result=float(*minimum&65535)*height*.01f*(.8f-(68.f/height)*-.2f);
+    return result<30.f?30.f:std::min(result,300.f);
 }
 struct Hook {
     U32 camera=0,player=0,form=0;
@@ -124,6 +153,12 @@ struct Hook {
         if(!std::isfinite(distance)||distance<30||distance>1000)return;
         camera=cam;player=(*target)[0];form=(*target)[1];radius=distance;saved=true;
     }
+    // Player and camera agree on a target; either alone can be left over.
+    template<class M> static bool Locked(M& m,U32 cam,U32 actor) {
+        const auto phase=m.Read(cam+0x170),enemy=m.Read(cam+0xbc);
+        const auto flags=m.Read(actor+0x11db0),target=m.Read(actor+0xdfc);
+        return phase&&(*phase&8)&&enemy&&*enemy&&flags&&(*flags&0x8000)&&target==enemy;
+    }
     template<class M,class R> void Radius(M& m,R& regs) {
         regs[2]=regs[13]; // displaced MOV r2,sp
         const auto target=Target(m,regs[4]);auto mode=m.Read(regs[4]+0x158);
@@ -132,6 +167,13 @@ struct Hook {
         // Both native radius branches meet here. Only replace the radius in
         // their temporary spherical vector, before eye reconstruction/collision.
         const auto old=m.Read(regs[13]);if(!old||!std::isfinite(std::bit_cast<float>(*old)))return;
+        // With a target locked the camera looks at the point between the two, and
+        // the native distance grows with theirs so that both stay in view.
+        if(Locked(m,camera,player))return;
+        // The stick can take over while a scene or a mask still holds the camera
+        // close. That orbit is where this one starts, not where it stays.
+        const float nearest=NearestRadius(m,camera,form);
+        if(radius<nearest)radius=nearest-radius<.1f?nearest:radius+(nearest-radius)*.05f;
         m.Write(regs[13],std::bit_cast<U32>(radius));
     }
     template<class M,class R> void LockMode(M& m,R& regs) {

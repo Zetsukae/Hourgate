@@ -31,6 +31,9 @@ public:
 
   virtual ~TitlePlayUi() = default;
   virtual void Load(FileReader read, std::uint8_t systemLanguage) = 0;
+  // Before the first picture is drawn: the title's own sheets, enlarged by the
+  // renderer. `plates` is the menus' painted sheet of message boxes.
+  virtual void Prepare(FileReader read, std::uint8_t systemLanguage, std::function<std::vector<std::uint8_t>()> plates) = 0;
   virtual bool Update(NativeA32Process &process, NativeA32InputFrame &frame, std::uint32_t returnAddress,
                       Outcome *outcome, std::string *error) = 0;
   // The scene that runs, before Update.

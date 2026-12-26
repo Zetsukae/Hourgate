@@ -10,6 +10,7 @@
 #include <cstdint>
 #include <filesystem>
 #include <map>
+#include <functional>
 #include <memory>
 #include <optional>
 #include <span>
@@ -236,6 +237,9 @@ struct NativeA32CtrHostConfig {
     // instead of the image's (BuildNativeA32RomFsLayers: host directories laid
     // over the title's files). Never combined with RomFsOverlay.
     std::shared_ptr<NativeA32CtrFile> RomFsLayers;
+    // Another view of exactly this size the title was served before, for save
+    // states made over it; null if there is none.
+    std::function<std::shared_ptr<NativeA32CtrFile>(uint64_t size)> EarlierRomFsLayers;
     Oot3dNativePicaFrontend* PicaFrontend = nullptr;
     NativeA32CtrPicaBridge* PicaBridge = nullptr;
     const Oot3dPicaCompositionDomain* PicaCompositionDomain = nullptr;
@@ -263,6 +267,9 @@ struct NativeA32CtrHostConfig {
     // plus the virtual ARM11 clock, so probes, parity runs and replays stay
     // deterministic.
     std::optional<uint64_t> FixedDateTimeMilliseconds;
+    // Majora's Mask 3D counts 36524 days there, as the calendar does: with the
+    // other game's epoch its files show the next day.
+    bool GregorianDateTimeEpoch = false;
 };
 
 // ARM11 system ticks (268111856 per second) to microseconds, without

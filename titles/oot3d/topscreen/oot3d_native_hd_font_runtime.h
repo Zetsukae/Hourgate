@@ -20,6 +20,9 @@ class NativeHdFontRuntime {
     bool LoadNative(std::vector<std::uint8_t> qbf, std::string* error);
     // Draws every letter anew (NativeFontCoverage::Paint).
     bool Paint(std::uint32_t density, const NativeFontCoverage::Painter& painter);
+    // The same for a pack of finished sheets: the game's own GZFX font says
+    // which letter stands in which cell, and how far it reaches.
+    bool PaintSheets(std::span<const std::uint8_t> gzfx, std::uint32_t density, const NativeFontCoverage::Painter& painter);
     void ObserveBlit(const oot3d::recomp::a32::GuestState& state, NativeA32Memory& memory);
     void Reset();
     bool NeedsBlitObserver() const noexcept { return !mFonts.empty(); }

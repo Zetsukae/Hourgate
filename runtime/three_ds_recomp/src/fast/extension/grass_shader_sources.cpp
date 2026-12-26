@@ -544,6 +544,10 @@ float grass_tuft_coverage(float tuft_weight, float lod_seed, vec4 lod, vec4 tuft
     return 1.0 + (lod.z-1.0) * growth * tuft_style.x;
 }
 
+// Drawn blades of several segments grow out of a narrow root. A full width
+// there ended in a flat cut that seemed to hover over pale ground.
+float grass_root_width = 1.0;
+
 // A blade point for one frame's camera (single-plane blades face it), wind
 // time and interaction bend. Everything else about the blade is fixed.
 vec3 grass_blade_position(
@@ -570,6 +574,7 @@ vec3 grass_blade_position(
     float width_factor =
         tuft ? tuft_coverage : height_factor >= 1.0 ? 0.0 :
         1.0 - 0.75 * height_factor;
+    width_factor *= mix(grass_root_width, 1.0, smoothstep(0.0, 0.4, height_factor));
     vec2 normalized_bend =
         evaluate_wind(
             environment_index, base_height.xyz,
@@ -591,6 +596,8 @@ vec3 grass_blade_position(
     if (!tuft) width_axis = mat2(cos(twist), sin(twist), -sin(twist), cos(twist)) * width_axis;
     vec3 position = base_height.xyz;
     position += shape * base_height.w;
+    // The root itself is a little under the ground, which then cuts it.
+    position.y -= 0.05 * base_height.w * (1.0 - height_factor);
     position.xz += bend * bend_factor;
     position.xz += width_axis * bend_half_width.z *
                    width_factor * width_sign;
@@ -634,6 +641,7 @@ void main() {
     float height_factor;
     float width_sign;
     grass_indexed_vertex(vertex, segments, tuft, plane, height_factor, width_sign);
+    if (!tuft && segments > 1u) grass_root_width = 0.35;
     vec4 lod = environment_state.records[grass.flags.w].tuft_lod;
     vec4 distance_lod = environment_state.records[grass.flags.w].distance_lod;
     vec4 tuft_style = environment_state.records[grass.flags.w].tuft_style;

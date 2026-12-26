@@ -1,4 +1,8 @@
 #include "mm3d_play_runtime.h"
+#include "mm3d_flip.h"
+#include "mm3d_sheets.h"
+
+#include "../dekui/form_camera.h"
 
 #include "oot3d_menu_draw.h"
 #include "oot3d_native_a32_input.h"
@@ -38,8 +42,18 @@ enum Word : std::uint16_t { kAttack = 0x00, kHop = 0x05, kNone = 0x0A, kPutAway 
 constexpr std::uint32_t kPlayEffect = 0x2004D4U;  // (sound)
 constexpr std::uint32_t kPlayerRoll = 0x220014U;  // (play, player, whole; s0 from which frame)
 constexpr std::uint32_t kPlayerJump = 0x1F3BC4U;  // (play, player, voice)
+constexpr std::uint32_t kInAir = 0x1E1260U;       // what he does in a jump
+constexpr std::uint32_t kStartJump = 0x1EE910U;   // (play, player, animation, voice; s0 how fast upwards)
+// The two flips he does in some of his own jumps: animation, two landings, a last one.
+constexpr std::uint32_t kFlips = 0x68EA88U, kFirstFlip = 4U, kFlipVoice = 0x010007F9U;
 constexpr std::uint32_t kMaskSteps = 10U;         // a mask waits on its button, then the button is pressed
 constexpr std::uint32_t kHeldByUs = 0x4000U;      // beside the game's own pause bits
+// Actors stand still while this halfword is not zero (0x15F7E0 in the play's
+// update); the pause bits alone only stop the clock.
+constexpr std::uint32_t kWorldOwner = 0x66889CU, kWorldHeld = 0x764U;
+constexpr std::uint16_t kOurHold = 0x4D5AU;
+constexpr std::uint32_t kGround = 0x88U; // in an actor
+constexpr std::uint32_t kCamera = 0x408U;  // the first of the four in the play state
 
 struct Reader {
   NativeA32Memory &Memory;
@@ -130,6 +144,7 @@ struct PlayRuntime::Link {
   bool Guarding = false; // a target held or the shield up
   bool Aiming = false;   // looking through his eyes
   bool Swimming = false;
+  bool Jumping = false;  // in the air with his hands free, himself
   bool Holding = false;  // the shield of his form, which roots him
 };
 
@@ -192,6 +207,10 @@ void PlayRuntime::Load(FileReader read, std::uint8_t systemLanguage) {
     mSheet = std::move(sheet);
     ++mSheetVersion;
   });
+}
+
+void PlayRuntime::Prepare(FileReader read, std::uint8_t systemLanguage, std::function<std::vector<std::uint8_t>()> plates) {
+  UseSharpSheets(std::move(read), systemLanguage, std::move(plates));
 }
 
 bool PlayRuntime::Resolve(oot3d::ui::UiTexturePixels &pixels) {
@@ -339,6 +358,7 @@ bool PlayRuntime::Update(NativeA32Process &process, NativeA32InputFrame &frame, 
     link.Guarding = (flags & 0x438000U) != 0U;
     link.OnFoot = (flags & kBusy) == 0U && !link.Aiming && (read.Half(link.Player + 0x94U) & 1U) != 0U;
     link.Free = link.OnFoot && std::find(kFreeActions.begin(), kFreeActions.end(), link.Action) != kFreeActions.end();
+    link.Jumping = link.Action == kInAir && link.Shape == Form::Human && (flags & kBusy & ~0x40000U) == 0U;
     link.Holding = link.Shape == Form::Goron || link.Shape == Form::Deku;
     mHudAlpha = static_cast<float>(std::min<std::uint16_t>(read.Half(link.Play + kButtonAlpha + 2U * kItemButton), 255U)) / 255.0F;
   } else if (mUi.Current() != Play::Screen::None) {
@@ -461,6 +481,14 @@ bool PlayRuntime::Update(NativeA32Process &process, NativeA32InputFrame &frame, 
     if (!FadeMusic(process, low, outcome->Run == Play::Command::SaveState, &mMusicVolume, returnAddress, error)) return false;
   }
 
+  if (link.Player != 0U && memory.IsMapped(link.Play + kCamera, 0x198U)) {
+    struct Words {
+      NativeA32Memory &Memory;
+      std::uint32_t Read(std::uint32_t at) const { std::uint32_t value = 0U; Memory.Read32(at, &value); return value; }
+      void Write(std::uint32_t at, std::uint32_t value) const { Memory.Write32(at, value); }
+    } words{memory};
+    if (Mm3dDekui::FormCamera::ShieldStaysLevel(words, link.Play + kCamera)) frame.Hid.GyroscopeDegreesPerSecond = {};
+  }
   // The world stands still while a screen of ours is open. A hold that a save
   // state brought back is let go of as well.
   if (link.Player != 0U && memory.IsMapped(link.Play + kPauseFlags, 2U)) {
@@ -468,6 +496,11 @@ bool PlayRuntime::Update(NativeA32Process &process, NativeA32InputFrame &frame, 
     std::uint16_t now = 0U;
     if (memory.Read16(link.Play + kPauseFlags, &now) && ((now & kHeldByUs) != 0U) != hold)
       memory.Write16(link.Play + kPauseFlags, static_cast<std::uint16_t>(hold ? now | kHeldByUs : now & ~kHeldByUs));
+    std::uint32_t owner = 0U;
+    std::uint16_t held = 0U;
+    if (memory.Read32(kWorldOwner, &owner) && owner != 0U && memory.IsMapped(owner + kWorldHeld, 2U) &&
+        memory.Read16(owner + kWorldHeld, &held) && (hold ? held == 0U : held == kOurHold))
+      memory.Write16(owner + kWorldHeld, hold ? kOurHold : 0U);
   }
   return true;
 }
@@ -475,6 +508,32 @@ bool PlayRuntime::Update(NativeA32Process &process, NativeA32InputFrame &frame, 
 // ZL targets (the console's L) and raises the shield (its R), X strikes (B), B
 // does what the word says (A) and rolls without one, Y puts away, A jumps, ZR
 // uses the item (X). Held, B runs on faster out of the roll.
+// Jump once more in the air: one of his own flips. It keeps the way the jump
+// goes, so it reaches no further than the jump alone.
+bool PlayRuntime::Flip(NativeA32Process &process, const Link &link, std::uint32_t returnAddress, std::string *error) {
+  constexpr float kUsual = 2.0F / 3.0F, kTurned = 11.0F; // frames until he is upright again
+  constexpr std::uint32_t kFlipping = 0x80000U;
+  auto &memory = process.Memory();
+  Reader read{memory};
+  const auto number = [&](std::uint32_t field) { return std::bit_cast<float>(read.Word(link.Player + field)); };
+  const auto flags = read.Word(link.Player + 0x11DB4U);
+  const Airborne air{number(0x28U) - number(kGround), number(0x68U), number(0x74U) * kUsual, number(0x78U)};
+  const bool atWall = (read.Half(link.Player + 0x94U) & 8U) != 0U;
+  const auto speed = FlipSpeed(air, kTurned, kUsual);
+  if (!read.Good || atWall || !speed || (flags & kFlipping) != 0U) return read.Good;
+
+  const std::uint32_t flip = mFlips++ & 1U;
+  const auto from = read.Half(link.Player + 0x11ED0U); // the height a fall is measured from
+  auto state = process.PrimaryThreadState();
+  state.r[0] = link.Play, state.r[1] = link.Player, state.r[2] = read.Word(kFlips + flip * 16U), state.r[3] = kFlipVoice;
+  state.vfp[0] = read.Word(link.Player + 0x68U);
+  if (!read.Good || !process.InvokeFunctionWithState(kStartJump, state, returnAddress, error)) return false;
+  return memory.Write16(link.Player + 0x11ED0U, from) && memory.Write16(link.Player + 0x11E4EU, 0xFFFFU) &&
+         memory.Write8(link.Player + 0x11E4CU, static_cast<std::uint8_t>(kFirstFlip + flip)) &&
+         memory.Write32(link.Player + 0x11DB4U, read.Word(link.Player + 0x11DB4U) | kFlipping) &&
+         memory.Write32(link.Player + 0x380U, std::bit_cast<std::uint32_t>(*speed));
+}
+
 bool PlayRuntime::Move(NativeA32Process &process, NativeA32InputFrame &frame, const Link &link, std::uint32_t raw, std::uint32_t fresh,
                        std::uint32_t returnAddress, std::string *error) {
   namespace Input = ThreeDsRecomp::Input;
@@ -493,6 +552,10 @@ bool PlayRuntime::Move(NativeA32Process &process, NativeA32InputFrame &frame, co
   if (link.OnFoot && (jump || roll)) {
     mMoveAsked = kPatience, mAskedRoll = roll;
     mMoveButtons |= mask(roll ? Button::B : Button::A);
+  }
+  if (link.Jumping && jump) {
+    mMoveButtons |= mask(Button::A);
+    if (!Flip(process, link, returnAddress, error)) return false;
   }
   const bool held = (mMoveButtons & mask(Button::B)) != 0U;
   mSprint = mSprint && held;

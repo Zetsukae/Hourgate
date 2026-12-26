@@ -210,6 +210,20 @@ void NativeA32WindowSession::Setup() {
               << recipe->EntranceIndex << '\n';
   }
 
+  // A letter of the menus in the place and the width the game gives it: it
+  // gives way a little and stands in the middle. `rows` is the height of a
+  // cell in the game's pixels.
+  const auto paintMessageLetter = [](float rows) {
+    return [rows](char32_t code, float left, float advance, uint32_t width, uint32_t height, std::span<uint8_t> coverage) {
+      namespace Menu = Oot3dNativeGame::Menu;
+      constexpr float kSize = 15.6F, kBaseline = 13.0F;
+      const float pixel = static_cast<float>(height) / rows, natural = Menu::LetterAdvance(Menu::FontStyle::Body, code) * kSize;
+      if (natural <= 0.0F) return false;
+      const float stretch = std::clamp(advance / natural, 0.80F, 1.08F);
+      return Menu::PaintLetterCoverage(Menu::FontStyle::Body, code, kSize * pixel, (left + (advance - natural * stretch) * 0.5F) * pixel,
+                                       stretch, kBaseline * pixel, width, height, coverage);
+    };
+  };
   if (!launch.TitleRomFsLayerPath.empty()) {
     if (titleAdapter != Oot3dNativeGame::TitleAdapter::Mm3d)
       throw std::runtime_error("Prepared MM font cannot be mounted by another title");
@@ -217,6 +231,15 @@ void NativeA32WindowSession::Setup() {
     hdFontsLoaded = hdFonts.Load(fontPath, &error);
     if (!hdFontsLoaded || hdFonts.NeedsBlitObserver())
       throw std::runtime_error("Prepared MM GZFX font unavailable: " + error);
+    // The menus' letters, as in the other game's messages.
+    try {
+      if (!hdFonts.PaintSheets(Oot3dNativeGame::ReadGameFile(manifest->RomFsImagePath, manifest->RomFsImageOffset, manifest->RomFsImageSize,
+                                                             "message", "ltn16.gzf"),
+                               8U, paintMessageLetter(18.0F)))
+        std::cerr << "Message font: its letters cannot be drawn; the prepared ones are used\n";
+    } catch (const std::exception &exception) {
+      std::cerr << "Message font: " << exception.what() << "; the prepared letters are used\n";
+    }
   }
   if (titleAdapter == Oot3dNativeGame::TitleAdapter::Oot3dEur &&
       !launch.TopScreenTextureOverridePackPath.empty()) {
@@ -235,17 +258,7 @@ void NativeA32WindowSession::Setup() {
         hdFontsLoaded = hdFonts.LoadNative(Oot3dNativeGame::ReadGameFile(manifest->RomFsImagePath, manifest->RomFsImageOffset,
                                                                          manifest->RomFsImageSize, "eu", "ltn16.qbf"),
                                            &fontError);
-      constexpr float kSize = 15.6F, kBaseline = 13.0F; // of its cells of 16
-      if (hdFontsLoaded &&
-          !hdFonts.Paint(8U, [](char32_t code, float left, float advance, uint32_t width, uint32_t height, std::span<uint8_t> coverage) {
-            const float pixel = static_cast<float>(height) / 16.0F, natural = Menu::LetterAdvance(Menu::FontStyle::Body, code) * kSize;
-            if (natural <= 0.0F) return false;
-            // The lines keep the game's width: a letter gives way a little and
-            // stands in the middle of its place.
-            const float stretch = std::clamp(advance / natural, 0.80F, 1.08F);
-            return Menu::PaintLetterCoverage(Menu::FontStyle::Body, code, kSize * pixel, (left + (advance - natural * stretch) * 0.5F) * pixel,
-                                             stretch, kBaseline * pixel, width, height, coverage);
-          }))
+      if (hdFontsLoaded && !hdFonts.Paint(8U, paintMessageLetter(16.0F)))
         fontError = "its letters cannot be drawn";
     } catch (const std::exception &exception) {
       fontError = exception.what();
@@ -296,6 +309,15 @@ void NativeA32WindowSession::Setup() {
     itemModel.SetSource([image = manifest->RomFsImagePath, offset = manifest->RomFsImageOffset, size = manifest->RomFsImageSize](
                             const std::string &name) { return Oot3dNativeGame::ReadGameFile(image, offset, size, "actor", name); });
   if (auto *play = titleSession ? titleSession->PlayUi() : nullptr) {
+    play->Prepare([image = manifest->RomFsImagePath, offset = manifest->RomFsImageOffset, size = manifest->RomFsImageSize](
+                      const std::string &directory, const std::string &name) {
+                    return Oot3dNativeGame::ReadGameFile(image, offset, size, directory, name);
+                  },
+                  languageSettings->SystemId(), [] {
+                    oot3d::ui::UiTexturePixels pixels;
+                    const auto page = Oot3dNativeGame::Menu::PageIndex(Oot3dNativeGame::Menu::kPlateSheet);
+                    return page && Oot3dNativeGame::Menu::TakePage(*page, pixels) ? std::move(pixels.rgba8) : std::vector<uint8_t>{};
+                  });
     play->Load([image = manifest->RomFsImagePath, offset = manifest->RomFsImageOffset, size = manifest->RomFsImageSize](
                    const std::string &directory, const std::string &name) {
                  return Oot3dNativeGame::ReadGameFile(image, offset, size, directory, name);
@@ -391,6 +413,20 @@ void NativeA32WindowSession::Setup() {
     // The composite retains its O3RO reader; only one service view is mounted.
     hostConfig.RomFsOverlay.reset();
     hostConfig.RomFsLayers = built->File;
+    // Forge puts every preparation into a folder of its own beside the others.
+    // A save state goes on reading the one it was made with.
+    hostConfig.EarlierRomFsLayers = [base, current = built->File, layer = launch.TitleRomFsLayerPath](
+                                        uint64_t size) -> std::shared_ptr<Oot3dNativeGame::NativeA32CtrFile> {
+      if (current->Size() == size) return current;
+      std::error_code ignored;
+      for (const auto &folder : std::filesystem::directory_iterator(layer.parent_path().parent_path(), ignored)) {
+        const std::array earlier{folder.path() / layer.filename()};
+        if (!std::filesystem::is_directory(earlier.front(), ignored)) continue;
+        const auto made = Oot3dNativeGame::BuildNativeA32RomFsLayers(base, earlier);
+        if (made && made->File->Size() == size) return made->File;
+      }
+      return nullptr;
+    };
     std::fprintf(stderr, "Prepared MM UI: %zu replaced, %zu added\n", built->ReplacedFiles, built->AddedFiles);
   }
   if (const char *overlay = Oot3dNativeGame::DeveloperOverride("TRIAEVUM_ROMFS_OVERLAY")) {
@@ -421,6 +457,7 @@ void NativeA32WindowSession::Setup() {
     std::fprintf(stderr, "RomFS layers: %zu layer(s), %zu file(s) replaced, %zu added, %zu directories added\n",
                  layers.size(), built->ReplacedFiles, built->AddedFiles, built->AddedDirectories);
   }
+  hostConfig.GregorianDateTimeEpoch = titleAdapter == Oot3dNativeGame::TitleAdapter::Mm3d;
   hostConfig.PicaFrontend = &picaFrontend;
   hostConfig.PicaCompositionDomain = &picaCompositionDomain;
   Oot3dNativeGame::Oot3dPicaCommandListCompositionProvider *titleComposition =

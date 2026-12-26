@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Tests for the guest core ported from mm3d-dekui.
+#include "../play/mm3d_flip.h"
 #include "core.h"
 #include "core_test_sites.h"
 #include "inventory_menu.h"
@@ -330,6 +331,39 @@ void MinimapPublishesExactRelocation() {
         Check(m.Read(N::Count(6))==0,"minimap left a moved source queued");
     }
 }
+void ShieldViewAndFlips() {
+    {
+        // The view stays level behind the shield: resting tilt becomes the present one.
+        struct Plain {
+            std::unordered_map<U32,U32> words;
+            U32 Read(U32 at){return words[at];}
+            void Write(U32 at,U32 value){words[at]=value;}
+        } m;
+        constexpr U32 cam=0x1000,motion=0x006b1df8;
+        const auto put=[&](U32 at,float v){m.Write(at,std::bit_cast<U32>(v));};
+        put(motion+4,2.f);put(motion+0x44,3.f);put(motion+8,4.f);put(motion+0x40,.5f);
+        m.Write(cam+0x98,7);m.Write(cam+0x194,9);m.Write(cam+0x158,0);
+        Check(!FormCamera::ShieldStaysLevel(m,cam)&&m.Read(cam+0x98)==7,"ordinary view left alone");
+        m.Write(cam+0x158,10);
+        Check(FormCamera::ShieldStaysLevel(m,cam),"shield view found");
+        Check(std::bit_cast<float>(m.Read(cam+0x8c))==6.f&&std::bit_cast<float>(m.Read(cam+0x90))==2.f&&
+              !m.Read(cam+0x98)&&!m.Read(cam+0x194),"shield view level");
+    }
+    {
+        using namespace Oot3dNativeGame::Mm3dPlay;
+        constexpr float usual=2.f/3.f,frames=11.f;
+        // As measured: a jump from standing, one from a run, and just above the ground.
+        Check(StepsInAir({0.01f,5.f,-usual,-24.f},60)==15,"length of a jump from standing");
+        const auto standing=FlipSpeed({9.f,4.33f,-usual,-24.f},frames,usual);
+        const auto running=FlipSpeed({6.83f,6.83f,-usual,-24.f},frames,usual);
+        Check(standing&&*standing>usual&&*standing<1.07f,"a flip from standing hurries");
+        Check(running&&*running==usual,"a flip from a run takes its time");
+        Check(!FlipSpeed({8.f,-3.f,-usual,-24.f},frames,usual),"no flip just above the ground");
+        Check(!FlipSpeed({0.f,5.f,-usual,-24.f},frames,usual),"no flip on the ground");
+        Check(FlipSpeed({900.f,-20.f,-usual,-24.f},frames,usual)==usual,"a long fall has room");
+    }
+    std::cout << "PASS shield view and flips\n";
+}
 } // namespace
 
 int main(int argc,char** argv) {
@@ -338,6 +372,7 @@ int main(int argc,char** argv) {
         SharedHookFrames();
         PhotoHideHudMinimap();
         MinimapPublishesExactRelocation();
+        ShieldViewAndFlips();
         std::cout << "PASS helpers and SVC register/stack/VFP replay\n";
         ImageContracts(argc>1 ? argv[1] : std::getenv("MM3D_CODE_BIN"));
         return 0;

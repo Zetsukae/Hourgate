@@ -680,6 +680,7 @@ if (TARGET oot3d_native_a32_aot OR TARGET oot3d_native_whole_aot OR
             titles/mm3d/adapter/mm3d_window_icon.cpp
             titles/mm3d/play/mm3d_play_catalogue.cpp
             titles/mm3d/play/mm3d_play_icons.cpp
+            titles/mm3d/play/mm3d_sheets.cpp
             titles/mm3d/play/mm3d_play_runtime.cpp
             titles/mm3d/play/mm3d_play_texts.cpp)
         set_source_files_properties(titles/mm3d/play/mm3d_play_catalogue.cpp

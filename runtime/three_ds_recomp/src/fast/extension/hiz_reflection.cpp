@@ -591,6 +591,12 @@ vec3 water_compose(vec2 uv, vec3 world, vec3 direction, float water_depth, float
     float width = max(hiz_water.medium.z, 1.0e-3);
     float shore = bed ? 1.0 - smoothstep(0.0, width, column) : 0.0;
     if (shore > 0.0 && hiz_water_lip(world.xz, world.y)) shore = 0.0;
+    // A band only a few pixels high is a hard, stepped line that lies on the
+    // wall behind like a raised waterline: it leaves before it gets there.
+    if (shore > 0.0) {
+        float height = abs(water_project(surface + flat_normal * width).y - uv.y) * float(pc.extent.y);
+        shore *= smoothstep(12.0, 36.0, height);
+    }
     float time = hiz_water.parameters.y;
     float foam = 0.0;
     // Where a fall between pieces lands (the map's landing foam).

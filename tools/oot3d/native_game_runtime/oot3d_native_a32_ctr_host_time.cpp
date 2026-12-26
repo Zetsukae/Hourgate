@@ -112,7 +112,8 @@ uint64_t NativeA32CtrHostServices::CtrDateTimeMilliseconds() const {
         return *mConfig.FixedDateTimeMilliseconds +
                TicksToMilliseconds(mSystemTicks);
     }
-    return HostLocalDateTimeMilliseconds();
+    constexpr uint64_t kDay = 86400ULL * 1000ULL;
+    return HostLocalDateTimeMilliseconds() - (mConfig.GregorianDateTimeEpoch ? kDay : 0ULL);
 }
 
 bool NativeA32CtrHostServices::RefreshSharedPageDateTime(
