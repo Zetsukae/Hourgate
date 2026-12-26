@@ -141,7 +141,7 @@ Renderer3ds::PicaDevicePipelineRecord& GfxRenderingAPIVulkan::GetOrCreateNativeP
     bool recordInventory, bool outlineOcclusionOnly, bool requireVulkan,
     NativePicaPipelineAcquisition acquisition, bool* pending) {
     if (pending != nullptr) *pending = false;
-    if (recordInventory && mPicaPipelineInventory.Enabled()) {
+    const auto observe = [&] {
         auto entry = Extension::DescribePicaGraphicsPipelineDraw(draw);
         entry.DescriptorSchemaVersion =
             draw.CanonicalDescriptorSchemaVersion;
@@ -166,7 +166,9 @@ Renderer3ds::PicaDevicePipelineRecord& GfxRenderingAPIVulkan::GetOrCreateNativeP
         mPicaPipelineInventory.Observe(
             std::move(entry), draw.CanonicalPipelineId,
             mFrameGraphicsSettingsRevision);
-    }
+    };
+    recordInventory = recordInventory && mPicaPipelineInventory.Enabled();
+    if (recordInventory && !mPicaPipelineInventory.Persistent()) observe();
     auto resolvedState = Extension::BuildPicaNriPipelineState(
         draw, shader.FragmentOutputs, ActivePicaAttachmentRequirements(),
         mNativePicaSampleCount, mDepthFormat, writesReactiveMask, outlineOcclusionOnly,
@@ -238,6 +240,8 @@ Renderer3ds::PicaDevicePipelineRecord& GfxRenderingAPIVulkan::GetOrCreateNativeP
         record.Id = {mNextPicaPipelineId++};
         record.PrepassSignature = prepassSignature;
         record.PrepassIneligible = prepassIneligible;
+        // The player's own list needs each pipeline once, not each draw.
+        if (recordInventory && mPicaPipelineInventory.Persistent()) observe();
     }
     if (record.Vulkan != VK_NULL_HANDLE ||
         (!requireVulkan && mNriPicaPipelineBridge.OwnedPipelineReady(record.Id))) {

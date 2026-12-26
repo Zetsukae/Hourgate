@@ -221,7 +221,7 @@ public:
         mComposition.CommitQuadQueueMoves(moves, memory);
       });
       mSingleScreen->Register(mGuestPatches);
-      RegisterMm3dLightingHooks(mGuestPatches);
+      RegisterMm3dLightingHooks(mGuestPatches, [this] { return mPlay.LeavesOutDrawing(); });
       RegisterMm3dPhotoCamera(mGuestPatches, mPhotoCamera, setup.FreeCamera);
       mGameplay.Register(mGuestPatches);
       mGuestCalls.Install(mGuestPatches);

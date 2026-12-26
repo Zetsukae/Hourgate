@@ -37,7 +37,7 @@ const PYTHON_RESULT: Options = Options { style: Style::Pretty, sort_keys: false,
 const PYTHON_LINE: Options = Options { style: Style::Spaced, sort_keys: false, ensure_ascii: true };
 
 #[derive(Parser)]
-#[command(name = "triaevum-forge", about = "Hourwood Hourwood")]
+#[command(name = "triaevum-forge", about = "Hourwood")]
 struct Cli {
     #[command(subcommand)]
     command: Command,

@@ -261,9 +261,22 @@ Play::Cinematic PlayRuntime::Cinematic(NativeA32Memory &memory) const {
   if (scene.Title || view <= kViewInPlay || !memory.IsMapped(view - kViewInPlay, 0xD000U)) return scene;
   const auto play = view - kViewInPlay, window = read.Word(kTextWindow);
   if (read.Half(play + kState) != 0x0402U) return scene;
+  // Most scenes of this game have no script: whoever starts them (a mask he
+  // puts on, a chest, a door, someone he meets) only holds Link. Plain talk and
+  // his ocarina hold him as well and are the player's own.
+  constexpr std::uint32_t kDirected = 0x30000000U, kTalking = 0x40U, kPlaysOcarina = 0x1E1CB8U;
+  const auto player = read.Word(play + kPlayer);
+  bool directed = false;
+  if (player != 0U && memory.IsMapped(player, 0x12800U)) {
+    const auto flags = read.Word(player + 0x11DB0U);
+    directed = (flags & kDirected) != 0U && (flags & kTalking) == 0U && read.Word(player + 0xE14U) != kPlaysOcarina;
+  }
+  const bool scripted = read.Word(play + kSceneRuns) != 0U;
   // A scene can leave him to the player before its script is over.
   scene.InPlay = mHisToMove;
-  scene.Running = !scene.InPlay && read.Word(play + kSceneRuns) != 0U;
+  scene.Running = !scene.InPlay && (scripted || directed);
+  // A change of form he has seen before is cut short by a press.
+  scene.Yields = directed && !scripted;
   std::uint32_t does = 0U, number = 0U, tune = 0U;
   if (window != 0U && memory.IsMapped(window, 0xA34U))
     does = read.Word(window + kTextDoes), number = read.Word(window + kTextNumber), tune = read.Word(window + kTextTune);
@@ -293,8 +306,11 @@ bool PlayRuntime::Update(NativeA32Process &process, NativeA32InputFrame &frame, 
   link.Play = view - kViewInPlay;
   gameplay = gameplay && view > kViewInPlay && memory.IsMapped(link.Play, 0xD000U);
   std::uint16_t paused = 0U;
+  bool inPlace = false; // the play itself is on, no screen of the game's
   if (gameplay) {
     paused = read.Half(link.Play + kPauseFlags);
+    inPlace = read.Half(link.Play + kState) == 0x0402U && read.Word(kSave + 0x1361CU) == 0U && (paused & ~kHeldByUs) == 0U &&
+              read.Word(kActiveScreen) == read.Word(kScreens + 4U) && read.Word(kNextScreen) == 0U;
     link.Player = read.Word(link.Play + kPlayer);
     const auto cutscene = static_cast<std::int32_t>(read.Word(kSave + 0x1CU));
     gameplay = read.Good && read.Half(link.Play + kState) == 0x0402U && link.Player != 0U && memory.IsMapped(link.Player, 0x12800U) &&
@@ -328,11 +344,20 @@ bool PlayRuntime::Update(NativeA32Process &process, NativeA32InputFrame &frame, 
   } else if (mUi.Current() != Play::Screen::None) {
     mUi.Close();
   }
-
   mHisToMove = gameplay;
   mReleaseButtons &= raw;
   mReleaseZl = mReleaseZl && rawZl;
   mReleaseZr = mReleaseZr && rawZr;
+  // START and SELECT are never the game's own while the place is played: it
+  // would open its old screens, even on the way out of a place, and then go on
+  // using what it frees there.
+  if (!gameplay && inPlace) buttons &= ~(mask(Button::Start) | mask(Button::Select));
+  // Its map stands alone: the shoulders would lead on to the old pages.
+  if (!gameplay && read.Word(kActiveScreen) != 0U && read.Word(kActiveScreen) == read.Word(kScreens + 4U * 5U)) {
+    buttons &= ~(mask(Button::L) | mask(Button::R));
+    Input::SetButtonHeld(frame, Input::Button::Zl, false);
+    Input::SetButtonHeld(frame, Input::Button::Zr, false);
+  }
   if (!gameplay) {
     mHudAlpha = 0.0F;
     mItemsHeld = mMasksHeld = mInPlay = mMoveAsked = mTargetHeld = mStrike = mMaskPress = 0U;

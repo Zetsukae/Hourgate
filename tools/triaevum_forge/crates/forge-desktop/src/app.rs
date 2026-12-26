@@ -67,6 +67,8 @@ pub enum Action {
     /// Asks where to save the support bundle, then writes it.
     SaveBundle,
     OpenFolder(PathBuf),
+    /// Opens the other game's launcher in this window's place.
+    OtherGame,
     Dismiss,
     ToggleDetails,
     ToggleNeeds,
@@ -299,6 +301,10 @@ pub struct ForgeApp {
     workers: Vec<JoinHandle<()>>,
     pub(crate) dialogs: VecDeque<Dialog>,
     closing: bool,
+    /// The other game's launcher, when it is beside this one.
+    pub(crate) neighbour: Option<crate::games::Neighbour>,
+    /// It was opened: this window goes once that one is there.
+    leaving: Option<Instant>,
     pub(crate) show_details: bool,
     pub(crate) show_needs: bool,
     pub(crate) show_prepare_again: bool,
@@ -352,6 +358,7 @@ impl ForgeApp {
             .map(|options| options.into_iter().map(|option| (option.id, option.label)).collect())
             .unwrap_or_default();
         let package_version = pages::about::package_version(&installation.root);
+        let neighbour = crate::games::neighbour(&installation.root);
         let language_override = probe.as_ref().and_then(|probe| probe.language());
         let system_language = language_override.or_else(texts::system_language);
         // The language picked on About in an earlier session (Forge's own
@@ -404,6 +411,8 @@ impl ForgeApp {
             workers: Vec::new(),
             dialogs: VecDeque::new(),
             closing: false,
+            neighbour,
+            leaving: None,
             show_details: false,
             show_needs: false,
             show_prepare_again: false,
@@ -929,6 +938,7 @@ impl ForgeApp {
                 self.run_mod(&message, |optional, report, cancel| optional.download_mod(report, cancel));
             }
             Action::ToggleMod => self.toggle_mod(),
+            Action::OtherGame => self.open_other_game(context),
             Action::SelectLanguage(index) => self.choose_language(index),
             Action::Recognize => self.recognize(),
             Action::Navigate(page) => {
@@ -1012,6 +1022,15 @@ impl ForgeApp {
                 };
                 self.apply(action, context, frame);
             }
+        }
+    }
+
+    fn open_other_game(&mut self, context: &egui::Context) {
+        let Some(neighbour) = self.neighbour.clone().filter(|_| self.idle() && self.leaving.is_none()) else { return };
+        let place = context.input(|input| input.viewport().outer_rect).map(|outer| outer.min);
+        match crate::games::open(&neighbour, place) {
+            Ok(()) => self.leaving = Some(Instant::now()),
+            Err(error) => self.push_dialog(DialogKind::Error, format!("{}: {error}", neighbour.launcher.display())),
         }
     }
 
@@ -1398,6 +1417,13 @@ impl eframe::App for ForgeApp {
         enhancements::poll(self, &context);
         self.handle_close_request(&context);
         self.geometry.update(&context, frame);
+        if let Some(opened) = self.leaving {
+            const UNTIL_IT_SHOWS: Duration = Duration::from_millis(900);
+            match UNTIL_IT_SHOWS.checked_sub(opened.elapsed()) {
+                Some(rest) => context.request_repaint_after(rest),
+                None => self.close(&context),
+            }
+        }
         if self.title_language != self.texts.language() {
             self.title_language = self.texts.language().to_string();
             context.send_viewport_cmd(egui::ViewportCommand::Title(self.t(Msg::WindowTitle)));
@@ -1498,9 +1524,10 @@ impl eframe::App for ForgeApp {
     }
 }
 
-fn native_options() -> eframe::NativeOptions {
+fn native_options(at: Option<egui::Pos2>) -> eframe::NativeOptions {
+    let viewport = egui::ViewportBuilder::default();
     eframe::NativeOptions {
-        viewport: egui::ViewportBuilder::default()
+        viewport: at.map_or(viewport.clone(), |at| viewport.with_position(at))
             .with_title(Texts::default().get(Msg::WindowTitle))
             .with_app_id(forge_core::layout::FLATPAK_ID)
             .with_inner_size(INITIAL_SIZE)
@@ -1511,7 +1538,7 @@ fn native_options() -> eframe::NativeOptions {
             // The Forge icon (tools/triaevum_release/branding).
             .with_icon(crate::theme::window_icon()),
         renderer: eframe::Renderer::Glow,
-        centered: true,
+        centered: at.is_none(),
         ..Default::default()
     }
 }
@@ -1522,6 +1549,7 @@ pub fn run_window(
     startup_error: Option<ForgeError>,
     probe: Option<Box<Probe>>,
     simulated: SimulatedDisplay,
+    at: Option<egui::Pos2>,
 ) -> Result<(), String> {
     let installation = match installation {
         Some(installation) => installation,
@@ -1530,7 +1558,7 @@ pub fn run_window(
     let title = Texts::default().get(Msg::WindowTitle);
     eframe::run_native(
         &title,
-        native_options(),
+        native_options(at),
         Box::new(move |creation| {
             let app = ForgeApp::new(&creation.egui_ctx, installation, startup_error, probe, simulated)?;
             Ok(Box::new(app))
@@ -1542,7 +1570,16 @@ pub fn run_window(
 /// `forge_gui.main`. A window that cannot open (no OpenGL, no display) is
 /// reported with the command line alternative.
 pub fn run(installation: Option<Installation>, startup_error: Option<ForgeError>) -> i32 {
-    match run_window(installation, startup_error, None, SimulatedDisplay::default()) {
+    run_placed(installation, startup_error, None)
+}
+
+/// [`run`] with the window at a place of its own.
+pub fn run_at(at: Option<egui::Pos2>) -> i32 {
+    run_placed(None, None, at)
+}
+
+fn run_placed(installation: Option<Installation>, startup_error: Option<ForgeError>, at: Option<egui::Pos2>) -> i32 {
+    match run_window(installation, startup_error, None, SimulatedDisplay::default(), at) {
         Ok(()) => 0,
         Err(error) => {
             let texts = Texts::new(&texts::system_language().unwrap_or_default());

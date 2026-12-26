@@ -30,6 +30,7 @@
 #include <atomic>
 #include <chrono>
 #include <charconv>
+#include <cstdio>
 #include <cstdlib>
 #include <string_view>
 #include <fstream>
@@ -285,8 +286,10 @@ int TriAevumPipelinePrepareMain(int argc, char** argv) {
         execution.PipelineLibrariesEnabled = device.AllPipelinesUseLibraries;
         if (!bridge.Initialize(device, execution)) throw std::runtime_error(bridge.UnavailableReason());
         std::vector<uint8_t> cache;
+        // Only this job may let go of what older programs left in the cache: the
+        // game drops all of it at the limit and then compiles while it is played.
         const bool loaded = Renderer3ds::LoadPipelineCacheData(cachePath, identity, cache,
-                                                               Renderer3ds::kMaximumNriPipelineCacheBytes);
+                                                               Renderer3ds::kMaximumNriPipelineCacheBytes / 4 * 3);
         if (!bridge.InitializePipelineCache(cache)) throw std::runtime_error("NRI device pipeline cache unavailable");
         const unsigned workers = Fast::Renderer::PreparationWorkerCount(
             {std::thread::hardware_concurrency(), device.DriverId == VK_DRIVER_ID_AMD_PROPRIETARY,
@@ -328,6 +331,28 @@ int TriAevumPipelinePrepareMain(int argc, char** argv) {
         const Fast::Extension::PicaLocallyCompiledShaders compiled(args.at("--cache-dir"));
         // Every draw looks here before the pack (oot3d_native_pica_vulkan_bridge.cpp).
         const auto drawVertices = Oot3dNativeGame::TitleVertexArtifacts();
+        // What the player has met before, from the runtime's own list. It is an
+        // extra: an unreadable list or a recipe whose shader is gone is left out.
+        size_t metRecipes = 0;
+        if (Fast::Extension::PicaGraphicsPipelineManifest met;
+            !manifests.empty() &&
+            met.Load(std::filesystem::path(args.at("--cache-dir")) /
+                     Renderer3ds::TitlePipelineCacheFilename(Renderer3ds::kMetPipelinesFilename, nameSpace)) &&
+            met.DescriptorSchemaVersion() == pack.DescriptorSchemaVersion()) {
+            for (const auto& entry : met.Entries()) {
+                if (unique.size() >= 65536) break;
+                if (unique.contains(entry.StructuralId())) continue;
+                try {
+                    (void)Fast::Extension::ResolvePicaPipelinePreparationItem(
+                        entry, pack, depthFormat, &Fast::Extension::FindPicaBuiltInFragmentSpirv, drawVertices, &compiled);
+                } catch (const std::exception&) {
+                    continue;
+                }
+                unique.emplace(entry.StructuralId(), entry);
+                entries.push_back(entry);
+                ++metRecipes;
+            }
+        }
         const size_t total = parts.size() + entries.size();
         const auto progress = [&](size_t attempted, size_t prepared, size_t failed, const std::string& last) {
             flusher.Notice(prepared);
@@ -342,6 +367,7 @@ int TriAevumPipelinePrepareMain(int argc, char** argv) {
             return prepared;
         };
         ParallelPreparation startup, recipes;
+        std::vector<char> madeRecipes(entries.size(), 0);
         startup.Run(parts.size(), workers, [&](size_t index, std::string& why) {
             const bool prepared = Renderer3ds::PreparePicaStartupProgramPart(bridge, parts[index], startupDevice);
             if (!prepared) why = "NRI rejected startup program part " + std::to_string(index);
@@ -354,7 +380,8 @@ int TriAevumPipelinePrepareMain(int argc, char** argv) {
                                                                                 drawVertices, &compiled);
                 const bool prepared = bridge.PreparePipeline(item.Descriptor);
                 if (!prepared) why = "NRI rejected pipeline " + std::to_string(index);
-                return validated(prepared, why);
+                madeRecipes[index] = validated(prepared, why);
+                return madeRecipes[index] != 0;
             }, cancelled, [&](size_t attempted, size_t prepared, size_t failed, const std::string& last) {
                 progress(startup.Attempted + attempted, startup.Prepared + prepared, startup.Failed + failed,
                          last.empty() ? startup.LastError : last);
@@ -372,10 +399,18 @@ int TriAevumPipelinePrepareMain(int argc, char** argv) {
         const std::string lastError = !recipes.LastError.empty() ? recipes.LastError : startup.LastError;
         const bool complete = !wasCancelled && total != 0 && attempted == total && failed == 0;
         const auto statistics = bridge.PipelineStatistics();
-        Json report{{"format", "triaevum_device_pipeline_preparation_v1"},
+        // Which recipes a list should lose.
+        Json failedRecipes = Json::array();
+        for (size_t index = 0; !wasCancelled && index < entries.size() && failedRecipes.size() < 65536; ++index) {
+            if (madeRecipes[index]) continue;
+            char name[19];
+            std::snprintf(name, sizeof(name), "0x%016llx", static_cast<unsigned long long>(entries[index].StructuralId()));
+            failedRecipes.push_back(name);
+        }
+        Json report{{"failed_recipes", std::move(failedRecipes)}, {"format", "triaevum_device_pipeline_preparation_v1"},
             {"device_pipeline_prewarm", complete ? "complete" : wasCancelled ? "cancelled" : "partial"},
             {"total", total}, {"prepared", prepared}, {"failed", failed}, {"error", lastError},
-            {"manifest_count", manifests.size()}, {"input_recipes", observations}, {"recipes", entries.size()},
+            {"manifest_count", manifests.size()}, {"input_recipes", observations}, {"recipes", entries.size()}, {"met_recipes", metRecipes},
             {"startup_programs_requested", startupPrograms}, {"pipeline_libraries", device.PipelineLibraries},
             {"startup_parts", parts.size()}, {"startup_prepared", startup.Prepared.load()},
             {"startup_failed", startup.Failed.load()}, {"startup_threads", startup.Threads},

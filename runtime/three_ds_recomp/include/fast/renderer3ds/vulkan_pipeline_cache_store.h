@@ -14,7 +14,7 @@ inline constexpr uint64_t kMaximumPipelineCacheBytes = 64ULL * 1024ULL * 1024ULL
 // The NRI PICA cache keeps every library part and linked pipeline the title
 // has created across sessions and outgrows the plain cache (52 MB after a few
 // days of play). Over this, the file is dropped rather than left stale.
-inline constexpr uint64_t kMaximumNriPipelineCacheBytes = 512ULL * 1024ULL * 1024ULL;
+inline constexpr uint64_t kMaximumNriPipelineCacheBytes = 1024ULL * 1024ULL * 1024ULL;
 inline constexpr uint32_t kPicaPipelineCacheAbi = 1U;
 inline constexpr char kNriPipelineCacheFilename[] = "nri_pipeline_cache.bin";
 

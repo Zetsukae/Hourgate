@@ -24,9 +24,9 @@ Download the package for the game you want from its release page:
 
 | Platform | Echoes of Time | Moonfall Curse |
 | --- | --- | --- |
-| Windows x64 | `TriAevum-v0.8.0-beta.2-Windows-x64.zip` | `Moonfall_Curse-v0.5.0-alpha.1-Windows-x64.zip` |
-| Linux x86-64 AppImage | `TriAevum-v0.8.0-beta.2-Linux-x86_64.AppImage` | `Moonfall_Curse-v0.5.0-alpha.1-Linux-x86_64.AppImage` |
-| Linux x86-64 Flatpak | `TriAevum-v0.8.0-beta.2-Linux-x86_64.flatpak` | `Moonfall_Curse-v0.5.0-alpha.1-Linux-x86_64.flatpak` |
+| Windows x64 | `TriAevum-v0.8.0-beta.2-Windows-x64.zip` | `Hourfall-v0.5.0-alpha.1-Windows-x64.zip` |
+| Linux x86-64 AppImage | `TriAevum-v0.8.0-beta.2-Linux-x86_64.AppImage` | `Hourfall-v0.5.0-alpha.1-Linux-x86_64.AppImage` |
+| Linux x86-64 Flatpak | `TriAevum-v0.8.0-beta.2-Linux-x86_64.flatpak` | `Hourfall-v0.5.0-alpha.1-Linux-x86_64.flatpak` |
 
 Both are pre-releases. Back up your saves and read the release notes before
 assuming something is a feature. No ROMs, game data or game assets are
@@ -129,7 +129,7 @@ contents, not just the filename.
      are built in. Forge rebuilds the Restoration layout archives from your
      dump during preparation; they are not separate mods you need to install.
 3. Start the game from Forge or directly:
-   **`Echoes_of_Time.exe`** or **`Moonfall_Curse.exe`**.
+   **`Echoes_of_Time.exe`** or **`Hourfall.exe`**.
 
 For Echoes of Time, Forge replaces the old `TriAevum.exe`. Point any old
 shortcut at `Echoes_of_Time.exe`, or start it from Forge.
@@ -165,7 +165,7 @@ or use the matching command:
 
 ```sh
 chmod +x TriAevum-v0.8.0-beta.2-Linux-x86_64.AppImage
-chmod +x Moonfall_Curse-v0.5.0-alpha.1-Linux-x86_64.AppImage
+chmod +x Hourfall-v0.5.0-alpha.1-Linux-x86_64.AppImage
 ```
 
 Open your chosen AppImage and prepare the matching dump in Forge.
@@ -176,11 +176,11 @@ For a **Flatpak**, install the downloaded file for your chosen game:
 
 ```sh
 flatpak install --user TriAevum-v0.8.0-beta.2-Linux-x86_64.flatpak
-flatpak install --user Moonfall_Curse-v0.5.0-alpha.1-Linux-x86_64.flatpak
+flatpak install --user Hourfall-v0.5.0-alpha.1-Linux-x86_64.flatpak
 ```
 
 Launch the installed application and prepare its matching dump. The Linux
-game executables are **`Echoes_of_Time`** and **`Moonfall_Curse`**; the
+game executables are **`Echoes_of_Time`** and **`Hourfall`**; the
 packages handle launching them.
 
 On Steam Deck, prepare in Desktop Mode, then add the chosen AppImage as a

@@ -169,6 +169,9 @@ class PicaGraphicsPipelineInventory final {
   public:
     bool Configure(const std::filesystem::path& path,
                    std::string* error = nullptr);
+    // The player's own list: Finish adds what this session met to what the
+    // file already holds, and leaves the file alone when nothing is new.
+    bool ConfigurePersistent(const std::filesystem::path& path);
     void Observe(PicaGraphicsPipelineManifestEntry entry,
                  uint64_t canonicalPipelineId,
                  uint64_t settingsRevision);
@@ -176,6 +179,7 @@ class PicaGraphicsPipelineInventory final {
     void Clear();
 
     [[nodiscard]] bool Enabled() const noexcept;
+    [[nodiscard]] bool Persistent() const noexcept { return mPersistent; }
     [[nodiscard]] size_t EntryCount() const noexcept;
     [[nodiscard]] const std::filesystem::path& Path() const noexcept;
 
@@ -186,6 +190,7 @@ class PicaGraphicsPipelineInventory final {
     bool mDescriptorSchemaMismatch = false;
     bool mStructuralCollision = false;
     bool mFinished = false;
+    bool mPersistent = false;
 };
 
 } // namespace Fast::Extension

@@ -13,7 +13,7 @@ def sky(n,o):
     cb=n.nodes.new('ShaderNodeVectorMath'); cb.operation='NORMALIZE'; n.links.new(v.outputs[0],cb.inputs[0]); t=n.nodes.new('ShaderNodeTexNoise'); t.inputs['Scale'].default_value=5; t.inputs['Detail'].default_value=3; n.links.new(cb.outputs[0],t.inputs['Vector'])
     f=n.nodes.new('ShaderNodeMath'); f.operation='MULTIPLY_ADD'; n.links.new(t.outputs[0],f.inputs[0]); f.inputs[1].default_value=-.42; n.links.new(l.outputs['Value'],f.inputs[2])
     g=n.nodes.new('ShaderNodeMath'); g.operation='MULTIPLY_ADD'; n.links.new(noise(n,3,8,.7,1),g.inputs[0]); g.inputs[1].default_value=.22; n.links.new(f.outputs[0],g.inputs[2])
-    k=ramp(n,g.outputs[0],[(0,lin('f9c766')),(.12,lin('ec9f3c')),(.26,lin('c56f26')),(.42,lin('8a4a2c')),(.58,lin('44365a')),(.78,lin('1a2656'))])
+    k=ramp(n,g.outputs[0],[(0,lin('c4f6ff')),(.12,lin('62cdf6')),(.26,lin('2c8fd6')),(.42,lin('1f5fa8')),(.58,lin('1d3c7a')),(.78,lin('141d4c'))])
     e=n.nodes.new('ShaderNodeEmission'); n.links.new(k,e.inputs[0]); e.inputs[1].default_value=.95; n.links.new(e.outputs[0],o.inputs[0])
 SKY=mat('sky',sky)
 me=bpy.data.meshes.new('d'); me.from_pydata([(-2,-1.2,-1),(2,-1.2,-1),(2,1.2,-1),(-2,1.2,-1)],[],[(0,1,2,3)]); add(bpy.data.objects.new('d',me),SKY)
@@ -65,8 +65,8 @@ for i in range(84):
 # ferns at the feet of the trees
 for x,sp in ((-1.62,1),(-.55,1),(.20,.8),(.42,.6),(1.50,.8),(1.66,1)):
     for a in (-52,-26,0,26,52): leaf((x+a*.0006,-.92),90-a+q.uniform(-7,7),q.uniform(.22,.34)*sp*(1-abs(a)/170),.042*sp,.24+.001*abs(a),LEAF,.0075,3)
-# the light of the emblem
-part=src.split('# ---- the light')[1].split('# small lights')[0]; exec(part); root.location=(FX,FY,.30); root.scale=(.30,)*3
+# the fairy of the emblem
+exec(src.split('# ---- the fairy')[1].split('\n',1)[1].split('# ---- camera and lights')[0]); root.location=(FX,FY,.40); root.scale=(.36,)*3; bpy.data.objects.remove(g_)
 q=random.Random(10)
 for i in range(26):
     a=q.uniform(0,6.28); d=q.uniform(.20,.85)*(1 if i%3 else 1.7); x,y=FX+math.cos(a)*d,FY+math.sin(a)*d*.8
@@ -75,12 +75,16 @@ for i in range(26):
 # ---- camera and lights
 c=bpy.data.cameras.new('c'); c.type='ORTHO'; c.ortho_scale=2*W2; co=bpy.data.objects.new('c',c); co.location=(0,0,6); S.collection.objects.link(co); S.camera=co
 def lamp(loc,e,col,size): l=bpy.data.lights.new('p','POINT'); l.energy=e; l.color=col; l.shadow_soft_size=size; b=bpy.data.objects.new('p',l); b.location=loc; S.collection.objects.link(b)
-lamp((FX,FY,1.15),25,(1,.68,.32),.14); lamp((FX,FY,-.45),9,(1,.62,.25),.1)
+lamp((FX,FY,1.15),22,(.42,.80,1),.14); lamp((FX,FY,-.45),9,(.3,.72,1),.1)
 def area(loc,size,e,col): l=bpy.data.lights.new('a','AREA'); l.energy=e; l.size=size; l.color=col; b=bpy.data.objects.new('a',l); b.location=loc; b.rotation_euler=(-Vector(loc)).to_track_quat('-Z','Y').to_euler(); S.collection.objects.link(b)
-area((-2.5,3,4),2.5,34,(.55,.70,1)); area((2.5,2.5,3.5),1.5,40,(1,.9,.75))
+area((-2.5,3,4),2.5,34,(.55,.70,1)); area((2.5,2.5,3.5),1.5,40,(.95,.95,.9))
 W=bpy.data.worlds.new('w'); S.world=W; W.use_nodes=True; W.node_tree.nodes['Background'].inputs[0].default_value=(.10,.13,.22,1); W.node_tree.nodes['Background'].inputs[1].default_value=.55
 S.render.engine='CYCLES'; S.cycles.device='CPU'; S.render.threads_mode='FIXED'; S.render.threads=11; S.cycles.samples=SPP; S.cycles.use_denoising=True; S.cycles.max_bounces=4
 S.render.resolution_x=RES; S.render.resolution_y=round(RES*941/1672); S.view_settings.view_transform='Standard'; S.render.image_settings.file_format='PNG'; S.render.filepath=out+'_c.png'; bpy.ops.render.render(write_still=True)
 m=mat('id',lambda n,o:(lambda i,e:(n.links.new(i.outputs['Color'],e.inputs[0]),n.links.new(e.outputs[0],o.inputs[0])))(n.nodes.new('ShaderNodeObjectInfo'),n.nodes.new('ShaderNodeEmission')))
 for o in objs: o.color=(R.random(),R.random(),R.random(),1)
+for o in SOFT: o.color=(.5,.5,.5,1)
+for o in BARE: o.color=(0,1,0,1)
+for o in bpy.data.objects:
+    if o.type=='MESH' and o not in objs: o.hide_render=True
 bpy.context.view_layer.material_override=m; S.cycles.samples=1; S.cycles.use_denoising=False; S.cycles.pixel_filter_type='BOX'; S.view_settings.view_transform='Raw'; S.render.filepath=out+'_i.png'; bpy.ops.render.render(write_still=True)

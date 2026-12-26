@@ -191,6 +191,14 @@ void GfxRenderingAPIVulkan::ConfigureNativePicaAotShaders() {
         }
         SPDLOG_INFO("Native PICA pipeline inventory enabled: {}",
                     mPicaPipelineInventory.Path().string());
+    } else if (const auto cache = VulkanPipelineCachePath(true); !cache.empty()) {
+        // What the player meets is prepared again after an update or a driver
+        // change (tools/renderer/pipeline_prepare).
+        mPicaPipelineInventory.ConfigurePersistent(
+            cache.parent_path() /
+            Renderer3ds::TitlePipelineCacheFilename(
+                Renderer3ds::kMetPipelinesFilename,
+                Renderer3ds::InstalledTitleShaderPreparation().PipelineCacheNamespace));
     }
     if (const char* path =
             std::getenv("OOT3D_PICA_PIPELINE_MANIFEST");
@@ -279,7 +287,7 @@ void GfxRenderingAPIVulkan::FinishNativePicaAotShaders() {
                 "Native PICA pipeline inventory wrote {} pipelines to {}",
                 mPicaPipelineInventory.EntryCount(),
                 mPicaPipelineInventory.Path().string());
-            std::fprintf(
+            if (!mPicaPipelineInventory.Persistent()) std::fprintf(
                 stderr,
                 "OOT3D_PICA_PIPELINE_INVENTORY pipelines=%zu path=%s\n",
                 mPicaPipelineInventory.EntryCount(),

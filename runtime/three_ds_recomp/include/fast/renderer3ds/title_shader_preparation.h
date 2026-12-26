@@ -80,6 +80,9 @@ struct TitleShaderPreparationPlan {
 // becomes "nri_pipeline_cache.abc.bin" in namespace "abc"). Empty for an
 // invalid namespace: the cache then lives in memory only, never in another
 // title's file.
+// The recipes of every pipeline this player has met, beside the caches.
+inline constexpr std::string_view kMetPipelinesFilename = "met_pipelines.json";
+
 [[nodiscard]] inline std::string TitlePipelineCacheFilename(std::string_view filename,
                                                            std::string_view nameSpace) {
     if (!ValidPipelineCacheNamespace(nameSpace)) return {};

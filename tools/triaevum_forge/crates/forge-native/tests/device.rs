@@ -480,7 +480,7 @@ fn no_namespace_keeps_the_original_job() {
 fn tool_mode_job_runs_through_the_installed_executable() {
     let mut fixture = Fixture::new();
     fixture.contract().insert("helper_tool_mode".into(), json!("--pipeline-prepare"));
-    let installed = fixture.root.join(format!("Moonfall_Curse{}", std::env::consts::EXE_SUFFIX));
+    let installed = fixture.root.join(format!("Hourfall{}", std::env::consts::EXE_SUFFIX));
     std::fs::copy(&fixture.helper, &installed).unwrap();
     fn run(fixture: &Fixture, installed: &Path) -> forge_base::Result<Option<Map<String, Value>>> {
         forge_native::prepare_installed_device_pipelines(

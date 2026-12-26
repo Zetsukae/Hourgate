@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Project Restoration layout files rebuilt at install time from the user's
 //! dump (recipe `triaevum_restoration_layout_v1`, coordinator item
-//! C-DISTRO-1). The Moonfall Curse package ships no game bytes: dump members
+//! C-DISTRO-1). The Hourfall package ships no game bytes: dump members
 //! are read from the user's `layout/Joker.Main.Play.gar`, modified members
 //! and `Joker.mfpj` are BPS patches of their dump base, and only the
 //! Restoration-original members ship (GPL-2.0-or-later, see
@@ -286,7 +286,7 @@ pub fn reconstruct(
         if !files.contains_key(archive) {
             let bytes = dump(archive)?.ok_or_else(|| {
                 invalid(format!(
-                    "The game dump has no {archive}. Moonfall Curse needs the EUR CTR-P-AJRP dump; dump the game again."
+                    "The game dump has no {archive}. Hourfall needs the EUR CTR-P-AJRP dump; dump the game again."
                 ))
             })?;
             files.insert(archive.to_owned(), bytes);
@@ -312,7 +312,7 @@ pub fn reconstruct(
             let base = dump_member(base_name)?;
             if sha256_hex(&base) != text(source, "base_sha256")? {
                 return Err(invalid(format!(
-                    "The game dump's {base_name} differs from the EUR release; Moonfall Curse needs an unmodified EUR CTR-P-AJRP dump."
+                    "The game dump's {base_name} differs from the EUR release; Hourfall needs an unmodified EUR CTR-P-AJRP dump."
                 )));
             }
             (bps_apply(&resource(resource_path(patch)?)?, &base)?, base_name.to_owned())
@@ -376,7 +376,7 @@ fn read_limited(path: &Path) -> Result<Vec<u8>> {
 pub fn reconstruct_package(resources: &Path, romfs_image: &Path) -> Result<BTreeMap<String, Vec<u8>>> {
     let missing = |_| {
         invalid(format!(
-            "The Moonfall Curse package is missing its Project Restoration layout recipe at {}; reinstall the package.",
+            "The Hourfall package is missing its Project Restoration layout recipe at {}; reinstall the package.",
             resources.display()
         ))
     };
@@ -385,7 +385,7 @@ pub fn reconstruct_package(resources: &Path, romfs_image: &Path) -> Result<BTree
     reconstruct(&recipe, &mut |name| romfs::read_level3_file(romfs_image, name), &mut |relative| {
         read_limited(&resources.join(relative)).map_err(|_| {
             invalid(format!(
-                "The Moonfall Curse package is missing its Project Restoration resource {relative}; reinstall the package."
+                "The Hourfall package is missing its Project Restoration resource {relative}; reinstall the package."
             ))
         })
     })

@@ -46,7 +46,7 @@ inline constexpr std::string_view kMm3dCodeBinSha256 =
 // keep the launch's own name. UTF-8.
 [[nodiscard]] inline const char* TitleProductName(TitleAdapter adapter) noexcept {
 #if !defined(__APPLE__) || defined(TRIAEVUM_TITLE_MM3D)
-    return adapter == TitleAdapter::Mm3d ? "TriAevum \xE2\x80\x94 Moonfall Curse" : nullptr;
+    return adapter == TitleAdapter::Mm3d ? "Hourfall" : nullptr;
 #else
     (void)adapter;
     return nullptr;
@@ -58,7 +58,7 @@ inline constexpr std::string_view kMm3dCodeBinSha256 =
     switch (adapter) {
     case TitleAdapter::Mm3d:
 #if !defined(__APPLE__) || defined(TRIAEVUM_TITLE_MM3D)
-        return "Moonfall Curse Graphics";
+        return "Hourfall Graphics";
 #else
         break;
 #endif

@@ -18,6 +18,7 @@ struct Cinematic {
   bool InPlay = false;  // the player moves Link
   bool Asks = false;    // the game waits for an answer or a tune
   bool Talks = false;   // a text is up
+  bool Yields = false;  // the game itself may cut it short for a press of A
   std::uint32_t Moment = 0U; // changes as the scene goes on
   bool Title = false;   // the title's demonstration: its own keys work there
 };
@@ -46,9 +47,12 @@ private:
   void Stop() noexcept;
   Key mKey = Key::None;
   bool mAsking = false, mSkipping = false;
+  bool mSaysSkipping = false;         // what the notice says, also while it goes
+  float mSkippedFor = 0.0F;           // seconds
   float mAskedFor = 0.0F;             // seconds the notice has stood
   float mNotice = 0.0F, mDark = 0.0F; // 0 to 1
   std::uint32_t mRefreshes = 0U, mInPlay = 0U, mStill = 0U, mText = 0U, mMoment = 0U, mStands = 0U;
+  std::uint32_t mAfter = 0U; // refreshes in which a late press does nothing
 };
 
 } // namespace Oot3dNativeGame::Play

@@ -278,7 +278,7 @@ class RustForgeProfileTests(unittest.TestCase):
             # The same build mechanism as OoT3D: only the app ID differs.
             self.assertEqual(json.dumps(manifest).replace(mm, "io.github.coccofresco.TriAevum"), json.dumps(oot))
             entry = (root / f"build/{mm}.desktop").read_text(encoding="utf-8")
-            self.assertIn("Name=TriAevum \u2014 Moonfall Curse", entry)
+            self.assertIn("Name=Hourfall", entry)
             self.assertIn(f"Icon={mm}\n", entry)
             self.assertIn('"$XDG_DATA_HOME/TriAevum-MM3D"', (root / "build/triaevum").read_text())
             for name in (mm, f"{mm}.Forge"):

@@ -322,7 +322,7 @@ pub fn prepare_title_device_pipelines(
 /// `installed_runtime` (the executable the player launches, under its final
 /// name and path, verified against the catalog's runtime record). The driver's
 /// per-application pipeline cache is keyed by that executable (Linux: a job run
-/// as `TriAevum` did not serve a game started as `Moonfall_Curse`).
+/// as `TriAevum` did not serve a game started as `Hourfall`).
 #[allow(clippy::too_many_arguments)]
 pub fn prepare_installed_device_pipelines(
     pipeline_cache_namespace: &str,

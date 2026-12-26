@@ -60,7 +60,11 @@ template<class M> bool MapCodeMatches(M& m) {
 template<class M> U32 MapInputFlags(M& m,U32 owner,U32 buttons,U32 cpsr) {
     auto state=m.Read(owner+0xc),layout=m.Read(owner+0x40);
     const bool event_notes=state&&(*state&255)==0&&layout&&LayoutNamed(m,*layout,"MenuQuestlist");
-    const U32 result=buttons&(event_notes?0x400u:4u);
+    // Without a note there is no place to show: the native callback would read
+    // one anyway and run past its six place buttons.
+    const auto notes=event_notes?m.Read(owner+0x70):std::optional<U32>{};
+    const bool empty=notes&&(*notes>>24)==0;
+    const U32 result=empty?0u:buttons&(event_notes?0x400u:4u);
     // Emulate the replaced TST's N/Z. Its unrotated immediate preserves C;
     // V and all control/status bits also remain intact. No input memory writes.
     return (cpsr&~0xc0000000u)|(result?0u:0x40000000u);

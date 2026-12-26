@@ -17,6 +17,7 @@
 mod active_title;
 mod app;
 mod fonts;
+mod games;
 mod install;
 mod installation;
 mod launch;
@@ -36,6 +37,8 @@ fn main() -> ExitCode {
     let arguments: Vec<String> = std::env::args().skip(1).collect();
     let code = match arguments.first().map(String::as_str) {
         None => app::run(None, None),
+        // From the other game's launcher, in its place.
+        Some(games::AT) => app::run_at(arguments.get(1).and_then(|place| games::parse_place(place))),
         Some("--update-result") => app::run(None, None),
         Some("--update-target") => update_target(&arguments[1..]),
         Some("--play") => launch::play(&arguments[1..]),

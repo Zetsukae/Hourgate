@@ -101,7 +101,7 @@ class LinuxForgeQualificationTests(unittest.TestCase):
                 stage(reference, bundle, build, root / "title.so", root / "wrong", "1" * 40)
             output = stage(reference, bundle, build, root / "title.so", root / "mm", "1" * 40, title_id="mm3d")
             candidate = json.loads((output / "linux-candidate.json").read_text())
-            self.assertEqual((candidate["title"], candidate["installed_runtime"]), ("mm3d", "Moonfall_Curse"))
+            self.assertEqual((candidate["title"], candidate["installed_runtime"]), ("mm3d", "Hourfall"))
             self.assertTrue((output / LINUX.runtime).is_file())
             receipt.unlink()
             with self.assertRaisesRegex(ValueError, "PyInstaller"):

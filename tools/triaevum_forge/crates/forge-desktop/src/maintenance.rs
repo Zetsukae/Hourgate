@@ -528,7 +528,7 @@ mod tests {
         assert!(preview.contains("(key 0123456789abcdef)"), "{preview}");
         assert!(preview.ends_with("changed on this computer and are replaced: docs/shared.md"), "{preview}");
         let unsigned = json!({"version": "0.8.1", "authenticity": {"status": "unsigned_developer_override"}});
-        assert!(preview_text(&unsigned, &texts).contains("not signed by the Hourwood publisher"));
+        assert!(preview_text(&unsigned, &texts).contains(&format!("not signed by the {} publisher", crate::texts::TITLE_NAME)));
 
         let updated = json!({"status": "updated", "version": "0.8.1", "config_changes": []});
         assert_eq!(

@@ -388,6 +388,7 @@ pub fn show(app: &mut ForgeApp, ui: &mut egui::Ui, record: &mut Recorder, action
         Tone::Warning => visuals.warn_fg_color,
         Tone::Error => visuals.error_fg_color,
     };
+    games(app, ui, record, actions);
     // Written straight on the panel: the heading's colour carries the tone.
     let frame = egui::Frame::new().inner_margin(egui::Margin { top: 2, bottom: 6, ..Default::default() });
     let response = frame.show(ui, |ui| {
@@ -453,6 +454,23 @@ pub fn show(app: &mut ForgeApp, ui: &mut egui::Ui, record: &mut Recorder, action
             actions.push(Action::Command(Command::UpdateFromZip));
         }
     }
+}
+
+/// Both games, when the other one's launcher is there too.
+fn games(app: &ForgeApp, ui: &mut egui::Ui, record: &mut Recorder, actions: &mut Vec<Action>) {
+    use forge_catalog::title::{ACTIVE, KNOWN};
+    let Some(neighbour) = &app.neighbour else { return };
+    ui.horizontal_wrapped(|ui| {
+        for title in KNOWN {
+            let button = Button::new(RichText::new(crate::games::short_name(&title)).size(17.0)).min_size(Vec2::new(186.0, 36.0));
+            let own = title.id == ACTIVE.id;
+            let name = if own { "game_here" } else { "game_other" };
+            if record.choice(ui, own || app.idle(), name, own, button) && title == neighbour.title {
+                actions.push(Action::OtherGame);
+            }
+        }
+    });
+    ui.add_space(8.0);
 }
 
 /// Update from a downloaded ZIP (UX plan WP-04B): the Windows portable
@@ -716,7 +734,7 @@ mod tests {
         assert_eq!(ready.lines, ["Ocarina of Time 3D"]);
         assert_eq!(ready.secondary, None);
         let update = card(&input(&texts, Some(&states[3])));
-        assert_eq!(update.heading, "A new version of Hourwood is here (0.8.0 to 0.8.1)");
+        assert_eq!(update.heading, format!("A new version of {} is here (0.8.0 to 0.8.1)", crate::texts::TITLE_NAME));
         let config = card(&input(&texts, Some(&states[5])));
         assert_eq!(config.heading, "Settings could not be loaded");
         assert_eq!(config.secondary.map(|button| button.command), Some(Command::DataPage));

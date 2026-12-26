@@ -1,6 +1,7 @@
 #pragma once
 #include "mm3d_guest_patches.h"
 #include <array>
+#include <functional>
 #include <utility>
 namespace Oot3dNativeGame {
 struct Mm3dLightingHookSite { uint32_t Pc; std::array<uint32_t, 4> Words; };
@@ -138,7 +139,10 @@ constexpr bool Mm3dIsUnconditionalReturn(uint32_t word) noexcept {
     return (word & 0xFFFF8000U) == 0xE8BD8000U || word == 0xE12FFF1EU;
 }
 
-inline void RegisterMm3dLightingHooks(Mm3dGuestPatches& patches) {
+// `leavesOut`, if given, is asked at the entry of the scene's drawing whether
+// this one is left out; that site then replaces the instruction.
+inline constexpr uint32_t kMm3dPlayDrawEntry = 0x0015E9ECU;
+inline void RegisterMm3dLightingHooks(Mm3dGuestPatches& patches, std::function<bool()> leavesOut = {}) {
     for (const auto& hook : kMm3dLightingHookSites) {
         Mm3dGuestPatchSite site;
         site.Pc = hook.Pc; site.Name = "lighting-observer-" + std::to_string(hook.Pc);
@@ -148,6 +152,12 @@ inline void RegisterMm3dLightingHooks(Mm3dGuestPatches& patches) {
         // continuation only when that instruction can fall through.
         site.ContinuesAtNext = !Mm3dIsUnconditionalReturn(hook.Words[0]);
         site.Observer = true;
+        if (leavesOut && hook.Pc == kMm3dPlayDrawEntry) {
+            site.Handler = [leavesOut](auto& state, auto&) -> std::optional<uint32_t> {
+                return leavesOut() ? std::optional<uint32_t>(state.r[14]) : std::nullopt;
+            };
+            site.Observer = false;
+        }
         patches.Add(std::move(site));
     }
 }

@@ -12,13 +12,13 @@ installations; do not delete user data or republish older release artifacts.
 
 - Extract into a user-writable folder, run `TriAevumForge.exe`, select the
   decrypted personal ROM, then run the game, `Echoes_of_Time.exe` (the MM3D
-  product's Forge installs `Moonfall_Curse.exe`). No installer, administrator
+  product's Forge installs `Hourfall.exe`). No installer, administrator
   permission, registry registration or compiler is required.
 - The package root holds only `TriAevumForge.exe`, `README.md` and `LICENSE`.
   The runtime and its DLLs are in `runtime/`, notices and the release manifest
   in `docs/`. Installing a title moves `runtime/TriAevum.exe` to the root under the
   product's name (`titles/<title>/product.json`: `Echoes_of_Time.exe`,
-  `Moonfall_Curse.exe`; owner decision 2026-11-08), removes the root
+  `Hourfall.exe`; owner decision 2026-11-08), removes the root
   `TriAevum.exe` an older installation had, and removes root DLLs an older
   package left there, which would shadow the new ones; the runtime loads its
   DLLs from `runtime/`. The launch profile is named after the installed
@@ -51,7 +51,7 @@ manifest. Older explicit absolute references remain readable; use
 
 Product names on Linux (owner decision 2026-11-08): the installed game binary
 takes the product name, `linux_executable` of `titles/<title>/product.json`
-(`Echoes_of_Time`, `Moonfall_Curse`); Forge keeps the name `TriAevumForge`.
+(`Echoes_of_Time`, `Hourfall`); Forge keeps the name `TriAevumForge`.
 The package keeps the build output `TriAevum` at its root and Forge's install
 step renames it in place (`release_platform.for_title`, forge-catalog
 `LINUX_PRODUCT_EXECUTABLE` per title feature); the launch profile is then

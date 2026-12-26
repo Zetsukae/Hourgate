@@ -371,7 +371,7 @@ exist yet, so the MM3D frontend is refused with their names until G2 lands. Test
 ## Module window part 2 (2026-11-08, integ round 7)
 
 Merged catalogs a063f16d (F11 probe moved out of the shader decision-policy inputs) and branding 81eb971a (product
-executable names: OoT3D `Echoes_of_Time.exe`, MM3D `Moonfall_Curse.exe`; per-title update helper; MM window icon).
+executable names: OoT3D `Echoes_of_Time.exe`, MM3D `Hourfall.exe`; per-title update helper; MM window icon).
 Both trees rebuilt (exit 0); 42/42 affected C++ suites, the whole-AOT/release Python suites and the Forge suites of both
 titles pass. Per-cut O2 (game sources changed): OoT-only TriAevum.exe bf2cb10e, 3/3 cap-p13 frames identical,
 reproducible=1, uber_draws=0. Defects found on the MM product path and fixed: forge-cli fixtures followed OoT3D only;
@@ -409,7 +409,7 @@ Package facts:
 - The Restoration members are bundled.
 
 Installed layout:
-- `Moonfall_Curse.exe` and `data/Moonfall_Curse.launch.json`. There is no root `TriAevum.exe` and no leftover
+- `Hourfall.exe` and `data/Hourfall.launch.json`. There is no root `TriAevum.exe` and no leftover
   `runtime/TriAevum.exe`.
 - Icon receipt of the installed binaries: 9/9 MM images, 0/9 OoT images. The update helper and the Forge GUI carry the
   steel mask. The CLI `triaevum-forge.exe` has no icon in either title.
@@ -436,12 +436,12 @@ Preconditions (coordinator Q-INTEG-R8-1), all met before the run:
 - Package, install, status, badinput, icon (9/9) and dry/precondition receipts pass; no runtime C++ changed since
   35fe6696 at that point.
 
-The run (out-r15, Moonfall_Curse.exe cae444f4): exit 1 after one second, before guest execution, with
+The run (out-r15, Hourfall.exe cae444f4): exit 1 after one second, before guest execution, with
 `TRIAEVUM_FATAL the title module does not start a block at the object bank sites ...`. Cause (offline): the product build
 required OoT3D EUR object-bank extension and SingleScreen rain sites to be block starts of every title's whole-AOT module.
 Fixed in 3a5bad71: those sites are registered and required only for the OoT3D adapter (as the block-entry hooks already
 were). Per-cut O2 of the OoT-only runtime (27f0dcf7): PASS 3/3. The MM product was rebuilt, re-packaged and installed
-(out-r16: Moonfall_Curse.exe 2a470979, status ready, badinput refused, icon 9/9, profile without TopScreen options).
+(out-r16: Hourfall.exe 2a470979, status ready, badinput refused, icon 9/9, profile without TopScreen options).
 
 F07 Windows row: still **NOT QUALIFIED**. Under the run budget there was no retry; the next installed run is an owner item.
 No realtime product evidence (F14) exists yet. Evidence: `W/analysis/parity/INTEG/module-window/out-r15/`, `out-r16/`,
@@ -452,7 +452,7 @@ No realtime product evidence (F14) exists yet. Evidence: `W/analysis/parity/INTE
 - Mechanism: the runtime's `--startup-check` (f17b8a83, d89f3348). It runs every startup requirement of the build on the mounted image, up to the host context, with no window or GPU: title module ABI v2, the product block-start sites (TopScreen and object bank, both gated per title), the title session's ImageMounted checks including MM3D guest-patch boundaries, and the crash diagnostics. Then it exits 0.
   - On the installed out-r17 package it found a real defect: the module lacked 0x00180B6C (photo camera +4), 0x001F9E94 (roll_dash.input +4) and 0x00231E9C (roll_dash.speed +4).
   - Fix 3b4d72b6: the product needs Pc+4 only where a handler returns there (per-site title fact HandlerReturnsNext=false; registry boundaries unchanged). Unit test positive exit 0, mutant negative exit 1.
-  - Re-packaged and installed as out-r18 (Moonfall_Curse.exe de547284). Self-check positive exit 0 ("341 of 341 guest-patch sites enabled", whole_aot_available=1). Negatives: wrong (OoT3D) module exit 1; --ui-profile topscreen exit 1.
+  - Re-packaged and installed as out-r18 (Hourfall.exe de547284). Self-check positive exit 0 ("341 of 341 guest-patch sites enabled", whole_aot_available=1). Negatives: wrong (OoT3D) module exit 1; --ui-profile topscreen exit 1.
 - OoT3D: the OoT-only exe changed 27f0dcf7 -> 16289971, so the per-cut O2 ran: PASS 3/3 cap-p13, reproducible=1, uber_draws=0.
 - The F07 run (out-r18, the one granted run) FAILED: A exited after about 100 s with lab-harness result=stall, exit 12. game.err.log shows the product start chain passed: adapter mm3d, "MM3D product: 341 of 341 guest-patch site(s) enabled", Vulkan/NRI up, the native program preparation started (165 parts). Then: TRIAEVUM_FATAL "native A32 process faulted: native A32 dispatch exited unexpectedly: kind=6 pc=0x00100085 detail=1463897940". kind=6 is ExitKind::MissingBlock and detail 0x57414F54 ('WAOT') is DispatchWholeAotProduct's !handled exit. The first guest code after the process entry branches to 0x00100084 in Thumb state (pc bit 0 set). The MM whole-AOT title module (plugin 3e6ebcd0, kEntryPoints 238478, generation 2020030e) has no entry there and the product build has no interpreter fallback; the developer build's registry interprets it. Second defect: after the fatal the process did not exit and was killed by the stall watchdog (100 s). The --startup-check cannot see this because it is coverage of executed code, not a startup site. B was not started, so no runtime.json, no realtime fields and no settings round trip. No retry and no diagnostic run (run budget).
 
@@ -469,7 +469,7 @@ F07 Windows row: still **NOT QUALIFIED** (owner item). The fix needs a title mod
   under its packaged name. Dev link fix 93a63166.
 - OoT3D: generated program identical to 08696784 and C++ shards identical to 8b819acc (G3 is a no-op for
   OoT3D); per-cut O2 PASS 3/3 (OoT-only exe 37be366a at 93a63166).
-- Package out-r19 (Moonfall_Curse.exe 0d9c257a, plugin 5840a572, generation 1cff87cb): preflight,
+- Package out-r19 (Hourfall.exe 0d9c257a, plugin 5840a572, generation 1cff87cb): preflight,
   package, install, status, badinput exit 0. The module table holds {0x00100085, Execute_thumb_00100084}.
   --startup-check exit 0 (module_entry_points=241676), negatives exit 1.
 - F07 run out-r19 (the one granted run): FAILED, but later than out-r18. Thumb boot passed. After

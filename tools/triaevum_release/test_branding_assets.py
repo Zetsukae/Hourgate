@@ -159,7 +159,7 @@ class MM3DBrandingTests(unittest.TestCase):
         self.assertEqual(sorted(p.name for p in hicolor.glob("*/apps/*.png") if ".MM3D" not in p.name), [])
         entry = (ROOT / f"titles/mm3d/linux/appimage/{app_id}.desktop").read_text(encoding="utf-8")
         main, _, actions = entry.partition("\n[Desktop Action")
-        self.assertIn("\nName=TriAevum \u2014 Moonfall Curse\n", main)
+        self.assertIn("\nName=Hourfall\n", main)
         self.assertIn(f"\nIcon={app_id}\n", main)
         self.assertIn(f"\nIcon={app_id}.Forge\n", actions[actions.index(" Forge]"):])
 

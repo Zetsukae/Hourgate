@@ -1,32 +1,27 @@
-# MM3D (Moonfall Curse) branding
+# Hourfall branding (Majora's Mask 3D)
 
-Artwork supplied by the project owner on 2026-11-08 for the MM3D product and
-its Forge. It lives in `titles/mm3d`, which is part of the shared public
-source tree, and ships with the distributed Moonfall Curse product (the user's
-own EUR CTR-P-AJRP dump stays the only user input). It is modelled on
-`tools/triaevum_release/branding/README.md` (OoT3D), whose mechanism it
-reuses: the same generator, the same sizes, the same consumers selected per
-title.
+Artwork drawn for Hourfall with the Blender and Python scripts in `sources/`,
+the counterpart of `tools/triaevum_release/branding/README.md` (Hourwood), whose
+generator, sizes and consumers it shares.
 
-| Master | Owner's file | What it is | Used as |
-| --- | --- | --- | --- |
-| `masters/game_icon.png` (1024 px) | "Maschera di Majora, anello turchese.png" | Majora's Mask in a turquoise ring | The MM3D game's icon: the executable (`mm3d_windows.rc`, `TRIAEVUM_PRODUCT_TITLE=mm3d`) and its window (`TitleSession::WindowIcon`) |
-| `masters/forge_icon.png` (1024 px) | "Maschera di Majora in acciaio.png" | Majora's Mask in steel | The MM3D Forge's icon: `TriAevumForge.exe` built with `--features title-mm3d`, its window |
-| `masters/forge_background.jpg` (1672x941) | "Clock Town sotto la luna cadente (1).png" | Clock Town under the falling moon | The MM3D Forge window's background, compiled into `TriAevumForge` with `title-mm3d` |
+| Master | What it is | Used as |
+| --- | --- | --- |
+| `masters/game_icon.png` (1024 px) | A dark fairy in a red glow between two violet enamel trees, set in gold | The game's icon: `Hourfall.exe` (`mm3d_windows.rc`, `TRIAEVUM_PRODUCT_TITLE=mm3d`) and its window (`TitleSession::WindowIcon`) |
+| `masters/forge_icon.png` (1024 px) | The same fairy between brown wood, set in silver | The launcher's icon: `HourwoodLauncher.exe` built with `--features title-mm3d`, its window |
+| `masters/forge_background.jpg` (1672x941) | A town at night with the fairy over its clock tower | The launcher window's background with `title-mm3d` |
 
-Source hashes (the owner's originals as received, copied under the
-generator's names to `W/branding-sources-mm3d`,
-`SOURCES.sha256`):
+To draw them again (Blender 5.3, from `sources/`; `INK` is
+`tools/triaevum_release/branding/sources`):
 
-| Source | SHA-256 |
-| --- | --- |
-| `game_icon_source.png` (1254x1254 RGBA) | `9e7d4f5cfa94a833fbc0779b63bc9a101f6159fcf352dc1b4b947e35302b804f` |
-| `forge_icon_source.png` (1254x1254 RGBA) | `a276f75e1c1bf71358b9b9ab309a0d0f0e9bd42aaf9ec7ae65f731e6240b3b9e` |
-| `forge_background_source.png` (1672x941 RGB) | `6943d311c9154761f9f41f241f632b2f93bf933de57888f414769991d9899368` |
+    blender -b --factory-startup -P emblem_tael.py -- OUT/emblem 2048 40
+    python INK/ink.py OUT/emblem OUT/emblem.png
+    blender -b --factory-startup -P scene_tael.py -- OUT/scene 2508 28
+    python INK/sceneink.py OUT/scene OUT/scene.png red
 
-The motifs (Majora's Mask, the falling moon, Clock Town) are associated with
-Nintendo's *The Legend of Zelda: Majora's Mask*. Nothing here grants rights in
-Nintendo trademarks (`LICENSE_SCOPE.md`, "Excluded material").
+`forest.py` holds the ground, leaves and sky that the town shares with
+Hourwood's first forest. The fairies are drawn after characters of Nintendo's
+*The Legend of Zelda*; nothing here grants rights in Nintendo trademarks
+(`LICENSE_SCOPE.md`, "Excluded material").
 
 ## Derived files
 
@@ -81,13 +76,13 @@ error-tinted card 4.88:1). The shared theme was not changed.
 
 ## Owner decisions (2026-11-08)
 
-1. Product executable name: the installed MM3D game is `Moonfall_Curse.exe`
+1. Product executable name: the installed MM3D game is `Hourfall.exe`
    (OoT3D: `Echoes_of_Time.exe`), a title fact in `titles/mm3d/product.json`.
    The build output and the package member stay `runtime/TriAevum.exe`; the
    MM3D Forge (`title-mm3d`, `forge-catalog` `WINDOWS_PRODUCT_EXECUTABLE`)
    renames it when it installs the title and removes an older root
    `TriAevum.exe`. The launch profile follows the name
-   (`data/Moonfall_Curse.launch.json`). The Forge executable keeps its name
+   (`data/Hourfall.launch.json`). The Forge executable keeps its name
    (`TriAevumForge.exe`).
 2. `triaevum-update-helper` is built per title: with `title-mm3d` it embeds
    this folder's `windows/forge.ico` (the steel mask); by default it keeps

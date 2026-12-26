@@ -35,6 +35,8 @@ public:
                       Outcome *outcome, std::string *error) = 0;
   // The scene that runs, before Update.
   [[nodiscard]] virtual Play::Cinematic Cinematic(NativeA32Memory &memory) const = 0;
+  // Nothing of the game can be seen for now.
+  virtual void HideScene(bool hidden) = 0;
   virtual void Advance(float seconds) = 0;
   // The pause menu fills the picture: no native HUD under it.
   [[nodiscard]] virtual bool Paused() const = 0;

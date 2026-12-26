@@ -434,6 +434,7 @@ tags
 # The owner's branding artwork and the icons derived from it
 # (tools/triaevum_release/branding/README.md).
 !/tools/triaevum_release/branding/**/*.png
+!/docs/images/hourfall-emblem.png
 !/tools/triaevum_release/branding/**/*.jpg
 !/ports/android/app/src/main/res/mipmap*/*.png
 !/ports/android/app/src/mc/res/mipmap*/*.png

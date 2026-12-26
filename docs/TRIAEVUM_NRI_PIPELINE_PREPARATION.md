@@ -65,7 +65,9 @@ drawable; only the recording backend consumes it.
 - File: `nri_pipeline_cache.bin`, in the live renderer's shader-cache directory.
 - Version 2: explicit little-endian header, renderer ABI, Vulkan vendor/device,
   driver version, pipeline-cache UUID, size and payload checksum; maximum
-  512 MiB (`kMaximumNriPipelineCacheBytes`; the plain Vulkan cache keeps 64 MiB).
+  1 GiB (`kMaximumNriPipelineCacheBytes`; the plain Vulkan cache keeps 64 MiB).
+  Preparation starts from an empty cache once the stored one passes three
+  quarters of that: it keeps what older programs left behind.
 - 2026-10-07: the NRI cache had outgrown the former 64 MiB limit on
   2026-10-01 (52 MB then, 74.5 MB once stored again). Above it the bridge's
   `GetPipelineCacheData` returned nothing, so shutdown skipped the store without

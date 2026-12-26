@@ -8,7 +8,7 @@ rust-version.workspace = true
 publish.workspace = true
 
 [features]
-# The MM3D Forge: the installed game executable is "Moonfall_Curse.exe".
+# The MM3D Forge: the installed game executable is "Hourfall.exe".
 title-mm3d = []
 
 [dependencies]

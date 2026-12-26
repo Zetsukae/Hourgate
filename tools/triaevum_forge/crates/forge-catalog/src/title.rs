@@ -60,7 +60,7 @@ pub const OOT3D: ForgeTitle = ForgeTitle {
     embedded_recipes: "tools/triaevum_release/supported_revisions.json",
     data_namespace: "TriAevum",
     package_identity: "io.github.coccofresco.TriAevum",
-    forge_product: "Hourwood Hourwood",
+    forge_product: "Hourwood",
     // EUR (tools/triaevum_release/supported_revisions.json).
     code_sha256: &["16a6b0aa4c4784680220a6f780f7f8a73cfb205557aa9f9f0e705179e0613220"],
     offline_interior_sun: true,
@@ -78,7 +78,7 @@ pub const MM3D: ForgeTitle = ForgeTitle {
     embedded_recipes: "titles/mm3d/forge/supported_revisions.json",
     data_namespace: "TriAevum-MM3D",
     package_identity: "io.github.coccofresco.TriAevum.MM3D",
-    forge_product: "TriAevum Forge for Majora's Mask 3D",
+    forge_product: "Hourfall",
     // EUR CTR-P-AJRP code.bin (== USA v1.1), titles/mm3d/forge recipe.
     code_sha256: &["6eec27b1827eab2c87744ac38066d569ffe6fe75790b1eb3300bd91f5099038d"],
     // MM3D has no interior-sun prebuild (its scene inventory is not OoT3D's;
@@ -119,8 +119,8 @@ pub fn foreign_title(active: &ForgeTitle, code_sha256: &str) -> Option<ForgeTitl
 /// The diagnostic for a dump of another title.
 pub fn foreign_title_message(active: &ForgeTitle, foreign: &ForgeTitle) -> String {
     format!(
-        "this is a dump of {} ({}); this {} prepares only {} ({}). Use the Hourwood for {}.",
-        foreign.display_name, foreign.id, active.forge_product, active.display_name, active.id, foreign.display_name
+        "this is a dump of {} ({}); this {} prepares only {} ({}). Use {} for {}.",
+        foreign.display_name, foreign.id, active.forge_product, active.display_name, active.id, foreign.forge_product, foreign.display_name
     )
 }
 

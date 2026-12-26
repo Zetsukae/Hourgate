@@ -1,7 +1,7 @@
 [Desktop Entry]
 Type=Application
-Name=TriAevum — Moonfall Curse
-Comment=Prepare your personal Majora’s Mask 3D dump with Forge and play Moonfall Curse
+Name=Hourfall
+Comment=Prepare your personal Majora’s Mask 3D dump and play it
 Exec=triaevum
 Icon=io.github.coccofresco.TriAevum.MM3D
 Terminal=false

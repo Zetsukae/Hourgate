@@ -93,7 +93,7 @@ pub fn main(arguments: &[String]) -> i32 {
     };
     let result = Arc::new(Mutex::new(None));
     let probe = Box::new(Probe::new(options.clone(), Arc::clone(&result)));
-    let outcome = crate::app::run_window(None, None, Some(probe), options.display);
+    let outcome = crate::app::run_window(None, None, Some(probe), options.display, None);
     let recorded = result.lock().unwrap_or_else(|poison| poison.into_inner()).take();
     let report = recorded.unwrap_or_else(|| {
         let error = outcome.err().unwrap_or_else(|| "The window closed before the probe finished".to_string());

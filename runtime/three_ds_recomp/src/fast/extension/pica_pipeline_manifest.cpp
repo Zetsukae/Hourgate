@@ -893,6 +893,15 @@ bool PicaGraphicsPipelineInventory::Configure(
     return true;
 }
 
+bool PicaGraphicsPipelineInventory::ConfigurePersistent(
+    const std::filesystem::path& path) {
+    if (!Configure(path)) {
+        return false;
+    }
+    mPersistent = true;
+    return true;
+}
+
 void PicaGraphicsPipelineInventory::Observe(
     PicaGraphicsPipelineManifestEntry entry,
     uint64_t canonicalPipelineId, uint64_t settingsRevision) {
@@ -939,6 +948,23 @@ bool PicaGraphicsPipelineInventory::Finish(std::string* error) {
         SetError(error, "PICA pipeline inventory contract is invalid");
         return false;
     }
+    if (mPersistent) {
+        // A list that cannot be read, or of another schema, starts over.
+        PicaGraphicsPipelineManifest known;
+        if (known.Load(mPath) &&
+            known.DescriptorSchemaVersion() == mDescriptorSchemaVersion) {
+            for (const auto& entry : known.Entries()) {
+                mEntries.emplace(entry.StructuralId(), entry);
+            }
+            if (mEntries.size() == known.Entries().size()) {
+                mFinished = true;
+                return true;
+            }
+        }
+        while (mEntries.size() > kMaximumPipelineCount) {
+            mEntries.erase(mEntries.begin());
+        }
+    }
     std::vector<PicaGraphicsPipelineManifestEntry> entries;
     entries.reserve(mEntries.size());
     for (const auto& [identity, entry] : mEntries) {
@@ -959,6 +985,7 @@ void PicaGraphicsPipelineInventory::Clear() {
     mDescriptorSchemaMismatch = false;
     mStructuralCollision = false;
     mFinished = false;
+    mPersistent = false;
 }
 
 bool PicaGraphicsPipelineInventory::Enabled() const noexcept {

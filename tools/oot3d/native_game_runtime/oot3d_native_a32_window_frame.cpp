@@ -1961,7 +1961,7 @@ void NativeA32WindowSession::RunGuestRefresh() {
         [&](const Oot3dNativeGame::Oot3dPicaMemoryFillSubmission &fill) {
           picaSemanticTrace.RecordMemoryFill(
               presentationFrameCount, frameCount, fill);
-          picaPresentationScheduler.Capture(fill);
+          if (!cinematicSkip.Hidden()) picaPresentationScheduler.Capture(fill);
           if (fill.CompletionId != 0U) {
             if (!fill.Interrupt.has_value() ||
                 !hostServices.SignalPicaInterrupt(process.Memory(),
@@ -1996,7 +1996,7 @@ void NativeA32WindowSession::RunGuestRefresh() {
           if (transfer.RenderTargetCapture) {
             // Ordered GPU work only: no guest operation, completion or
             // display output exists for a colour-target capture.
-            picaPresentationScheduler.Capture(transfer);
+            if (!cinematicSkip.Hidden()) picaPresentationScheduler.Capture(transfer);
             return;
           }
           if (launch.ExtendedDiagnostics) {
@@ -2063,7 +2063,7 @@ void NativeA32WindowSession::RunGuestRefresh() {
               }
             }
           }
-          picaPresentationScheduler.Capture(transfer);
+          if (!cinematicSkip.Hidden()) picaPresentationScheduler.Capture(transfer);
           if (transfer.SignalInterrupt && transfer.Transfer.TextureCopyBytes == 0U) {
             if (!hostServices.SignalPicaInterrupt(
                     process.Memory(),
@@ -2076,8 +2076,9 @@ void NativeA32WindowSession::RunGuestRefresh() {
             ++picaStats.RecordedCompletionCount;
             signaledPicaCompletion = true;
           }
-          displayTransfersByOutput[transfer.Transfer.OutputAddress] =
-              transfer;
+          // The last picture before the black stays the selected one.
+          if (!cinematicSkip.Hidden())
+            displayTransfersByOutput[transfer.Transfer.OutputAddress] = transfer;
           ++picaStats.DisplayTransferCount;
         };
     while (displayTransferIndex < displayTransfers.size() &&
@@ -2090,6 +2091,43 @@ void NativeA32WindowSession::RunGuestRefresh() {
              memoryFills[memoryFillIndex].BeforeDrawSubmissionId <=
                  draw.Id) {
         submitMemoryFill(memoryFills[memoryFillIndex++]);
+      }
+      // Behind the black of a skipped cinematic only the game's own bookkeeping
+      // counts: of the pictures nobody sees, nothing reaches the renderer, as it
+      // would all wait there for the next one that is seen.
+      const auto finishDraw = [&] {
+        while (completionIndex < completions.size() &&
+               completions[completionIndex].AfterDrawSubmissionId ==
+                   draw.Id) {
+          const auto &completion = completions[completionIndex++];
+          if (!hostServices.SignalPicaInterrupt(process.Memory(),
+                                                completion.Interrupt)) {
+            throw std::runtime_error(
+                "native PICA draw completion could not "
+                "enter the GSP relay queue");
+          }
+          if (completion.Interrupt ==
+              Oot3dNativeGame::Oot3dPicaInterruptId::P3d) {
+            ++picaStats.CompletedP3dCount;
+          } else if (completion.Interrupt ==
+                     Oot3dNativeGame::Oot3dPicaInterruptId::Ppf) {
+            ++picaStats.CompletedPpfCount;
+          }
+          ++picaStats.RecordedCompletionCount;
+          signaledPicaCompletion = true;
+        }
+        lastSubmittedDrawId = draw.Id;
+        while (
+            displayTransferIndex < displayTransfers.size() &&
+            displayTransfers[displayTransferIndex].AfterDrawSubmissionId ==
+                draw.Id) {
+          submitDisplayTransfer(displayTransfers[displayTransferIndex++]);
+        }
+        ++picaStats.DrawCount;
+      };
+      if (cinematicSkip.Hidden()) {
+        finishDraw();
+        continue;
       }
       const bool usesCommonBackground =
           suppressTopScreenFrontendBackdrop && usesFrontendBackdrop(draw.State);
@@ -2353,34 +2391,7 @@ void NativeA32WindowSession::RunGuestRefresh() {
       if (!suppressNativeFrontendBackdropDraw && !omitIndoorSky) {
         picaPresentationScheduler.Capture(std::move(plan));
       }
-      while (completionIndex < completions.size() &&
-             completions[completionIndex].AfterDrawSubmissionId ==
-                 draw.Id) {
-        const auto &completion = completions[completionIndex++];
-        if (!hostServices.SignalPicaInterrupt(process.Memory(),
-                                              completion.Interrupt)) {
-          throw std::runtime_error(
-              "native PICA draw completion could not "
-              "enter the GSP relay queue");
-        }
-        if (completion.Interrupt ==
-            Oot3dNativeGame::Oot3dPicaInterruptId::P3d) {
-          ++picaStats.CompletedP3dCount;
-        } else if (completion.Interrupt ==
-                   Oot3dNativeGame::Oot3dPicaInterruptId::Ppf) {
-          ++picaStats.CompletedPpfCount;
-        }
-        ++picaStats.RecordedCompletionCount;
-        signaledPicaCompletion = true;
-      }
-      lastSubmittedDrawId = draw.Id;
-      while (
-          displayTransferIndex < displayTransfers.size() &&
-          displayTransfers[displayTransferIndex].AfterDrawSubmissionId ==
-              draw.Id) {
-        submitDisplayTransfer(displayTransfers[displayTransferIndex++]);
-      }
-      ++picaStats.DrawCount;
+      finishDraw();
     }
     if (completionIndex != completions.size()) {
       throw std::runtime_error(
@@ -3781,6 +3792,7 @@ void NativeA32WindowSession::UpdateCinematicSkip(Oot3dNativeGame::NativeA32Input
     startPressed = false;
   }
   nativeCandidateDispatch.SceneHidden = cinematicSkip.Hidden();
+  if (titlePlay != nullptr) titlePlay->HideScene(cinematicSkip.Hidden());
   if (!cinematicSkip.Skipping()) return;
   // What the player leans on does not reach the scene.
   buttons = step.TurnsText ? mask(NativeA32HidButton::A) : 0U;

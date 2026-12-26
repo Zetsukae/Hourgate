@@ -145,7 +145,7 @@ fn restoration_layout(resources: &Path, romfs_path: &Path) -> Result<BTreeMap<St
 /// Only the MM3D Forge (feature title-mm3d) prepares Moonfall Curse.
 #[cfg(not(feature = "title-mm3d"))]
 fn restoration_layout(_: &Path, _: &Path) -> Result<BTreeMap<String, Vec<u8>>> {
-    Err(invalid("This Forge does not prepare Moonfall Curse; use the Moonfall Curse Forge."))
+    Err(invalid("This launcher does not prepare Majora's Mask 3D; use Hourfall."))
 }
 
 pub fn prepare(
@@ -337,7 +337,7 @@ mod tests {
     #[test]
     fn only_the_mm3d_forge_rebuilds_the_layout() {
         let p = Path::new("must-not-be-read");
-        assert!(restoration_layout(p, p).unwrap_err().to_string().contains("Moonfall Curse Forge"));
+        assert!(restoration_layout(p, p).unwrap_err().to_string().contains("use Hourfall"));
     }
     #[test]
     fn other_titles_are_inert() {

@@ -33,8 +33,12 @@ Changed since TriAevum v0.8.0-beta.2, from December 2026 on:
   authors gave them to TriAevum only. The shadows now use AMD's CACAO, and the
   button pictures and letters are drawn for Hourwood.
 
-Moonfall Curse (*Majora's Mask 3D*), TriAevum's second game, is not part of
-Hourwood. Its code is still in this repository, untested here.
+<img src="docs/images/hourfall-emblem.png" width="72" align="right" alt="Hourfall">
+
+**Hourfall** is the same for *Majora's Mask 3D*, made from TriAevum's Moonfall
+Curse: one item button, a mask button, the same menus and the same launcher. It
+is built from this repository too, and needs the European game. It is newer than
+Hourwood and less tested.
 
 ## Install
 

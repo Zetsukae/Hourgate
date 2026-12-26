@@ -40,7 +40,7 @@ BADGING = {
     "oot3d": "package: name='org.triaevum.echoesoftime' versionCode='800202' versionName='0.8.0-beta.2'\n"
              "application-label:'Hourwood'\n",
     "mm3d": "package: name='org.triaevum.moonfallcurse' versionCode='500101' versionName='0.5.0-alpha.1'\n"
-            "application-label:'Moonfall Curse'\n",
+            "application-label:'Hourfall'\n",
 }
 
 
@@ -81,7 +81,7 @@ class FactsTests(unittest.TestCase):
         self.assertEqual((eot["application_id"], eot["label"], eot["flavor"], eot["version_code"]),
                          ("org.triaevum.echoesoftime", "Hourwood", "eot", 800202))
         self.assertEqual((mc["application_id"], mc["label"], mc["flavor"], mc["version_code"]),
-                         ("org.triaevum.moonfallcurse", "Moonfall Curse", "mc", 500101))
+                         ("org.triaevum.moonfallcurse", "Hourfall", "mc", 500101))
         self.assertNotEqual(eot["application_id"], mc["application_id"])
 
     def test_negative_missing_or_inconsistent_fact(self):
@@ -90,7 +90,7 @@ class FactsTests(unittest.TestCase):
             shutil.copytree(TITLES_ROOT / "oot3d", root / "oot3d", ignore=lambda d, n: [i for i in n if i not in
                                                                                        ("product.json", "android.json")])
             facts = json.loads((root / "oot3d" / "android.json").read_text(encoding="utf-8"))
-            for change in ({"application_id": ""}, {"label": "Moonfall Curse"}, {"title": "mm3d"},
+            for change in ({"application_id": ""}, {"label": "Hourfall"}, {"title": "mm3d"},
                            {"application_id": "Org.Bad"}, {"version_name": "dev"}):
                 (root / "oot3d" / "android.json").write_text(json.dumps({**facts, **change}), encoding="utf-8")
                 with self.subTest(change=change), self.assertRaises(ValueError):

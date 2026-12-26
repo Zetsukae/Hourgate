@@ -256,6 +256,35 @@ TEST(PicaPipelineManifest, InventoryMergesRepeatedObservations) {
     std::filesystem::remove(path, ignored);
 }
 
+TEST(PicaPipelineManifest, ThePlayersListGrowsFromSessionToSession) {
+    const auto path = std::filesystem::temp_directory_path() /
+        "met_pipelines_test.json";
+    std::error_code ignored;
+    std::filesystem::remove(path, ignored);
+    const auto session = [&](uint8_t colorWriteMask) {
+        auto entry = MakeEntry();
+        entry.ColorWriteMask = colorWriteMask;
+        PicaGraphicsPipelineInventory inventory;
+        EXPECT_TRUE(inventory.ConfigurePersistent(path));
+        inventory.Observe(entry, 0x40U, 1U);
+        std::string error;
+        EXPECT_TRUE(inventory.Finish(&error)) << error;
+        PicaGraphicsPipelineManifest manifest;
+        EXPECT_TRUE(manifest.Load(path, &error)) << error;
+        return manifest.Entries().size();
+    };
+    EXPECT_EQ(session(0x0fU), 1U);
+    EXPECT_EQ(session(0x07U), 2U);
+    // Nothing new: the file stays as it is.
+    const auto written = std::filesystem::last_write_time(path);
+    EXPECT_EQ(session(0x0fU), 2U);
+    EXPECT_EQ(std::filesystem::last_write_time(path), written);
+    // A damaged list starts over.
+    std::ofstream(path, std::ios::trunc) << "{";
+    EXPECT_EQ(session(0x07U), 1U);
+    std::filesystem::remove(path, ignored);
+}
+
 TEST(PicaPipelineManifest, FiltersPrewarmByActiveInstrumentationProfile) {
     auto entry = MakeEntry();
     EXPECT_FALSE(entry.MatchesPrewarmProfile(

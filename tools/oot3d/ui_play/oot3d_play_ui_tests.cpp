@@ -398,6 +398,17 @@ void TestCinematicSkip() {
     wait(skip, 0.6F);
     Expect(!skip.Drawn(), "the black stays");
   }
+  {
+    // Pressed again and again: the skip goes on, and what comes late neither
+    // opens the menu nor puts anything away.
+    auto skip = skipping();
+    for (int refresh = 0; refresh < 50; ++refresh)
+      Expect(skip.Refresh(scene, refresh % 5 == 0 ? Key::Menu : Key::None).TakesKeys && skip.Skipping(), "a press stops the skip");
+    for (int refresh = 0; refresh < 8; ++refresh) (void)skip.Refresh(play, Key::None);
+    Expect(!skip.Skipping() && skip.Refresh(play, Key::Menu).TakesKeys, "a late press reaches the game");
+    for (int refresh = 0; refresh < 60; ++refresh) (void)skip.Refresh(play, Key::None);
+    Expect(!skip.Refresh(play, Key::Menu).TakesKeys, "the menu stays shut");
+  }
   for (const Cinematic &end : {Cinematic{.Running = true, .Asks = true, .Talks = true}, Cinematic{.Title = true}}) {
     auto skip = skipping();
     (void)skip.Refresh(end, Key::None);
@@ -410,8 +421,6 @@ void TestCinematicSkip() {
     auto stuck = skipping();
     for (int refresh = 0; refresh < 601; ++refresh) (void)stuck.Refresh({.Running = true, .Talks = true, .Moment = 5U}, Key::None);
     Expect(!stuck.Skipping(), "a text that wants more than A holds it for ever");
-    auto stopped = skipping();
-    Expect(stopped.Refresh(scene, Key::Menu).TakesKeys && !stopped.Skipping(), "cannot be stopped");
   }
 }
 

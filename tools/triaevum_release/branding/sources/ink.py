@@ -4,6 +4,8 @@ b,out,thick=sys.argv[1],sys.argv[2],int(sys.argv[3]) if len(sys.argv)>3 else 5
 Z=2048; c=Image.open(b+'_c.png').convert('RGBA').resize((Z,Z),Image.LANCZOS); i=np.asarray(Image.open(b+'_i.png').convert('RGBA')).astype(int)
 e=np.zeros((Z,Z),bool)
 d=np.abs(i[1:]-i[:-1]).max(-1)>10; e[1:]|=d; d=np.abs(i[:,1:]-i[:,:-1]).max(-1)>10; e[:,1:]|=d
+bare=(i[...,1]>250)&(i[...,0]<5)&(i[...,2]<5)   # pure light: no line round it
+e&=~np.asarray(Image.fromarray((bare*255).astype('u1')).filter(ImageFilter.MaxFilter(9))).astype(bool)
 E=Image.fromarray((e*255).astype('u1')).filter(ImageFilter.MaxFilter(thick)).filter(ImageFilter.GaussianBlur(1.3))
 a=np.asarray(c)[...,3]/255.; rgb=np.asarray(c)[...,:3]/255.
 # as if painted: flatten the tiny noise, more contrast, richer colour

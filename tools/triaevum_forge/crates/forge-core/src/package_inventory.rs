@@ -614,13 +614,13 @@ mod tests {
         assert!(preserved("data/savedata/x") && preserved("TriAevum.exe") && preserved(".update-1-2/x"));
         let product = crate::layout::WINDOWS.installed_runtime;
         assert!(preserved(product) && preserved(&product.replace(".exe", ".launch.json")));
-        assert!(!preserved("Moonfall_Curse.exe") || !preserved("Hourwood.exe"));
+        assert!(!preserved("Hourfall.exe") || !preserved("Hourwood.exe"));
         assert!(!preserved("runtime/TriAevum.exe"));
         // Linux: the installed product binary and its profile, never the
         // packaged build output TriAevum or the other title's name.
         let linux = crate::layout::LINUX.installed_runtime;
         assert!(preserved(linux) && preserved(&format!("{linux}.launch.json")));
         assert!(!preserved("TriAevum") && !preserved("HourwoodLauncher"));
-        assert!(!preserved("Moonfall_Curse") || !preserved("Hourwood"));
+        assert!(!preserved("Hourfall") || !preserved("Hourwood"));
     }
 }

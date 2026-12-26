@@ -25,7 +25,7 @@ This section is for players. The rest of this document describes the port.
   `TriAevumForge`), choose your dump and let the Forge prepare the game. It
   checks the dump, prepares the title and rebuilds Project Restoration's HD HUD
   layouts from it.
-- **Play**: start `Moonfall_Curse.exe` (Linux: `Moonfall_Curse`). The
+- **Play**: start `Hourfall.exe` (Linux: `Hourfall`). The
   interface is mm3d-dekui's single screen; Project Restoration's changes are
   built in. Settings are in the in-game F1 menu.
 - **Your data**: settings, saves, logs and caches live in the data folder the

@@ -15,13 +15,13 @@ use crate::pyjson::py_str;
 /// The installed Windows game executable takes the PRODUCT name (owner
 /// decision 2026-11-08): a title fact, `windows_executable` of
 /// `titles/<title>/product.json`. The Forge is built per title, so the MM3D
-/// Forge (feature `title-mm3d`) installs "Moonfall_Curse.exe" and the OoT3D
+/// Forge (feature `title-mm3d`) installs "Hourfall.exe" and the OoT3D
 /// Forge "Hourwood.exe". The package keeps the build output
 /// `runtime/TriAevum.exe`; Forge's install step renames it.
 #[cfg(not(feature = "title-mm3d"))]
 pub const WINDOWS_PRODUCT_EXECUTABLE: &str = "Hourwood.exe";
 #[cfg(feature = "title-mm3d")]
-pub const WINDOWS_PRODUCT_EXECUTABLE: &str = "Moonfall_Curse.exe";
+pub const WINDOWS_PRODUCT_EXECUTABLE: &str = "Hourfall.exe";
 /// The installed Linux game binary takes the product name too (owner
 /// decision 2026-11-08, Linux names): `linux_executable` of
 /// `titles/<title>/product.json`. The Linux package keeps the build output
@@ -29,7 +29,7 @@ pub const WINDOWS_PRODUCT_EXECUTABLE: &str = "Moonfall_Curse.exe";
 #[cfg(not(feature = "title-mm3d"))]
 pub const LINUX_PRODUCT_EXECUTABLE: &str = "Hourwood";
 #[cfg(feature = "title-mm3d")]
-pub const LINUX_PRODUCT_EXECUTABLE: &str = "Moonfall_Curse";
+pub const LINUX_PRODUCT_EXECUTABLE: &str = "Hourfall";
 /// The root runtime of Windows installations made before the product names:
 /// removed when Forge places the renamed one.
 pub const LEGACY_WINDOWS_RUNTIME: &str = "TriAevum.exe";
@@ -246,7 +246,7 @@ mod tests {
         #[cfg(not(feature = "title-mm3d"))]
         let (facts, expected) = (include_str!("../../../../../titles/oot3d/product.json"), "Hourwood.exe");
         #[cfg(feature = "title-mm3d")]
-        let (facts, expected) = (include_str!("../../../../../titles/mm3d/product.json"), "Moonfall_Curse.exe");
+        let (facts, expected) = (include_str!("../../../../../titles/mm3d/product.json"), "Hourfall.exe");
         let facts: Value = serde_json::from_str(facts).unwrap();
         assert_eq!(facts["windows_executable"], expected);
         assert_eq!(WINDOWS.installed_runtime, expected);

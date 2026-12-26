@@ -25,13 +25,12 @@ mod pseudo;
 
 use forge_core::explain::Explanation;
 
-/// The game this Forge prepares, as the window names it: the product name of
-/// the title's `product.json` (owner decision 2026-11-09: the MM3D Forge is
-/// "Moonfall Curse"; every other text stays shared between the two Forges).
+/// The name of this product. The texts say "Hourwood"; [`Texts::get`] puts this
+/// name in its place, so both launchers share them.
 #[cfg(not(feature = "title-mm3d"))]
 pub const TITLE_NAME: &str = "Hourwood";
 #[cfg(feature = "title-mm3d")]
-pub const TITLE_NAME: &str = "Moonfall Curse";
+pub const TITLE_NAME: &str = "Hourfall";
 
 /// Declares [`Msg`] with its id (the variant name) and count.
 macro_rules! messages {
@@ -877,7 +876,10 @@ impl Texts {
         if self.language == PSEUDO {
             return pseudo::localize(&en::text(&msg));
         }
-        table(&self.language).and_then(|table| table(&msg)).unwrap_or_else(|| en::text(&msg))
+        let text = table(&self.language).and_then(|table| table(&msg)).unwrap_or_else(|| en::text(&msg));
+        #[cfg(feature = "title-mm3d")]
+        let text = text.replace("Hourwood", TITLE_NAME);
+        text
     }
 
     /// An explanation catalogue text (`<id>.title` and the like) in this
@@ -1061,7 +1063,7 @@ mod tests {
         for language in ["ja", "xx"] {
             let texts = Texts::new(language);
             for msg in SAMPLES {
-                assert_eq!(texts.get(*msg), en::text(msg), "{language} {msg:?}");
+                assert_eq!(texts.get(*msg), en::text(msg).replace("Hourwood", TITLE_NAME), "{language} {msg:?}");
             }
         }
         let pseudo = Texts::new(PSEUDO);
