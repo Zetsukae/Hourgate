@@ -253,6 +253,9 @@ if(THREE_DS_RECOMP_ENABLE_VULKAN)
 					-P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/patches/oot3d_nri_unbound_color_attachments.cmake
 				COMMAND ${CMAKE_COMMAND}
 					-DNRI_SOURCE_DIR=${_oot3d_nri_existing_source}
+					-P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/patches/oot3d_nri_disabled_logic_op.cmake
+				COMMAND ${CMAKE_COMMAND}
+					-DNRI_SOURCE_DIR=${_oot3d_nri_existing_source}
 					-P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/patches/nri_destroy_lifetime.cmake
 				COMMAND_ERROR_IS_FATAL ANY)
 		else()
@@ -285,6 +288,9 @@ if(THREE_DS_RECOMP_ENABLE_VULKAN)
 				COMMAND ${CMAKE_COMMAND}
 					-DNRI_SOURCE_DIR=<SOURCE_DIR>
 					-P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/patches/oot3d_nri_unbound_color_attachments.cmake
+				COMMAND ${CMAKE_COMMAND}
+					-DNRI_SOURCE_DIR=<SOURCE_DIR>
+					-P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/patches/oot3d_nri_disabled_logic_op.cmake
 				COMMAND ${CMAKE_COMMAND}
 					-DNRI_SOURCE_DIR=<SOURCE_DIR>
 					-P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/patches/nri_destroy_lifetime.cmake

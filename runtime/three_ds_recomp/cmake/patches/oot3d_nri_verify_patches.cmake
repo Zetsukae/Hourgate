@@ -70,6 +70,9 @@ oot3d_nri_require("Source/VK/CommandBufferVK.hpp"
 oot3d_nri_require("Source/Validation/CommandBufferVal.hpp"
     "if (!renderingDesc.colors[i].descriptor) { // OOT3D: an unbound color attachment"
     "oot3d_nri_unbound_color_attachments")
+oot3d_nri_require("Source/VK/PipelineVK.hpp"
+    "// OOT3D: a valid value while disabled"
+    "oot3d_nri_disabled_logic_op")
 oot3d_nri_require("Source/Shared/DeviceBase.h" "// OOT3D: read before destroying"
     "nri_destroy_lifetime")
 

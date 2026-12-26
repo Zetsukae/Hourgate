@@ -457,7 +457,8 @@ void NativeA32WindowSession::Setup() {
     std::fprintf(stderr, "RomFS layers: %zu layer(s), %zu file(s) replaced, %zu added, %zu directories added\n",
                  layers.size(), built->ReplacedFiles, built->AddedFiles, built->AddedDirectories);
   }
-  hostConfig.GregorianDateTimeEpoch = titleAdapter == Oot3dNativeGame::TitleAdapter::Mm3d;
+  // Both games count a day more than the calendar has since 1900.
+  hostConfig.GregorianDateTimeEpoch = true;
   hostConfig.PicaFrontend = &picaFrontend;
   hostConfig.PicaCompositionDomain = &picaCompositionDomain;
   Oot3dNativeGame::Oot3dPicaCommandListCompositionProvider *titleComposition =

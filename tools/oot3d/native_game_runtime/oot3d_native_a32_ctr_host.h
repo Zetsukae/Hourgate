@@ -267,8 +267,8 @@ struct NativeA32CtrHostConfig {
     // plus the virtual ARM11 clock, so probes, parity runs and replays stay
     // deterministic.
     std::optional<uint64_t> FixedDateTimeMilliseconds;
-    // Majora's Mask 3D counts 36524 days there, as the calendar does: with the
-    // other game's epoch its files show the next day.
+    // The host clock counts 36524 days there, as the calendar does: without
+    // this both games stamp their files with the next day.
     bool GregorianDateTimeEpoch = false;
 };
 
