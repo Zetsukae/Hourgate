@@ -8,6 +8,8 @@ Hourgate plays your own copies of *Ocarina of Time 3D* and *Majora's Mask 3D*
 natively on a Windows or Linux PC. You choose the game in one window; Hourgate prepares it
 from your game file and starts it.
 
+Made with the help of AI: I direct, choose and test everything, and most of the code is written with AI. The engine comes from TriAevum.
+
 No game, ROM or game asset is included or downloaded. You need your own
 decrypted copies (`.3ds` or `.cci`).
 
