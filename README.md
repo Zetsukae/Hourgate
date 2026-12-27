@@ -5,7 +5,7 @@
 </p>
 
 Hourgate plays your own copies of *Ocarina of Time 3D* and *Majora's Mask 3D*
-natively on a Windows PC. You choose the game in one window; Hourgate prepares it
+natively on a Windows or Linux PC. You choose the game in one window; Hourgate prepares it
 from your game file and starts it.
 
 No game, ROM or game asset is included or downloaded. You need your own
@@ -57,16 +57,26 @@ Changed since TriAevum v0.8.0-beta.2, from December 2026 on:
 
 ## Install
 
-1. Unpack the game's Windows ZIP into a folder of its own. Keep the path short.
-2. Start `Hourgate.exe` and choose your game file.
+Download one file from the [release page](https://github.com/Zetsukae/Hourgate/releases). Each one holds both games.
+
+| Your PC | File | What it does |
+|---|---|---|
+| Windows | `Hourgate-Setup.exe` | Installs Hourgate for you, with a Start menu entry. No administrator needed. |
+| Windows | `Hourgate-Portable.exe` | Unpacks one folder and changes nothing else. |
+| Linux | `Hourgate.flatpak` | Installs with `flatpak install --user Hourgate.flatpak`. |
+| Linux | `Hourgate-Linux-x86_64.tar.xz` | A folder to extract. Open `Hourgate` in it. |
+
+1. Open Hourgate and pick a game.
+2. Choose your own game file and press **Set up**. This takes some minutes, once.
 3. Press **Play**.
 
-With both games, put their folders side by side and a copy of `Hourgate.exe`
-next to them. It then shows both and opens the one you chose last.
+Leave about 10 GB free for both games. Windows may say that it doesn't know the
+program: the files are not signed. `SHA256SUMS.txt` lets you check your download.
 
 The [user guide](docs/USER_GUIDE.md) has the details. The games are tested on
-Windows 11 with an AMD card. The Linux and Android parts come from TriAevum and
-have not been tried with these changes.
+Windows 11 with an AMD card and on one Linux laptop with Intel graphics. Other
+graphics cards should work and have not been tried. The Android parts come from
+TriAevum and have not been tried with these changes.
 
 Hourgate does not take TriAevum's update packages, and TriAevum does not take
 Hourgate's. In Hourwood, saves, backups and settings from TriAevum v0.8.0-beta.2

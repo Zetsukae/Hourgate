@@ -33,30 +33,36 @@ downloads any game files.
 The first preparation takes a few minutes, because Hourgate also prepares the
 graphics for your card. Later starts are quick.
 
-## Windows (portable ZIP)
+## Windows
 
 ### Install and first launch
 
-1. Download the **Windows-x64 ZIP** from the release page. Do not use
-   GitHub's "Source code" archive.
-2. Extract it into a folder you can write to, with a short path (for
-   example a folder directly on a drive). Windows limits path length; if the
-   folder is too deep, Hourgate tells you how many characters to remove.
-3. Open `Hourgate.exe`.
+1. Download one of the two files from the release page:
+   - `Hourgate-Setup.exe` installs Hourgate for you, by default in
+     `%LOCALAPPDATA%\Programs\Hourgate`, with a Start menu entry.
+   - `Hourgate-Portable.exe` only unpacks the folder `Hourgate`. Choose a place
+     you can write to, with a short path. If it is too deep, Hourgate tells you
+     how many characters to remove.
+2. Open it. Windows may say that it doesn't know the program, because the files
+   are not signed: choose **More info**, then **Run anyway**.
+3. Open Hourgate and pick a game at the top.
 4. On **Home**, choose **Browse...** and select your ROM. When it is
    recognized, choose the game language.
 5. Press **Set up** and wait. When it is done, press **Play**.
 
-After the first preparation, `Hourwood.exe` is in the same folder as
-`Hourgate.exe`. You can start the game from either one.
+After the first preparation, `Hourwood.exe` is in the folder `Hourwood` and
+`Hourfall.exe` in the folder `Hourfall`. You can also start the games there.
 
-Hourgate is portable: nothing is installed outside its folder, and there is
-no installer and no registry entry.
+While the sharper menu pictures are downloaded, Hourgate shows how much has
+arrived, and goes on by itself if the connection breaks. If it takes too long,
+press **Cancel**, turn the download off under
+**Graphics & mods**, and set up the game without them.
 
 ### Where your files are
 
-Everything is inside the folder you extracted (here called
-`<your Hourwood folder>`):
+Each game keeps everything in its own folder inside Hourgate's. Below,
+`<your Hourwood folder>` is `Hourgate\Hourwood`; for Majora's Mask 3D it is
+`Hourgate\Hourfall`.
 
 | What | Where |
 |---|---|
@@ -85,18 +91,12 @@ delete it yourself once you have checked your save states.
 
 ### Update
 
-There are two ways. Both keep your saves and settings, and neither needs
-your ROM.
+An update keeps your saves and settings and does not need your ROM.
 
-<!-- TODO(WP-04B): verify this flow and its wording once the Windows ZIP
-update lands (button names, signature check, downgrade question). -->
-
-- **From Hourgate:** download the new ZIP, open `Hourgate.exe`, then go to
-  **Home > Update > Choose the downloaded ZIP**.
-- **By hand:** close the game and Hourgate. Extract the new ZIP into the same
-  folder and let it replace the files. Open `Hourgate.exe` (not
-  `TriAevum.exe`). Home says "A new Hourwood package is here". Press
-  **Update**.
+Close the game and Hourgate. Open the new `Hourgate-Setup.exe` or
+`Hourgate-Portable.exe` and choose the same folder as before. Then open
+Hourgate. Home says "A new Hourwood package is here". Press **Update**, and do
+the same for the other game.
 
 If your HUD layout differs from the standard one, Hourgate asks first:
 **Keep mine** leaves it as it is, **Use standard** resets it. If the new
@@ -106,117 +106,51 @@ When the update is done, Hourgate lists what it changed in your settings.
 ### Uninstall
 
 1. Back up your files (see [Back up and restore](#back-up-and-restore)).
-2. Delete `<your Hourwood folder>`.
+2. With the setup: remove Hourgate in the Windows settings under **Apps**. It
+   asks whether your saves should go too, and keeps them if you say no.
+   With the portable: delete the folder `Hourgate`.
 
 Nothing else was installed. If you used a texture pack in the Azahar folder,
 it is still there; delete it yourself if you want. **Saves & backups >
 Uninstall help** shows the exact folders for your installation.
 
-## Linux AppImage (and Steam Deck)
+## Linux
 
 ### Install and first launch
 
-1. Download the **Linux-x86_64.AppImage**.
-2. Make it executable: in your file manager's file properties, or with
-   `chmod +x TriAevum-*.AppImage`.
-3. Open it. The first time, Hourgate opens: select your ROM, choose the
-   language, press **Set up**, then **Play**.
+1. Download one of the two files from the release page:
+   - `Hourgate.flatpak`: install it with
+     `flatpak install --user Hourgate.flatpak`. The first time, Flatpak also
+     downloads the runtime it needs. Then open Hourgate from your menu.
+   - `Hourgate-Linux-x86_64.tar.xz`: extract it to a folder you can write to and
+     open `Hourgate` in it. It needs glibc 2.39 or newer (Ubuntu 24.04, Fedora
+     40, Debian 13 or later).
+2. Pick a game, choose your ROM, press **Set up**, then **Play**.
 
-From then on, opening the AppImage starts the game directly. To open Hourgate
-again, start the AppImage with `--forge`. On systems without FUSE, add
-`--appimage-extract-and-run`.
-
-**Steam Deck:** prepare the game in Desktop Mode first. Then add the same
-AppImage to Steam as a non-Steam game, and do not force Proton: this is a
-native Linux program. In the shortcut's controller settings choose the Steam
-Input template **Gamepad with Mouse Trackpad**: the sticks and buttons stay a
-gamepad for the game, and the right trackpad moves the pointer and clicks, so
-you can also use Hourgate in Gaming Mode. Hourgate also works with the keyboard
-alone: Tab and Shift+Tab move between controls, Enter activates the
-highlighted one, Esc closes a dialog. Hourgate repeats this under **Help >
-Steam Deck and controllers**.
-
-**No network?** If the HD textures or a mod cannot be downloaded, download the
-archive from the mod page on another device, copy it anywhere on this machine
-and pick it on **Graphics & mods** with **Select .zip...** or **Select .rar...**.
-Hourgate checks it and keeps a copy in its downloads folder (see the table
-below); the Graphics & mods page shows that folder with **Open folder**.
+You need a graphics card with an up-to-date Vulkan driver. If a game is slow,
+choose the **Authentic** look in its graphics settings.
 
 ### Where your files are
 
-Your files live outside the AppImage, in `~/.local/share/TriAevum/` (or
-`$XDG_DATA_HOME/TriAevum/` if you set that variable):
+- Extracted folder: `Hourwood/data/` and `Hourfall/data/` inside it.
+- Flatpak: `~/.var/app/com.zetsukae.Hourgate/data/`, in `TriAevum` for Hourwood
+  and `TriAevum-MM3D` for Hourfall.
 
-| What | Where |
-|---|---|
-| Saves | `~/.local/share/TriAevum/data/savedata/` |
-| Save states | `~/.local/share/TriAevum/data/savestates/` |
-| Settings | `~/.local/share/TriAevum/data/config/` |
-| Game logs | `~/.local/share/TriAevum/data/logs/` |
-| Hourgate logs | `~/.local/share/TriAevum/data/logs/` |
-| Downloaded archives | `~/.local/share/TriAevum/data/downloads/` |
-
-A texture pack you add yourself goes, by default, into
-`~/.local/share/TriAevum/data/textures/load/<title id>/` (`0004000000033600`
-for a European cartridge, `0004000000033500` for a North American one). A
-pack you already keep in `~/.local/share/azahar/load/textures/<title id>/`
-keeps working from there until you import it on **Graphics & mods**.
+Inside, `savedata` holds your saves, `savestates` your save states, `config` your
+settings and `logs` the logs. To move from one to the other, back up in one and
+restore in the other.
 
 ### Update
 
-1. Close the game.
-2. Replace the AppImage file with the new one. If the file name changed,
-   point your Steam shortcut or menu entry to the new file.
-3. Open it. Because a new package is present, Hourgate opens instead of the
-   game: press **Update**. Your ROM is not needed; saves and settings are
-   kept.
+Flatpak: install the new file with the same command. Extracted folder: extract
+the new archive over the old one. Then open Hourgate and press **Update**.
 
 ### Uninstall
 
 1. Back up your files.
-2. Delete the AppImage.
-3. If you do not want your saves any more, delete `~/.local/share/TriAevum/`.
-
-## Linux Flatpak
-
-### Install and first launch
-
-1. Install the bundle:
-   `flatpak install --user TriAevum-*-Linux-x86_64.flatpak`
-2. Start Hourgate from your applications menu. The first time, Hourgate opens:
-   select your ROM, choose the language, press **Set up**, then **Play**.
-
-Later starts open the game directly. To open Hourgate again:
-`flatpak run io.github.coccofresco.TriAevum --forge`.
-
-### Where your files are
-
-The Flatpak keeps its files in its own sandbox folder,
-`~/.var/app/io.github.coccofresco.TriAevum/data/TriAevum/`. Inside it, the
-layout is the same as the AppImage's (`data/savedata/`,
-`data/savestates/`, `data/config/`, `data/logs/`, `data/textures/`).
-
-A texture pack you add yourself goes, by default, into
-`data/textures/load/<title id>/` there. A pack you already keep in
-`~/.var/app/io.github.coccofresco.TriAevum/data/azahar/load/textures/<title id>/`
-keeps working from there until you import it on **Graphics & mods**.
-
-The AppImage and the Flatpak do not share files. Moving from one to the
-other: back up in one, restore in the other.
-
-### Update
-
-Install the new bundle with the same `flatpak install --user` command. The
-next start opens Hourgate: press **Update**.
-
-### Uninstall
-
-1. Back up your files.
-2. Run `flatpak uninstall io.github.coccofresco.TriAevum`.
-3. Your files stay in
-   `~/.var/app/io.github.coccofresco.TriAevum/data/TriAevum/`. Flatpak does
-   not delete them. Delete that folder yourself if you do not want them any
-   more.
+2. Flatpak: `flatpak uninstall com.zetsukae.Hourgate`. Your saves stay in
+   `~/.var/app/com.zetsukae.Hourgate`; delete that folder if you don't want them.
+   Extracted folder: delete it.
 
 ## Android
 
