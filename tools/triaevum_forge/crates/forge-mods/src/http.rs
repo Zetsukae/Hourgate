@@ -95,6 +95,28 @@ impl Downloader for UreqDownloader {
         let final_url = response.get_uri().to_string();
         Ok(HttpResponse { final_url, body: Box::new(response.into_body().into_reader()) })
     }
+
+    fn resume(&self, request: &HttpRequest<'_>, from: u64) -> Option<std::result::Result<HttpResponse, HttpError>> {
+        use ureq::ResponseExt;
+        let agent = match agent(request) {
+            Ok(agent) => agent,
+            Err(error) => return Some(Err(error)),
+        };
+        let response = match agent.get(request.url).header("Range", format!("bytes={from}-")).call() {
+            Ok(response) => response,
+            Err(ureq::Error::StatusCode(code)) => {
+                return Some(Err(HttpError::Status { code, message: String::new() }))
+            }
+            Err(other) => return Some(Err(HttpError::Transport(other.to_string()))),
+        };
+        // Only an answer that starts at this very byte may be appended.
+        let range = response.headers().get("content-range").and_then(|value| value.to_str().ok()).unwrap_or_default();
+        if response.status().as_u16() != 206 || !range.starts_with(&format!("bytes {from}-")) {
+            return None;
+        }
+        let final_url = response.get_uri().to_string();
+        Some(Ok(HttpResponse { final_url, body: Box::new(response.into_body().into_reader()) }))
+    }
 }
 
 #[cfg(test)]

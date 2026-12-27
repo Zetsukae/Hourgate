@@ -156,6 +156,7 @@ pub fn text(msg: &Msg) -> String {
         Starting => "Starting title preparation...",
         DownloadingHdFirst => "Downloading the HD textures before the title preparation...",
         DownloadingModFirst => "Downloading the enabled mod before the title preparation...",
+        DownloadAmount { done, total } => return format!("Downloading the extra pictures: {done} of {total} MB. Their server can be slow."),
         ReadyDialog => return format!("The title is ready. You can launch {} now.", super::title_name()),
         CloseWhileBusy => "The game is still being set up. Close anyway?",
         ConfirmCancel => "Stop the setup? What was there before still works.",

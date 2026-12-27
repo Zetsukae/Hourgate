@@ -254,7 +254,10 @@ pub fn card(input: &HomeInput) -> HomeCard {
             t(Msg::PreparingElapsed { minutes: seconds / 60, seconds: seconds % 60 }),
         ];
         // A stage text that carries its counts already says them.
-        if let (Some((done, Some(total))), None) = (preparing.progress, crate::install::counts(preparing.stage)) {
+        // So does a download, in megabytes; its progress is in bytes.
+        if let (Some((done, Some(total @ ..1_048_576))), None) =
+            (preparing.progress, crate::install::counts(preparing.stage))
+        {
             card.lines.push(t(Msg::ProgressCount { done, total }));
         }
         card.primary = button(Command::Cancel, input);

@@ -9,6 +9,7 @@
 #include "oot3d_native_control_config.h"
 #include "triaevum_title_play.h"
 
+#include <array>
 #include <atomic>
 #include <memory>
 #include <mutex>
@@ -22,6 +23,9 @@ namespace Oot3dNativeGame::Mm3dPlay {
 
 // What the save and the play state say, for the screens.
 bool ReadState(NativeA32Memory &memory, State *state);
+
+// The volume of each of the game's music players; below zero: it was silent.
+using MusicVolumes = std::array<float, 5>;
 
 class PlayRuntime final : public TitlePlayUi {
 public:
@@ -77,7 +81,7 @@ private:
   bool mAskedRoll = false, mSprint = false, mDoes = false;
   std::uint16_t mWord = 0U;
   bool mMusicLow = false;
-  float mMusicVolume = 1.0F; // before the pause menu
+  MusicVolumes mMusicVolumes{}; // before the pause menu
   std::uint32_t mMaskPress = 0U; // refreshes until the mask's button is let go of
 };
 

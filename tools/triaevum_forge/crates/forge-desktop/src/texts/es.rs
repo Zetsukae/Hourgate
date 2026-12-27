@@ -169,6 +169,7 @@ pub fn text(msg: &Msg) -> Option<String> {
         Starting => "Iniciando la preparación del título...",
         DownloadingHdFirst => "Descargando las texturas HD antes de preparar el título...",
         DownloadingModFirst => "Descargando el mod activado antes de preparar el título...",
+        DownloadAmount { done, total } => return Some(format!("Descargando las imágenes adicionales: {done} de {total} MB. Su servidor a veces va lento.")),
         ReadyDialog => return Some(format!("El título está listo. Ya puedes iniciar {}.", super::title_name())),
         CloseWhileBusy => "El juego aún se está instalando. ¿Cerrar de todos modos?",
         ConfirmCancel => "¿Detener la instalación? Lo que ya había sigue funcionando.",

@@ -167,6 +167,7 @@ pub fn text(msg: &Msg) -> Option<String> {
         Starting => "Die Vorbereitung des Spiels wird gestartet...",
         DownloadingHdFirst => "Die HD-Texturen werden vor der Vorbereitung des Spiels heruntergeladen...",
         DownloadingModFirst => "Die aktivierte Mod wird vor der Vorbereitung des Spiels heruntergeladen...",
+        DownloadAmount { done, total } => return Some(format!("Zusätzliche Bilder werden geladen: {done} von {total} MB. Der Server ist manchmal langsam.")),
         ReadyDialog => return Some(format!("Das Spiel ist bereit. Du kannst {} jetzt starten.", super::title_name())),
         CloseWhileBusy => "Das Spiel wird noch eingerichtet. Trotzdem schließen?",
         ConfirmCancel => "Einrichtung abbrechen? Was vorher da war, funktioniert weiter.",

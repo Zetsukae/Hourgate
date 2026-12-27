@@ -86,21 +86,27 @@ std::uint32_t CueSound(Cue cue) {
 }
 
 // The background music sinks while the pause menu is open. The sound manager
-// keeps a volume for each of its players: a handle, the volume now, its step
-// and the steps left.
-bool FadeMusic(NativeA32Process &process, bool low, bool atOnce, float *before, std::uint32_t returnAddress, std::string *error) {
-  constexpr std::uint32_t kManager = 0x7CB49CU, kHandle = 0x4FCU, kVolume = 0x50CU, kFade = 0x1F5850U, kFadeSteps = 12U;
-  constexpr float kLow = 0.36F;
+// has five music players, and places and scenes use different ones. Each keeps
+// a handle, the volume now, its step and the steps left.
+bool FadeMusic(NativeA32Process &process, bool low, bool atOnce, MusicVolumes *before, std::uint32_t returnAddress, std::string *error) {
+  constexpr std::uint32_t kManager = 0x7CB49CU, kPlayers = 0x4FCU, kPlayerSize = 0x30U, kVolume = 0x10U, kFade = 0x1F5850U, kFadeSteps = 12U;
+  constexpr float kLow = 0.36F, kSilent = -1.0F;
   auto &memory = process.Memory();
-  Reader read{memory};
-  if (read.Word(kManager + kHandle) == 0U || !read.Good) return true;
-  const float now = std::bit_cast<float>(read.Word(kManager + kVolume));
-  if (low) *before = now;
-  if (!low && now > *before) return true; // another song by now
-  auto state = process.PrimaryThreadState();
-  state.r[0] = kManager, state.r[1] = 0U, state.r[2] = atOnce ? 1U : kFadeSteps;
-  state.vfp[0] = std::bit_cast<std::uint32_t>(low ? *before * kLow : *before);
-  return process.InvokeFunctionWithState(kFade, state, returnAddress, error);
+  for (std::uint32_t player = 0U; player < before->size(); ++player) {
+    float &kept = (*before)[player];
+    const std::uint32_t at = kManager + kPlayers + player * kPlayerSize;
+    Reader read{memory};
+    const bool plays = read.Word(at) != 0U;
+    const float now = std::bit_cast<float>(read.Word(at + kVolume));
+    if (low) kept = plays && read.Good ? now : kSilent;
+    if (!plays || !read.Good || kept < 0.0F) continue;
+    if (!low && now > kept) continue; // another song by now
+    auto state = process.PrimaryThreadState();
+    state.r[0] = kManager, state.r[1] = player, state.r[2] = atOnce ? 1U : kFadeSteps;
+    state.vfp[0] = std::bit_cast<std::uint32_t>(low ? kept * kLow : kept);
+    if (!process.InvokeFunctionWithState(kFade, state, returnAddress, error)) return false;
+  }
+  return true;
 }
 
 bool PlaySound(NativeA32Process &process, std::uint32_t sound, std::uint32_t returnAddress, std::string *error) {
@@ -479,7 +485,7 @@ bool PlayRuntime::Update(NativeA32Process &process, NativeA32InputFrame &frame, 
   if (const bool low = mUi.Current() == Play::Screen::Pause; low != mMusicLow) {
     mMusicLow = low;
     // A save state is made with the music as it was.
-    if (!FadeMusic(process, low, outcome->Run == Play::Command::SaveState, &mMusicVolume, returnAddress, error)) return false;
+    if (!FadeMusic(process, low, outcome->Run == Play::Command::SaveState, &mMusicVolumes, returnAddress, error)) return false;
   }
 
   if (link.Player != 0U && memory.IsMapped(link.Play + kCamera, 0x198U)) {

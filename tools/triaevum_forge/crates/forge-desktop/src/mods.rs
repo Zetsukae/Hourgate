@@ -73,15 +73,15 @@ impl Optional {
         forge_mods::set_mod_enabled(&self.data_root, &self.catalog, &self.mod_.mod_id, enabled).map(drop)
     }
 
-    pub fn download_hd(&self, report: &mut dyn FnMut(String), cancel: &CancelToken) -> Result<()> {
+    pub fn download_hd(&self, report: &mut dyn FnMut(String), amount: &mut dyn FnMut(u64, u64), cancel: &CancelToken) -> Result<()> {
         let Some(contract) = &self.hd_contract else { return Ok(()) };
-        download(&self.data_root, &self.pack, contract, "the HD textures", report, cancel)
+        download(&self.data_root, &self.pack, contract, "the HD textures", report, amount, cancel)
     }
 
-    pub fn download_mod(&self, report: &mut dyn FnMut(String), cancel: &CancelToken) -> Result<()> {
+    pub fn download_mod(&self, report: &mut dyn FnMut(String), amount: &mut dyn FnMut(u64, u64), cancel: &CancelToken) -> Result<()> {
         let Some(contract) = &self.mod_contract else { return Ok(()) };
         let name = format!("{} {}", self.mod_.title, self.mod_.version);
-        download(&self.data_root, &self.mod_, contract, &name, report, cancel)
+        download(&self.data_root, &self.mod_, contract, &name, report, amount, cancel)
     }
 
     pub fn import_hd_archive(&self, source: &Path, cancel: &CancelToken) -> Result<()> {
@@ -104,18 +104,25 @@ impl Optional {
 }
 
 /// `romfs_mods.download_archive` with the window's progress text, sent only
-/// when the percentage changes.
+/// when the percentage changes; `amount` gets the bytes after every megabyte.
+#[allow(clippy::too_many_arguments)]
 fn download(
     data_root: &Path,
     archive: &dyn forge_mods::CataloguedArchive,
     contract: &ArchiveContract,
     name: &str,
     report: &mut dyn FnMut(String),
+    amount: &mut dyn FnMut(u64, u64),
     cancel: &CancelToken,
 ) -> Result<()> {
     let report = std::cell::RefCell::new(report);
     let mut last = None;
+    let mut last_megabyte = None;
     let mut progress = |done: u64, total: u64| {
+        if last_megabyte != Some(done >> 20) {
+            last_megabyte = Some(done >> 20);
+            amount(done, total);
+        }
         let percent = done * 100 / total.max(1);
         if last != Some(percent) {
             last = Some(percent);

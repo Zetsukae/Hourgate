@@ -929,11 +929,11 @@ impl ForgeApp {
             }
             Action::DownloadHd => {
                 let message = self.t(Msg::DownloadingHd);
-                self.run_hd(&message, |optional, report, cancel| optional.download_hd(report, cancel));
+                self.run_hd(&message, |optional, report, cancel| optional.download_hd(report, &mut |_, _| {}, cancel));
             }
             Action::DownloadMod => {
                 let message = self.t(Msg::DownloadingMod { title: &self.optional.mod_.title });
-                self.run_mod(&message, |optional, report, cancel| optional.download_mod(report, cancel));
+                self.run_mod(&message, |optional, report, cancel| optional.download_mod(report, &mut |_, _| {}, cancel));
             }
             Action::ToggleMod => self.toggle_mod(),
             Action::OtherGame => self.open_other_game(context),

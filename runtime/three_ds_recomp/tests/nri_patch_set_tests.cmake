@@ -29,7 +29,7 @@ set(_files
     CMakeLists.txt Include/NRIDescs.h Source/Shared/DeviceBase.h Source/Shared/UpscalerInterface.hpp
     Source/Validation/CommandBufferVal.hpp Source/VK/CommandBufferVK.hpp Source/VK/DescriptorVK.hpp
     Source/VK/PipelineLibraryMemoryVK.h Source/VK/GraphicsPipelineLibrariesVK.h
-    Source/VK/DynamicPipelineStateVK.h)
+    Source/VK/DynamicPipelineStateVK.h Source/VK/PipelineVK.hpp)
 file(REMOVE_RECURSE "${WORK_DIR}")
 foreach(_file IN LISTS _files)
     get_filename_component(_dir "${WORK_DIR}/${_file}" DIRECTORY)

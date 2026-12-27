@@ -214,21 +214,28 @@ pub fn download_missing(
     } else if download_mod {
         notify.send(Event::Stage(texts.get(Msg::DownloadingModFirst)));
     }
+    // Home shows how much has arrived: a slow server otherwise looks like a hang.
+    let mut amount = |done: u64, total: u64| {
+        notify.send(Event::Stage(texts.get(Msg::DownloadAmount { done: done >> 20, total: total.div_ceil(1 << 20) })));
+        notify.send(Event::Progress { done, total: Some(total) });
+    };
     if download_hd && !cancel.is_cancelled() {
         notify.send(Event::HdStage(texts.get(Msg::DownloadingHd)));
         let mut report = |text: String| notify.send(Event::HdStage(text));
-        match optional.download_hd(&mut report, cancel) {
+        match optional.download_hd(&mut report, &mut amount, cancel) {
             Ok(()) => notify.send(Event::HdStage(texts.get(Msg::HdArchiveApplied))),
             Err(error) => notify.send(Event::HdFailed(texts.get(Msg::HdDownloadFailed { error: &error.message }))),
         }
         notify.send(Event::Stage(texts.get(Msg::Starting)));
+        notify.send(Event::Progress { done: 0, total: None });
     }
     if download_mod && !cancel.is_cancelled() {
         let mut report = |text: String| notify.send(Event::ModStage(text));
-        if let Err(error) = optional.download_mod(&mut report, cancel) {
+        if let Err(error) = optional.download_mod(&mut report, &mut amount, cancel) {
             notify.send(Event::ModFailed(texts.get(Msg::ModDownloadFailed { error: &error.message })));
         }
         notify.send(Event::Stage(texts.get(Msg::Starting)));
+        notify.send(Event::Progress { done: 0, total: None });
     }
 }
 

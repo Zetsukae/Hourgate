@@ -439,7 +439,7 @@ fn place_installed_runtime_with(root: &Path, platform: &ReleasePlatform, root_li
 }
 
 /// The read-only payload of an AppImage (`<AppDir>/usr/lib/triaevum`) or a
-/// Flatpak (`/app/lib/triaevum`): like the signed macOS bundle, it keeps the
+/// Flatpak (a folder in `/app/lib`): like the signed macOS bundle, it keeps the
 /// build output `TriAevum`; only a portable (writable) Linux installation
 /// renames it to the product name. The desktop entry names the product.
 pub fn sealed_linux_payload(root: &Path) -> bool {
@@ -449,7 +449,7 @@ pub fn sealed_linux_payload(root: &Path) -> bool {
             .iter()
             .zip(APPIMAGE_PAYLOAD)
             .all(|(part, name)| part.as_os_str() == name);
-    tail || root == Path::new("/app/lib/triaevum")
+    tail || root.starts_with("/app/lib")
 }
 
 /// A loaded library is renamed aside at once rather than waited for.
@@ -670,6 +670,7 @@ mod tests {
         assert_eq!(place_installed_runtime(&payload, &LINUX).unwrap(), payload.join(LINUX.runtime));
         assert!(payload.join(LINUX.runtime).is_file());
         assert!(sealed_linux_payload(Path::new("/app/lib/triaevum")));
+        assert!(sealed_linux_payload(Path::new("/app/lib/hourgate/Hourfall")));
         assert!(!sealed_linux_payload(root));
     }
 

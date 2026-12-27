@@ -14,6 +14,9 @@
 use std::path::Path;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
+/// Hourgate is one program for both games, so both packages have its app id.
+pub const HOURGATE_ID: &str = "com.zetsukae.Hourgate";
+
 /// One product title's Forge identity.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct ForgeTitle {
@@ -67,7 +70,7 @@ pub const OOT3D: ForgeTitle = ForgeTitle {
     packaged_recipes: "recipes/oot3d.json",
     embedded_recipes: "tools/triaevum_release/supported_revisions.json",
     data_namespace: "TriAevum",
-    package_identity: "io.github.coccofresco.TriAevum",
+    package_identity: HOURGATE_ID,
     forge_product: "Hourwood",
     windows_executable: "Hourwood.exe",
     linux_executable: "Hourwood",
@@ -87,7 +90,7 @@ pub const MM3D: ForgeTitle = ForgeTitle {
     packaged_recipes: "recipes/mm3d.json",
     embedded_recipes: "titles/mm3d/forge/supported_revisions.json",
     data_namespace: "TriAevum-MM3D",
-    package_identity: "io.github.coccofresco.TriAevum.MM3D",
+    package_identity: HOURGATE_ID,
     forge_product: "Hourfall",
     windows_executable: "Hourfall.exe",
     linux_executable: "Hourfall",
@@ -204,7 +207,7 @@ mod tests {
         assert_ne!(OOT3D.packaged_recipes, MM3D.packaged_recipes);
         assert_ne!(OOT3D.embedded_recipes, MM3D.embedded_recipes);
         assert_ne!(OOT3D.data_namespace, MM3D.data_namespace);
-        assert_ne!(OOT3D.package_identity, MM3D.package_identity);
+        assert_eq!(OOT3D.package_identity, MM3D.package_identity);
         let mm = MM3D.code_sha256[0];
         let oot = OOT3D.code_sha256[0];
         assert_eq!(foreign_title(&OOT3D, mm), Some(MM3D));
@@ -223,7 +226,7 @@ mod tests {
         assert_eq!(OOT3D.packaged_recipes, "recipes/oot3d.json");
         assert_eq!(OOT3D.embedded_recipes, "tools/triaevum_release/supported_revisions.json");
         assert_eq!(OOT3D.data_namespace, "TriAevum");
-        assert_eq!(OOT3D.package_identity, "io.github.coccofresco.TriAevum");
+        assert_eq!(OOT3D.package_identity, HOURGATE_ID);
     }
 
     /// One title fact, three readers: `titles/<title>/product.json`, the

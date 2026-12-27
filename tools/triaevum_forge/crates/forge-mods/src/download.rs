@@ -69,6 +69,49 @@ impl std::fmt::Display for HttpError {
 /// request's User-Agent and verify TLS certificates.
 pub trait Downloader: Send + Sync {
     fn open(&self, request: &HttpRequest<'_>) -> std::result::Result<HttpResponse, HttpError>;
+
+    /// Asks for the rest of a file from byte `from`. `None`: this downloader
+    /// or the server cannot; the caller then keeps the first failure.
+    fn resume(
+        &self,
+        _request: &HttpRequest<'_>,
+        _from: u64,
+    ) -> Option<std::result::Result<HttpResponse, HttpError>> {
+        None
+    }
+}
+
+/// Connections in a row that may break without a new megabyte arriving.
+const RESUME_ATTEMPTS: u32 = 6;
+
+/// Continues a broken transfer at byte `from`; `None` when it cannot go on.
+/// Waits 1, 2, 4... seconds between tries, and stops at once on Cancel.
+fn resume_download(
+    downloader: &dyn Downloader,
+    request: &HttpRequest<'_>,
+    from: u64,
+    tries: &mut u32,
+    cancel: &CancelToken,
+) -> Result<Option<HttpResponse>> {
+    while *tries < RESUME_ATTEMPTS {
+        let pause = Duration::from_secs(1 << *tries);
+        *tries += 1;
+        let until = Instant::now() + if cfg!(test) { Duration::ZERO } else { pause };
+        while Instant::now() < until {
+            cancel.check()?;
+            std::thread::sleep(Duration::from_millis(100));
+        }
+        cancel.check()?;
+        match downloader.resume(request, from) {
+            None => return Ok(None),
+            Some(Ok(response)) if insecure_url(&response.final_url) => {
+                return Err(ForgeError::invalid("Download redirected to an insecure URL"))
+            }
+            Some(Ok(response)) => return Ok(Some(response)),
+            Some(Err(_)) => {}
+        }
+    }
+    Ok(None)
 }
 
 fn insecure_url(url: &str) -> bool {
@@ -104,16 +147,31 @@ fn download_once(
     }
     let mut hasher = Sha256::new();
     let mut done = 0u64;
+    // Where the last connection began, and the tries since a megabyte arrived.
+    let (mut began, mut tries) = (0u64, 0u32);
     let mut buffer = vec![0u8; READ_BYTES];
     loop {
         cancel.check()?;
         let read = match response.body.read(&mut buffer) {
-            Ok(0) => break,
-            Ok(read) => read,
             Err(error) if error.kind() == IoKind::Interrupted => continue,
-            Err(error) => return Err(io_error("Download failed", error)),
+            Ok(read) if read > 0 => read,
+            Ok(_) if done == 0 || done >= contract.bytes => break,
+            // The connection broke: go on at the same byte.
+            broken => match resume_download(downloader, &request, done, &mut tries, cancel)? {
+                Some(rest) => {
+                    (response, began) = (rest, done);
+                    continue;
+                }
+                None => match broken {
+                    Ok(_) => break,
+                    Err(error) => return Err(io_error("Download failed", error)),
+                },
+            },
         };
         done += read as u64;
+        if done - began >= READ_BYTES as u64 {
+            tries = 0;
+        }
         if done > contract.bytes {
             return Err(too_large(archive));
         }
@@ -326,13 +384,15 @@ pub(crate) mod fake {
 
     /// Serves scripted responses in order and records the requested URLs.
     pub struct ScriptedDownloader {
+        /// Answers `resume` from the script too, and records the bytes asked for.
+        pub resumable: Option<Mutex<Vec<u64>>>,
         script: Mutex<VecDeque<Scripted>>,
         pub requested: Mutex<Vec<String>>,
     }
 
     impl ScriptedDownloader {
         pub fn new(script: Vec<Scripted>) -> Self {
-            Self { script: Mutex::new(script.into()), requested: Mutex::new(Vec::new()) }
+            Self { resumable: None, script: Mutex::new(script.into()), requested: Mutex::new(Vec::new()) }
         }
     }
 
@@ -345,6 +405,15 @@ pub(crate) mod fake {
                 }
                 Scripted::Fail(error) => Err(error),
             }
+        }
+
+        fn resume(
+            &self,
+            request: &HttpRequest<'_>,
+            from: u64,
+        ) -> Option<std::result::Result<HttpResponse, HttpError>> {
+            self.resumable.as_ref()?.lock().unwrap().push(from);
+            Some(self.open(request))
         }
     }
 }
@@ -409,6 +478,44 @@ mod tests {
         .unwrap_err();
         assert!(error.message.contains("primary") && error.message.contains("mirror"), "{}", error.message);
         assert_eq!(fs::read_dir(data.join("downloads")).unwrap().count(), 0);
+    }
+
+    #[test]
+    fn a_broken_download_goes_on_where_it_stopped() {
+        let archive = RomFsMod::vanilla_plus_link();
+        let payload = b"original archive bytes";
+        let urls = vec!["https://example.invalid/primary".to_string()];
+        let run = |script: Vec<Scripted>| {
+            let directory = tempfile::tempdir().unwrap();
+            let mut fake = ScriptedDownloader::new(script);
+            fake.resumable = Some(Default::default());
+            let mut seen = Vec::new();
+            let result = download_archive(
+                directory.path(),
+                &archive,
+                &contract(payload),
+                Some(&urls),
+                &fake,
+                &mut |done, _| seen.push(done),
+                &mut |_| {},
+                &CancelToken::new(),
+            )
+            .map(|path| fs::read(path).unwrap());
+            (result, fake.resumable.unwrap().into_inner().unwrap(), seen)
+        };
+        let refused = || Scripted::Fail(HttpError::Transport("connection refused".into()));
+        let (result, asked, seen) =
+            run(vec![https(&payload[..9]), refused(), https(&payload[9..15]), https(&payload[15..])]);
+        assert_eq!(result.unwrap(), payload);
+        assert_eq!(asked, [9, 9, 15]);
+        assert_eq!(seen, [9, 15, 22]);
+        // A server that never answers again ends the download, with nothing kept.
+        let (result, asked, _) =
+            run(std::iter::once(https(&payload[..9])).chain((0..RESUME_ATTEMPTS).map(|_| refused())).collect());
+        assert!(result.is_err());
+        assert_eq!(asked.len(), RESUME_ATTEMPTS as usize);
+        // Wrong bytes in the rest are found by the checksum.
+        assert!(run(vec![https(&payload[..9]), https(b"other bytes..")]).0.is_err());
     }
 
     #[test]

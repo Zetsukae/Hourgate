@@ -56,14 +56,10 @@ impl ReleasePlatform {
     }
 }
 
-/// The Windows product's platform key: the MSVC-ABI build, or the llvm-mingw
-/// build (Itanium C++ ABI, libc++), which is a platform of its own (XBUILD Q2)
-/// so that modules and title caches of the two are never mixed. Selected by
-/// the toolchain this Forge is built with (gnullvm for the llvm-mingw product).
-#[cfg(all(target_os = "windows", target_env = "gnu"))]
+/// The Windows product's platform key. The games Hourgate opens are always the
+/// llvm-mingw build (Itanium C++ ABI, libc++), whichever Rust toolchain built
+/// Hourgate itself: it talks to their modules through the C ABI only.
 pub const WINDOWS_TARGET: &str = "x86_64-w64-windows-gnu";
-#[cfg(not(all(target_os = "windows", target_env = "gnu")))]
-pub const WINDOWS_TARGET: &str = "x86_64-pc-windows-msvc";
 
 pub const WINDOWS: ReleasePlatform = ReleasePlatform {
     target: WINDOWS_TARGET,

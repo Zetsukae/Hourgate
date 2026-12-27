@@ -7,9 +7,11 @@
 
 use std::path::{Path, PathBuf};
 
-use forge_catalog::title::{self, ForgeTitle, KNOWN};
+use forge_catalog::title::{self, ForgeTitle, HOURGATE_ID, KNOWN};
+use forge_core::layout::process_env;
 
-/// In the launcher's folder: the id of the game chosen last.
+/// The id of the game chosen last, in the launcher's folder or, in a Flatpak,
+/// where that cannot be written, in the app's data folder.
 const LAST_GAME: &str = "hourgate-game.txt";
 
 /// The game's name on its button.
@@ -36,10 +38,18 @@ pub fn package_for(folder: &Path) -> PathBuf {
     if title::title_of_package(folder).is_some() {
         return folder.to_path_buf();
     }
-    let last = std::fs::read_to_string(folder.join(LAST_GAME)).unwrap_or_default();
+    let last = std::fs::read_to_string(choice_folder(folder, &process_env).join(LAST_GAME)).unwrap_or_default();
     let mut found = packages_in(folder);
     let index = found.iter().position(|(title, _)| title.id == last.trim()).unwrap_or(0);
     if found.is_empty() { folder.to_path_buf() } else { found.swap_remove(index).1 }
+}
+
+fn choice_folder(folder: &Path, env: &dyn Fn(&str) -> Option<String>) -> PathBuf {
+    let data = env("XDG_DATA_HOME").map(PathBuf::from).filter(|path| path.is_absolute());
+    match data {
+        Some(data) if env("FLATPAK_ID").as_deref() == Some(HOURGATE_ID) => data,
+        _ => folder.to_path_buf(),
+    }
 }
 
 /// Keeps the choice for the next start of a launcher above both packages.
@@ -54,7 +64,7 @@ fn remember_in(folder: &Path, root: &Path) {
     }
     if let Some(title) = title::title_of_package(root) {
         // Only a convenience: a folder that cannot be written opens the first game.
-        let _ = std::fs::write(folder.join(LAST_GAME), title.id);
+        let _ = std::fs::write(choice_folder(folder, &process_env).join(LAST_GAME), title.id);
     }
 }
 
@@ -100,6 +110,20 @@ mod tests {
         remember_in(&first, &second);
         assert_eq!(package_for(&first), first);
         assert!(!first.join(LAST_GAME).exists());
+    }
+
+    #[test]
+    fn a_flatpak_keeps_the_choice_in_its_data() {
+        let data = if cfg!(windows) { r"C:\data" } else { "/data" };
+        let env = |id: &'static str| move |name: &str| match name {
+            "FLATPAK_ID" => Some(id.to_string()),
+            "XDG_DATA_HOME" => Some(data.to_string()),
+            _ => None,
+        };
+        let folder = Path::new("games");
+        assert_eq!(choice_folder(folder, &env(HOURGATE_ID)), Path::new(data));
+        assert_eq!(choice_folder(folder, &env("another.app")), folder);
+        assert_eq!(choice_folder(folder, &|_| None), folder);
     }
 
     #[test]

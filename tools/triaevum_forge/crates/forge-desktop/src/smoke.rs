@@ -211,8 +211,8 @@ fn apply_screen(app: &mut ForgeApp, screen: &str) {
         "preparing" => {
             app.busy = true;
             app.preparing = Instant::now().checked_sub(Duration::from_secs(83));
-            app.stage = "Preparing GPU pipelines: 120/400".into();
-            app.progress = Some((120, Some(400)));
+            app.stage = app.t(crate::texts::Msg::DownloadAmount { done: 236, total: 431 });
+            app.progress = Some((236 << 20, Some(431 << 20)));
             InstallationState::NotInstalled
         }
         "preparing_elsewhere" => InstallationState::Preparing,
