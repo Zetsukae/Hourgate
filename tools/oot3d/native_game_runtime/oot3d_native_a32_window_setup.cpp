@@ -308,6 +308,13 @@ void NativeA32WindowSession::Setup() {
   if (titleAdapter == Oot3dNativeGame::TitleAdapter::Oot3dEur)
     itemModel.SetSource([image = manifest->RomFsImagePath, offset = manifest->RomFsImageOffset, size = manifest->RomFsImageSize](
                             const std::string &name) { return Oot3dNativeGame::ReadGameFile(image, offset, size, "actor", name); });
+  // The drawn items wear the pack's textures too.
+  Oot3dNativeGame::Play::SetModelPictures([](const Oot3dNativeGame::Play::TextureOfModel &texture) {
+    const auto found = Oot3d::Renderer::AzaharTexturePackRuntime::Instance().FindAndDecode(
+        {.Width = texture.Width, .Height = texture.Height, .NativeFormat = texture.Format, .NativeBytes = texture.Bytes});
+    return found ? Oot3dNativeGame::Play::PictureOfTexture{found->Width, found->Height, found->Rgba8}
+                 : Oot3dNativeGame::Play::PictureOfTexture{};
+  });
   if (auto *play = titleSession ? titleSession->PlayUi() : nullptr) {
     play->Prepare([image = manifest->RomFsImagePath, offset = manifest->RomFsImageOffset, size = manifest->RomFsImageSize](
                       const std::string &directory, const std::string &name) {
@@ -369,6 +376,7 @@ void NativeA32WindowSession::Setup() {
         .LoadDirectory = launch.Routing.TextureLoadDirectory,
         .DumpDirectory = launch.Routing.TextureDumpDirectory,
         .SettingsDirectory = settingsError ? std::filesystem::path{} : settingsDirectory,
+        .LoadAhead = true,
     });
   }
   hostConfig.ResourceLimitValues = manifest->ResourceLimitValues;

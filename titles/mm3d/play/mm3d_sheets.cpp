@@ -259,7 +259,11 @@ void UseSharpSheets(TitlePlayUi::FileReader read, std::uint8_t systemLanguage, s
          PaintPlates(native, painted, scale);
          large = std::move(painted);
        },
-       [ahead](std::uint32_t sheet) { return ahead->Take(sheet); }});
+       [ahead](std::uint32_t sheet) { return ahead->Take(sheet); },
+       [known](std::uint32_t sheet) -> std::span<const std::uint8_t> {
+         const auto &sheets = known.get();
+         return sheet <= sheets.size() ? std::span<const std::uint8_t>(sheets[sheet - 1U].Bytes) : std::span<const std::uint8_t>{};
+       }});
 }
 
 } // namespace Oot3dNativeGame::Mm3dPlay

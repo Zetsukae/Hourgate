@@ -76,9 +76,13 @@ struct SheetLibrary {
     std::function<void(uint32_t sheet, std::span<const uint8_t> rgba8, std::vector<uint8_t>& large, uint32_t scale)> Finish;
     // A finished picture made ahead of time, given away; empty when there is none.
     std::function<std::vector<uint8_t>(uint32_t sheet)> Ready;
+    // The encoded bytes in the game's file, for 1, 2, 3...; empty past the last.
+    // The game may change a few of them once a sheet is loaded.
+    std::function<std::span<const uint8_t>(uint32_t sheet)> Original;
 };
 void SetSheetLibrary(SheetLibrary library);
 [[nodiscard]] uint32_t FindSheet(std::span<const uint8_t> native, uint32_t width, uint32_t height);
+[[nodiscard]] std::span<const uint8_t> SheetOriginal(uint32_t sheet);
 [[nodiscard]] uint32_t SheetScale(uint32_t width, uint32_t height) noexcept;
 [[nodiscard]] std::vector<uint8_t> RedrawKnownSheet(
     uint32_t sheet, std::span<const uint8_t> rgba8, uint32_t width, uint32_t height);

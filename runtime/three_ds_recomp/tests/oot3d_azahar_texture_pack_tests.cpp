@@ -1,4 +1,5 @@
 #include "oot3d/renderer/azahar_texture_pack.h"
+#include "oot3d/renderer/map_texture_redraw.h"
 #include "fast/extension/azahar_texture_pack_import.h"
 #include "fast/extension/portable_path_setting.h"
 #include "../src/fast/extension/azahar_pbr_materials.h"
@@ -16,6 +17,7 @@
 #include <iomanip>
 #include <sstream>
 #include <string_view>
+#include <thread>
 #include <vector>
 
 namespace {
@@ -180,6 +182,48 @@ TEST_F(Oot3dAzaharTexturePackTest, DumpsAndLoadsModernAzaharPngWithoutOrientatio
     EXPECT_EQ(replacement->SourcePath, loadDirectory / filename);
     EXPECT_EQ(runtime.Snapshot().LoadDirectory, loadDirectory);
     EXPECT_EQ(runtime.Snapshot().LoadedTextures, 1U);
+}
+
+TEST_F(Oot3dAzaharTexturePackTest, LoadsAheadAndFindsAChangedSheetByItsFile) {
+    using namespace Oot3d::Renderer;
+    constexpr uint64_t titleId = 0x0004000000000042ULL;
+    std::array<uint8_t, 256> inFile{};
+    for (size_t index = 0; index < inFile.size(); ++index) inFile[index] = static_cast<uint8_t>((index * 41U) & 0xFFU);
+    auto changed = inFile; // as the game has it once it is loaded
+    changed[200] ^= 0xFFU;
+    const std::vector<uint8_t> rgba(8U * 8U * 4U, 0x55U);
+    const auto pack = Root / "pack";
+    {
+        AzaharTexturePackRuntime dumper;
+        dumper.Configure({.DumpTextures = true, .TitleId = titleId, .UserDirectory = Root, .DumpDirectory = pack});
+        (void)dumper.ResolveAndMaybeDump({8U, 8U, 0U, 0U, inFile, rgba});
+        dumper.WaitForPendingDumps();
+    }
+    struct NoLibrary {
+        ~NoLibrary() { SetSheetLibrary({}); }
+    } afterwards;
+    SetSheetLibrary({.Find = [&](std::span<const uint8_t> bytes, uint32_t, uint32_t) { return bytes[0] == inFile[0] ? 1U : 0U; },
+                     .Original = [&](uint32_t sheet) { return sheet == 1U ? std::span<const uint8_t>(inFile) : std::span<const uint8_t>{}; }});
+
+    AzaharTexturePackRuntime runtime;
+    runtime.SetHostDefaults({.LoadAhead = true});
+    runtime.Configure({.LoadCustomTextures = true, .TitleId = titleId, .UserDirectory = Root, .LoadDirectory = pack});
+    // Nobody has asked for the picture yet.
+    for (int wait = 0; wait < 500 && runtime.Snapshot().LoadedTextures == 0U; ++wait)
+        std::this_thread::sleep_for(std::chrono::milliseconds(10));
+    ASSERT_EQ(runtime.Snapshot().LoadedTextures, 1U);
+
+    const auto found = runtime.ResolveOrQueue({8U, 8U, 0U, 0U, changed, rgba});
+    EXPECT_EQ(found.State, AzaharTextureResolveState::Ready);
+    EXPECT_EQ(found.NativeHash, AzaharCityHash64(inFile));
+    auto other = changed;
+    other[0] ^= 0xFFU;
+    EXPECT_NE(runtime.ResolveOrQueue({8U, 8U, 0U, 0U, other, rgba}).State, AzaharTextureResolveState::Ready);
+
+    const auto decoded = runtime.FindAndDecode({.Width = 8U, .Height = 8U, .NativeBytes = inFile});
+    ASSERT_NE(decoded, nullptr);
+    EXPECT_EQ(*decoded->Rgba8, rgba);
+    EXPECT_EQ(runtime.FindAndDecode({.Width = 8U, .Height = 8U, .NativeBytes = other}), nullptr);
 }
 
 TEST_F(Oot3dAzaharTexturePackTest, IndexesThreeFieldAndMixedCaseFilenames) {

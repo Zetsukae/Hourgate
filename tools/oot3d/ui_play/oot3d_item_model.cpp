@@ -76,6 +76,11 @@ std::uint8_t NativeFormat(std::uint32_t format, std::uint32_t type) {
   throw std::runtime_error("the item model has a texture of an unknown kind");
 }
 
+std::size_t NativeBytes(std::uint8_t format, std::uint32_t width, std::uint32_t height) {
+  constexpr std::array<std::uint8_t, 14> kBits{32, 24, 16, 16, 16, 16, 16, 8, 8, 8, 4, 4, 4, 8};
+  return std::size_t(width) * height * kBits[format] / 8U;
+}
+
 int Wrapped(int at, int size, std::uint32_t mode) {
   if (mode == 0x812FU || mode == 0x812DU) return std::clamp(at, 0, size - 1);
   if (mode == 0x8370U) {
@@ -300,6 +305,47 @@ std::vector<ArchivedModel> ModelsOfArchive(std::span<const std::uint8_t> archive
   return models;
 }
 
+namespace {
+ModelPictures &Pictures() {
+  static ModelPictures source;
+  return source;
+}
+
+// Half as wide and high; what is clear gives no colour.
+std::vector<std::uint8_t> Halved(const std::vector<std::uint8_t> &from, std::uint32_t width, std::uint32_t height) {
+  std::vector<std::uint8_t> to(from.size() / 4U);
+  for (std::uint32_t y = 0; y < height / 2U; ++y)
+    for (std::uint32_t x = 0; x < width / 2U; ++x) {
+      std::array<std::uint32_t, 3> color{};
+      std::uint32_t alpha = 0U;
+      for (std::uint32_t tap = 0; tap < 4U; ++tap) {
+        const auto *texel = &from[(std::size_t(y * 2U + tap / 2U) * width + x * 2U + tap % 2U) * 4U];
+        for (std::size_t channel = 0; channel < 3U; ++channel) color[channel] += std::uint32_t(texel[channel]) * texel[3];
+        alpha += texel[3];
+      }
+      auto *out = &to[(std::size_t(y) * (width / 2U) + x) * 4U];
+      for (std::size_t channel = 0; channel < 3U; ++channel) out[channel] = static_cast<std::uint8_t>(alpha == 0U ? 0U : color[channel] / alpha);
+      out[3] = static_cast<std::uint8_t>(alpha / 4U);
+    }
+  return to;
+}
+} // namespace
+
+void SetModelPictures(ModelPictures source) { Pictures() = std::move(source); }
+
+PictureOfTexture FindModelPicture(const TextureOfModel &texture, std::uint32_t most) {
+  if (!Pictures() || texture.Width == 0U || texture.Height == 0U || most == 0U) return {};
+  auto picture = Pictures()(texture);
+  if (!picture.Rgba8 || picture.Rgba8->size() != std::size_t(picture.Width) * picture.Height * 4U) return {};
+  const auto times = picture.Width / texture.Width;
+  if (times == 0U || picture.Width != texture.Width * times || picture.Height != texture.Height * times) return {};
+  while (picture.Width > texture.Width * most && picture.Width % 2U == 0U && picture.Height % 2U == 0U) {
+    picture.Rgba8 = std::make_shared<const std::vector<std::uint8_t>>(Halved(*picture.Rgba8, picture.Width, picture.Height));
+    picture.Width /= 2U, picture.Height /= 2U;
+  }
+  return picture;
+}
+
 ItemModel ReadItemModel(std::span<const std::uint8_t> bytes) {
   const Reader file(bytes);
   file.Expect(0U, "cmb ");
@@ -318,8 +364,16 @@ ItemModel ReadItemModel(std::span<const std::uint8_t> bytes) {
     if (width == 0U || height == 0U || width > 1024U || height > 1024U) throw std::runtime_error("the item model has a texture without a size");
     std::vector<std::uint8_t> rgba8;
     std::string error;
-    if (!Oot3d::Renderer::DecodePicaTextureRgba8(NativeFormat(file.U16(entry + 0xCU), file.U16(entry + 0xEU)), width, height,
-                                                 file.Part(pixels + file.U32(entry + 0x10U), file.U32(entry)), rgba8, &error) ||
+    const auto format = NativeFormat(file.U16(entry + 0xCU), file.U16(entry + 0xEU));
+    const auto native = file.Part(pixels + file.U32(entry + 0x10U), file.U32(entry));
+    if (const auto size = NativeBytes(format, width, height); size != 0U && size <= native.size())
+      if (const auto picture = FindModelPicture({format, width, height, native.first(size)}, 8U); picture.Rgba8) {
+        ModelTexture texture{picture.Width, picture.Height, std::vector<float>(picture.Rgba8->size())};
+        std::transform(picture.Rgba8->begin(), picture.Rgba8->end(), texture.Texels.begin(), [](std::uint8_t value) { return value / 255.0F; });
+        model.Textures.push_back(std::move(texture));
+        continue;
+      }
+    if (!Oot3d::Renderer::DecodePicaTextureRgba8(format, width, height, native, rgba8, &error) ||
         rgba8.size() != static_cast<std::size_t>(width) * height * 4U)
       throw std::runtime_error("the item model's texture cannot be read: " + error);
     model.Textures.push_back(Finer(rgba8, width, height, wraps[index][0], wraps[index][1]));

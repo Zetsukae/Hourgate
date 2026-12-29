@@ -137,8 +137,13 @@ void Paint(Play::ItemModel &model, const std::array<float, 3> &color) {
 
 constexpr int kNativeSheet = 512, kNativeCell = 42;
 
-// The game's sheet of small pictures as RGBA; empty if it cannot be read.
-std::vector<std::uint8_t> ReadNativeSheet(const GameFileReader &read) {
+// The game's sheet of small pictures as RGBA, or the texture pack's, `Times`
+// as large; empty if it cannot be read.
+struct SmallPictures {
+  int Times = 1;
+  std::shared_ptr<const std::vector<std::uint8_t>> Rgba8;
+};
+SmallPictures ReadNativeSheet(const GameFileReader &read) {
   const auto archive = Unpacked(read("layout", "Joker.Main.gar"));
   const auto file = FileOfArchive(archive, "icon_item_menu00.ctxb");
   if (file.size() < 0x24U || std::memcmp(file.data(), "ctxb", 4U) != 0) return {};
@@ -148,22 +153,27 @@ std::vector<std::uint8_t> ReadNativeSheet(const GameFileReader &read) {
   const auto kind = Little32(file, record + 12U);
   const std::uint8_t format = kind == 0x0000675BU ? 13U : kind == 0x80336752U ? 4U : 0U;
   if (pixels > file.size() || size > file.size() - pixels) return {};
+  if (auto picture = Play::FindModelPicture({format, kNativeSheet, kNativeSheet, file.subspan(pixels, size)}, 4U); picture.Rgba8)
+    return {static_cast<int>(picture.Width) / kNativeSheet, std::move(picture.Rgba8)};
   std::vector<std::uint8_t> rgba8;
   std::string error;
   if (!Oot3d::Renderer::DecodePicaTextureRgba8(format, kNativeSheet, kNativeSheet, file.subspan(pixels, size), rgba8, &error)) {
     std::cerr << "Majora's item pictures: " << error << "\n";
     return {};
   }
-  return rgba8;
+  return {1, std::make_shared<const std::vector<std::uint8_t>>(std::move(rgba8))};
 }
 
 // A small picture at the size of the others, along smooth curves.
-void DrawNativeIcon(const std::vector<std::uint8_t> &sheet, const std::array<int, 2> &at, std::span<std::uint8_t> out, std::uint32_t stride) {
+void DrawNativeIcon(const SmallPictures &pictures, std::array<int, 2> at, std::span<std::uint8_t> out, std::uint32_t stride) {
   const auto cubic = [](float t) {
     t = std::fabs(t);
     return t < 1.0F ? (1.5F * t - 2.5F) * t * t + 1.0F : t < 2.0F ? ((-0.5F * t + 2.5F) * t - 4.0F) * t + 2.0F : 0.0F;
   };
-  const float step = static_cast<float>(kNativeCell) / static_cast<float>(kIconSize);
+  const auto &sheet = *pictures.Rgba8;
+  const int cell = kNativeCell * pictures.Times, wide = kNativeSheet * pictures.Times;
+  at = {at[0] * pictures.Times, at[1] * pictures.Times};
+  const float step = static_cast<float>(cell) / static_cast<float>(kIconSize);
   for (std::uint32_t y = 0; y < kIconSize; ++y)
     for (std::uint32_t x = 0; x < kIconSize; ++x) {
       const float u = (static_cast<float>(x) + 0.5F) * step - 0.5F, v = (static_cast<float>(y) + 0.5F) * step - 0.5F;
@@ -172,8 +182,8 @@ void DrawNativeIcon(const std::vector<std::uint8_t> &sheet, const std::array<int
       for (int row = 0; row < 4; ++row)
         for (int column = 0; column < 4; ++column) {
           const int sx = left + column, sy = top + row;
-          if (sx < 0 || sy < 0 || sx >= kNativeCell || sy >= kNativeCell || at[0] + sx >= kNativeSheet || at[1] + sy >= kNativeSheet) continue;
-          const auto *texel = &sheet[static_cast<std::size_t>((at[1] + sy) * kNativeSheet + at[0] + sx) * 4U];
+          if (sx < 0 || sy < 0 || sx >= cell || sy >= cell || at[0] + sx >= wide || at[1] + sy >= wide) continue;
+          const auto *texel = &sheet[static_cast<std::size_t>((at[1] + sy) * wide + at[0] + sx) * 4U];
           const float weight = cubic(u - static_cast<float>(sx)) * cubic(v - static_cast<float>(sy)), alpha = static_cast<float>(texel[3]) * weight;
           for (std::size_t channel = 0; channel < 3U; ++channel) sum[channel] += static_cast<float>(texel[channel]) * alpha;
           sum[3] += alpha;
@@ -231,7 +241,7 @@ IconSheet DrawIconSheet(const GameFileReader &read) {
   IconSheet sheet{kIconSize * kIconColumns, kIconSize * kIconRows, {}};
   const auto stride = sheet.Width * 4U;
   sheet.Rgba8.assign(static_cast<std::size_t>(stride) * sheet.Height, 0U);
-  std::vector<std::uint8_t> native;
+  SmallPictures native;
   try {
     native = ReadNativeSheet(read);
   } catch (const std::exception &error) {
@@ -253,7 +263,7 @@ IconSheet DrawIconSheet(const GameFileReader &read) {
     } catch (const std::exception &error) {
       std::cerr << "Majora's item " << item << ": " << error.what() << "\n";
     }
-    if (const auto place = NativeIconPlace(number); place && !native.empty())
+    if (const auto place = NativeIconPlace(number); place && native.Rgba8)
       DrawNativeIcon(native, *place, std::span(sheet.Rgba8).subspan(first), stride);
   }
   return sheet;

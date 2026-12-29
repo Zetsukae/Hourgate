@@ -687,6 +687,10 @@ uint32_t FindSheet(std::span<const uint8_t> native, uint32_t width, uint32_t hei
     return Library().Find ? Library().Find(native, width, height) : 0U;
 }
 
+std::span<const uint8_t> SheetOriginal(uint32_t sheet) {
+    return sheet != 0U && Library().Original ? Library().Original(sheet) : std::span<const uint8_t>{};
+}
+
 uint32_t SheetScale(uint32_t width, uint32_t height) noexcept {
     return static_cast<uint64_t>(width) * height <= 512U * 256U ? 8U : 4U;
 }

@@ -35,6 +35,9 @@ struct AzaharTextureHostDefaults {
     // installation relative to it (fast/extension/portable_path_setting.h).
     // Empty: a relative F1 folder is read from the working folder, as before.
     std::filesystem::path SettingsDirectory;
+    // Decode the pack before the game asks for its pictures, as far as the free
+    // memory allows: the sheets of the menus first, then the smallest files.
+    bool LoadAhead = false;
 
     bool operator==(const AzaharTextureHostDefaults&) const = default;
 };
@@ -232,6 +235,10 @@ class AzaharTexturePackRuntime final {
     // valid while a matching replacement is decoded by the pack worker.
     [[nodiscard]] AzaharTextureResolveResult
     ResolveOrQueue(const AzaharTextureRequest& request);
+    // For threads that may wait: the pack's picture for the native bytes, once
+    // the pack is read; null without one. Unpacked here and not kept.
+    [[nodiscard]] std::shared_ptr<const AzaharTextureReplacement>
+    FindAndDecode(const AzaharTextureRequest& request);
     [[nodiscard]] AzaharTextureResolveResult
     PollQueued(uint64_t nativeHash) const;
     [[nodiscard]] AzaharMaterialResolveResult

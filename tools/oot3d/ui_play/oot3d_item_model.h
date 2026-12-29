@@ -12,6 +12,8 @@
 #include <span>
 #include <string>
 #include <string_view>
+#include <functional>
+#include <memory>
 #include <vector>
 
 namespace Oot3dNativeGame::Play {
@@ -81,6 +83,23 @@ struct ItemModel {
   // How fast its second texture runs upwards, in textures a second.
   float Rising = 0.0F;
 };
+
+// Another picture for a texture of the models, any whole number of times its
+// size; empty without one. Asked on the threads that read the models. Set
+// before the first model is read.
+struct TextureOfModel {
+  std::uint8_t Format = 0U;
+  std::uint16_t Width = 0U, Height = 0U;
+  std::span<const std::uint8_t> Bytes; // as the file has it
+};
+struct PictureOfTexture {
+  std::uint32_t Width = 0U, Height = 0U;
+  std::shared_ptr<const std::vector<std::uint8_t>> Rgba8;
+};
+using ModelPictures = std::function<PictureOfTexture(const TextureOfModel &)>;
+void SetModelPictures(ModelPictures source);
+// The picture of that texture at most `most` times its size.
+[[nodiscard]] PictureOfTexture FindModelPicture(const TextureOfModel &texture, std::uint32_t most);
 
 // Throws std::runtime_error for what is not such a model.
 [[nodiscard]] ItemModel ReadItemModel(std::span<const std::uint8_t> file);
