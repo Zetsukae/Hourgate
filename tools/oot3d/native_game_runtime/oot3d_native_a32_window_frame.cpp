@@ -3831,13 +3831,15 @@ void NativeA32WindowSession::UpdateCinematicSkip(Oot3dNativeGame::NativeA32Input
   if (devSkipAsks && ++devSkipRefreshes % 20U == 0U) key = Key::Menu;
 #endif
   const bool wasSkipping = cinematicSkip.Skipping();
-  const auto step = cinematicSkip.Refresh(titlePlay != nullptr ? titlePlay->Cinematic(memory) : Oot3dNativeGame::ReadCinematic(memory), key);
+  const auto scene = titlePlay != nullptr ? titlePlay->Cinematic(memory) : Oot3dNativeGame::ReadCinematic(memory);
+  const auto step = cinematicSkip.Refresh(scene, key);
   if (step.TakesKeys) {
     buttons &= ~held;
     startPressed = false;
   }
   nativeCandidateDispatch.SceneHidden = cinematicSkip.Hidden();
   if (titlePlay != nullptr) titlePlay->HideScene(cinematicSkip.Hidden());
+  if (titlePlay != nullptr && cinematicSkip.Hidden() && scene.Running && !scene.Talks) titlePlay->LeaveOutFrames(memory);
   if (submissionQueueStorage) submissionQueueStorage->SetPicturesUnseen(cinematicSkip.Hidden());
   if (cinematicSkip.Skipping() != wasSkipping) ReportCinematicSkip(!wasSkipping);
   if (!cinematicSkip.Skipping()) return;

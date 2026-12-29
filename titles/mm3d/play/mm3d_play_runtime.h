@@ -36,7 +36,11 @@ public:
   bool Update(NativeA32Process &process, NativeA32InputFrame &frame, std::uint32_t returnAddress, Outcome *outcome,
               std::string *error) override;
   [[nodiscard]] Play::Cinematic Cinematic(NativeA32Memory &memory) const override;
-  void HideScene(bool hidden) override { mHidden = hidden; }
+  void HideScene(bool hidden) override {
+    mHidden = hidden;
+    if (!hidden) mScript = mScriptFrame = 0U;
+  }
+  void LeaveOutFrames(NativeA32Memory &memory) override;
   // Drawing also tells the game which actors are near enough to act, so a
   // hidden scene is still drawn now and then.
   [[nodiscard]] bool LeavesOutDrawing() { return mHidden && Play::LeavesOutHiddenDrawing(mHiddenDrawings); }
@@ -71,6 +75,10 @@ private:
   float mHudAlpha = 0.0F; // of the slots; the game fades its buttons
   bool mHidden = false;
   std::uint32_t mHiddenDrawings = 0U;
+  // Of the scene that is skipped: its script, its frame when last seen, and
+  // the frames on which something begins or ends.
+  std::uint32_t mScript = 0U, mScriptFrame = 0U;
+  std::vector<std::uint16_t> mStops;
   bool mHisToMove = false; // the player moved Link at the last refresh
   bool mHolding = false;  // the world stands still for a screen of ours
   std::uint32_t mPrevious = 0U, mReleaseButtons = 0U, mMoveButtons = 0U;

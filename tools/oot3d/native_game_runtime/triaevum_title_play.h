@@ -40,6 +40,9 @@ public:
   [[nodiscard]] virtual Play::Cinematic Cinematic(NativeA32Memory &memory) const = 0;
   // Nothing of the game can be seen for now.
   virtual void HideScene(bool hidden) = 0;
+  // A hidden scene goes on to where the next thing happens in it. Not while a
+  // text is open.
+  virtual void LeaveOutFrames(NativeA32Memory &memory) = 0;
   virtual void Advance(float seconds) = 0;
   // The pause menu fills the picture: no native HUD under it.
   [[nodiscard]] virtual bool Paused() const = 0;

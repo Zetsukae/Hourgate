@@ -1,4 +1,6 @@
 #include "mm3d_play_runtime.h"
+
+#include "mm3d_scene_script.h"
 #include "mm3d_flip.h"
 #include "mm3d_sheets.h"
 
@@ -310,6 +312,28 @@ Play::Cinematic PlayRuntime::Cinematic(NativeA32Memory &memory) const {
   scene.Asks = does == kTextAsks || (scene.Talks && tune != 0U) || read.Word(kActiveScreen) == read.Word(kScreens + 4U * 7U);
   scene.Moment = (number << 16U) ^ (does << 12U) ^ read.Half(play + kSceneFrame);
   return scene;
+}
+
+void PlayRuntime::LeaveOutFrames(NativeA32Memory &memory) {
+  // The scene's frame and state (1 while its script runs), and the script.
+  constexpr std::uint32_t kSceneFrame = 0x2448U, kSceneRuns = 0x244CU, kSceneScript = 0x2688U;
+  Reader read{memory};
+  const auto view = read.Word(kViewPointer);
+  if (!read.Good || view <= kViewInPlay || !memory.IsMapped(view - kViewInPlay, 0xD000U)) return;
+  const auto play = view - kViewInPlay, script = read.Word(play + kSceneScript), frame = read.Word(play + kSceneFrame);
+  if (read.Word(play + kSceneRuns) != 1U || script == 0U || frame > 0xFFFFU) return;
+  if (script != mScript || frame < mScriptFrame || mScriptFrame == 0U) {
+    const auto stops = ReadSceneStops(script, [&](std::uint32_t at) -> std::optional<std::uint32_t> {
+      std::uint32_t value = 0U;
+      if (!memory.IsMapped(at, 4U) || !memory.Read32(at, &value)) return std::nullopt;
+      return value;
+    });
+    mStops = stops.value_or(std::vector<std::uint16_t>{});
+    mScript = script;
+  }
+  mScriptFrame = frame;
+  if (const auto on = SceneGoesOnFrom(mStops, static_cast<std::uint16_t>(frame)); on != frame && memory.Write16(play + kSceneFrame, on))
+    mScriptFrame = on;
 }
 
 bool PlayRuntime::Update(NativeA32Process &process, NativeA32InputFrame &frame, std::uint32_t returnAddress, Outcome *outcome,

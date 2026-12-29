@@ -175,6 +175,9 @@ if(TRIAEVUM_TITLE_MM3D)
         runtime/three_ds_recomp/include)
     oot3d_target_defaults(mm3d_window_icon_tests FOLDER Tests)
 
+    add_executable(mm3d_scene_script_tests EXCLUDE_FROM_ALL
+        titles/mm3d/play/mm3d_scene_script_tests.cpp)
+    oot3d_target_defaults(mm3d_scene_script_tests FOLDER Tests)
     add_executable(mm3d_light_arena_tests EXCLUDE_FROM_ALL
         titles/mm3d/gameplay/mm3d_light_arena_tests.cpp)
     oot3d_target_defaults(mm3d_light_arena_tests FOLDER Tests)
