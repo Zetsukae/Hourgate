@@ -32,6 +32,8 @@ pub mod refresh;
 pub mod release_signature;
 pub mod repair;
 pub mod restore;
+#[cfg(not(target_os = "android"))]
+pub mod self_update;
 pub mod session;
 pub mod settings_service;
 pub mod state;

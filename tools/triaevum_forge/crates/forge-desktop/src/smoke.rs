@@ -174,6 +174,8 @@ pub const SCREENS: &[&str] = &[
     "needs_game_input",
     "incompatible",
     "failed",
+    "self_update",
+    "self_updating",
     "enhancements",
     "data",
     "data_backup",
@@ -198,6 +200,8 @@ fn apply_screen(app: &mut ForgeApp, screen: &str) {
     app.status_note = None;
     app.probe_installed_languages(Vec::new(), None);
     app.probe_card("probe.cci", sample_card());
+    app.self_update.clear();
+    app.self_update.running = false;
     if app.revisions.is_empty() {
         let label = "The Legend of Zelda: Ocarina of Time 3D (EUR (No-Intro original and Rev 1))";
         app.revisions.push(("oot3d-eur-catalogue-a584b067".into(), label.into()));
@@ -216,6 +220,17 @@ fn apply_screen(app: &mut ForgeApp, screen: &str) {
             InstallationState::NotInstalled
         }
         "preparing_elsewhere" => InstallationState::Preparing,
+        "self_update" => {
+            app.self_update.sample();
+            InstallationState::Ready { recipe, package_version: Some("0.8.0".into()), language: Some("de".into()) }
+        }
+        "self_updating" => {
+            (app.busy, app.self_update.running) = (true, true);
+            app.preparing = Instant::now().checked_sub(Duration::from_secs(41));
+            app.stage = app.t(crate::texts::Msg::SelfUpdateDownload { done: 236, total: 745 });
+            app.progress = Some((236 << 20, Some(745 << 20)));
+            InstallationState::NotInstalled
+        }
         "ready" => {
             app.rom.clear();
             app.probe_installed_languages(sample_languages(), Some(1));

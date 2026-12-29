@@ -75,4 +75,5 @@ pub fn show(app: &mut ForgeApp, ui: &mut egui::Ui, record: &mut Recorder, action
     });
     record.push("ui_language", "combo", &combo.response);
     record.add(ui, "about_language_note", "label", Label::new(app.t(Msg::ForgeLanguageNote)).wrap());
+    crate::self_update::switch(app, ui, record, actions);
 }

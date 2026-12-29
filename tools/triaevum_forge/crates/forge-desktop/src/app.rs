@@ -77,6 +77,10 @@ pub enum Action {
     ToggleSection(&'static str),
     SetUiLanguage(String),
     Command(Command),
+    /// Updates the launcher and both games (`self_update.rs`).
+    SelfUpdate,
+    /// Whether to look for updates when the launcher opens.
+    LookForUpdates(bool),
     /// The Data & backups page's actions.
     Data(pages::data::DataAction),
     /// The Enhancements page's actions (UX plan WP-07).
@@ -327,6 +331,8 @@ pub struct ForgeApp {
     pub(crate) enhancements: pages::enhancements::EnhancementsState,
     /// Update and Repair in place: the pending question, the last operation.
     pub(crate) maintenance: crate::maintenance::MaintenanceState,
+    /// The launcher's own update; stays when the other game is opened.
+    pub(crate) self_update: crate::self_update::SelfUpdateState,
     /// The background art behind every page (`theme.rs`).
     backdrop: crate::theme::Backdrop,
 }
@@ -427,6 +433,7 @@ impl ForgeApp {
             data: Default::default(),
             enhancements: Default::default(),
             maintenance: Default::default(),
+            self_update: Default::default(),
             backdrop,
         };
         app.refresh_installation();
@@ -636,6 +643,8 @@ impl ForgeApp {
             stage: &self.stage,
             elapsed: started.elapsed(),
             progress: self.progress,
+            launcher: self.self_update.running || self.self_update.finishing(),
+            download: self.self_update.running,
         });
         let recipe = match &self.state {
             Some(InstallationState::Ready { recipe, .. }) => Some(recipe.as_str()),
@@ -765,7 +774,16 @@ impl ForgeApp {
                     message.push_str(&format!("\n\n{title}\n{next}\n{}", notice.details));
                 }
                 self.notices = notices;
-                self.dialog(DialogKind::Info, message);
+                if !self.self_update.collect(&message) {
+                    self.dialog(DialogKind::Info, message);
+                }
+            }
+            Event::SelfUpdateEnded(error) => {
+                self.finish_preparation();
+                match error {
+                    Some(message) => self.dialog(DialogKind::Error, message),
+                    None => self.status_note = Some(self.t(Msg::SelfUpdateStopped)),
+                }
             }
             Event::MaintenanceQuestion(question) => {
                 self.finish_preparation();
@@ -840,6 +858,7 @@ impl ForgeApp {
     pub(crate) fn finish_preparation(&mut self) {
         self.busy = false;
         self.preparing = None;
+        self.self_update.running = false;
         self.progress = None;
         self.dialogs.retain(|dialog| dialog.kind != DialogKind::ConfirmCancel);
         self.refresh_installation();
@@ -924,7 +943,8 @@ impl ForgeApp {
             Action::Launch => self.launch(),
             Action::Cancel => {
                 if self.preparing.is_some() {
-                    self.push_dialog(DialogKind::ConfirmCancel, self.t(Msg::ConfirmCancel));
+                    let question = if self.self_update.running { Msg::SelfUpdateStop } else { Msg::ConfirmCancel };
+                    self.push_dialog(DialogKind::ConfirmCancel, self.t(question));
                 }
             }
             Action::DownloadHd => {
@@ -996,6 +1016,8 @@ impl ForgeApp {
                     self.status_note = Some(self.t(Msg::ForgeLanguageNotSaved { error: &error }));
                 }
             }
+            Action::SelfUpdate => crate::self_update::begin(self),
+            Action::LookForUpdates(on) => crate::self_update::set_looks(self, on, context),
             Action::Command(command) => {
                 use crate::maintenance::Kind;
                 let action = match command {
@@ -1025,7 +1047,7 @@ impl ForgeApp {
 
     /// The other game in this window: everything read from the package is read
     /// again from the other one.
-    fn open_other_game(&mut self, context: &egui::Context) {
+    pub(crate) fn open_other_game(&mut self, context: &egui::Context) {
         let Some(neighbour) = self.neighbour.clone().filter(|_| self.idle() && !self.game_running) else { return };
         // Its workers still read the package of the game being left.
         self.shut_down();
@@ -1037,6 +1059,7 @@ impl ForgeApp {
             Ok(mut app) => {
                 app.probe = self.probe.take();
                 std::mem::swap(&mut app.geometry, &mut self.geometry);
+                std::mem::swap(&mut app.self_update, &mut self.self_update);
                 *self = app;
                 crate::games::remember(&self.installation.root);
             }
@@ -1257,7 +1280,8 @@ impl ForgeApp {
         }
         if self.busy {
             context.send_viewport_cmd(egui::ViewportCommand::CancelClose);
-            self.push_dialog(DialogKind::ConfirmClose, self.t(Msg::CloseWhileBusy));
+            let question = if self.self_update.running { Msg::SelfUpdateStop } else { Msg::CloseWhileBusy };
+            self.push_dialog(DialogKind::ConfirmClose, self.t(question));
         } else {
             self.shut_down();
             self.closing = true;
@@ -1432,6 +1456,7 @@ impl eframe::App for ForgeApp {
         self.drain_events();
         pages::data::poll(self, &context);
         enhancements::poll(self, &context);
+        crate::self_update::poll(self, &context);
         self.handle_close_request(&context);
         self.geometry.update(&context, frame);
         if self.title_language != self.texts.language() {
@@ -1700,6 +1725,20 @@ mod tests {
         next.refresh_texts();
         assert_eq!(next.texts.language(), "it", "this ROM has no French: the system language");
         next.shut_down();
+    }
+
+    #[test]
+    fn a_stopped_launcher_update_leaves_the_window_as_it_was() {
+        let directory = tempfile::tempdir().unwrap();
+        let mut app = app(directory.path());
+        for (error, dialogs) in [(None, 0), (Some("why".to_string()), 1)] {
+            (app.busy, app.self_update.running) = (true, true);
+            app.handle(Event::SelfUpdateEnded(error));
+            assert!(app.idle() && !app.self_update.running && app.failure.is_none());
+            assert_eq!(app.dialogs.len(), dialogs);
+        }
+        assert_eq!(app.status_note.as_deref(), Some(app.t(Msg::SelfUpdateStopped).as_str()));
+        app.shut_down();
     }
 
     #[test]

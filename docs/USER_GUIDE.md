@@ -93,12 +93,19 @@ delete it yourself once you have checked your save states.
 
 An update keeps your saves and settings and does not need your ROM.
 
-Close the game and Hourgate. Open the new `Hourgate-Setup.exe` or
-`Hourgate-Portable.exe` and choose the same folder as before. Then open
-Hourgate. Home says "A new Hourwood package is here". Press **Update**, and do
-the same for the other game.
+**From version 1.0.2 on**, Hourgate looks for a new version when it opens and
+says so on Home. Press **Update Hourgate**: it downloads the new version, closes,
+installs it, opens again and brings both games up to date by itself. Nothing is
+downloaded before you press. For the look, it only reads a small file on GitHub;
+**About > Look for a new version when Hourgate opens** turns it off.
 
-If your HUD layout differs from the standard one, Hourgate asks first:
+**By hand**, or from an older version: close the game and Hourgate. Open the new
+`Hourgate-Setup.exe` or `Hourgate-Portable.exe` and choose the same folder as
+before. Then open Hourgate. Home says "A new version of Hourwood is here". Press
+**Update**, and do the same for the other game.
+
+When you press **Update** for a game and your HUD layout differs from the
+standard one, Hourgate asks first (**Update Hourgate** always keeps yours):
 **Keep mine** leaves it as it is, **Use standard** resets it. If the new
 package is older than the installed one, Hourgate asks before installing it.
 When the update is done, Hourgate lists what it changed in your settings.
@@ -142,8 +149,13 @@ restore in the other.
 
 ### Update
 
-Flatpak: install the new file with the same command. Extracted folder: extract
-the new archive over the old one. Then open Hourgate and press **Update**.
+Extracted folder, from version 1.0.2 on: press **Update Hourgate** on Home, as on
+Windows. By hand: extract the new archive over the old one, then open Hourgate and
+press **Update** for each game.
+
+Flatpak: Hourgate tells you about a new version, but can't replace itself there.
+Install the new file with the same command as before, then open Hourgate and press
+**Update** for each game.
 
 ### Uninstall
 

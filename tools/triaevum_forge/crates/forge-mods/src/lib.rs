@@ -46,7 +46,7 @@ pub use archive::{
 };
 pub use catalog::{Catalog, CataloguedArchive, Credit, Member, RomFsMod, UiTexturePack};
 pub use download::{
-    download_archive, download_verified, Downloader, HttpError, HttpRequest, HttpResponse, VerifiedDownload,
+    download_archive, download_large, download_verified, Downloader, HttpError, HttpRequest, HttpResponse, VerifiedDownload,
 };
 pub use extract::{find_bsdtar, ArchiveExtractor, SystemBsdtar};
 #[cfg(feature = "https")]

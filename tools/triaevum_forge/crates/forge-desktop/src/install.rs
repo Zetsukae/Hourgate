@@ -57,6 +57,9 @@ pub enum Event {
         message: String,
         notices: Vec<Explanation>,
     },
+    /// The launcher's own update did not happen: why, or None when the user
+    /// stopped it.
+    SelfUpdateEnded(Option<String>),
     /// An update needs the user's answer before it continues.
     MaintenanceQuestion(crate::maintenance::Question),
     /// The recognized-ROM card for the ROM path `source`.

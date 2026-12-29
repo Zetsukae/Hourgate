@@ -25,6 +25,7 @@ mod maintenance;
 mod mods;
 mod pages;
 mod recognition;
+mod self_update;
 mod smoke;
 mod texts;
 mod theme;
@@ -33,11 +34,18 @@ mod window;
 
 use std::process::ExitCode;
 
+use forge_core::self_update::{FAILED_ARGUMENT, UPDATED_ARGUMENT};
+
 fn main() -> ExitCode {
     let arguments: Vec<String> = std::env::args().skip(1).collect();
     let code = match arguments.first().map(String::as_str) {
         None => app::run(None, None),
         Some("--update-result") => app::run(None, None),
+        // Hourgate updated itself (forge_core::self_update).
+        Some(argument @ (UPDATED_ARGUMENT | FAILED_ARGUMENT)) => {
+            self_update::opened_by_update(argument == UPDATED_ARGUMENT);
+            app::run(None, None)
+        }
         Some("--update-target") => update_target(&arguments[1..]),
         Some("--play") => launch::play(&arguments[1..]),
         Some("--gui-smoke") => smoke::main(&arguments[1..]),

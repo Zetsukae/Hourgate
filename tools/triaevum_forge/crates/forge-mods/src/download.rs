@@ -126,20 +126,24 @@ fn too_large(archive: &dyn CataloguedArchive) -> ForgeError {
     ))
 }
 
-fn download_once(
+/// Reads `url` into `part`, going on at the same byte when the connection
+/// breaks, and returns the bytes read and their SHA-256. More than `bytes`
+/// is the error `too_large` makes.
+#[allow(clippy::too_many_arguments)]
+fn transfer(
     url: &str,
-    data_root: &Path,
-    contract: &ArchiveContract,
-    archive: &dyn CataloguedArchive,
+    user_agent: &str,
+    part: &mut tempfile::NamedTempFile,
+    bytes: u64,
+    too_large: &dyn Fn() -> ForgeError,
     progress: &mut dyn FnMut(u64, u64),
     downloader: &dyn Downloader,
     cancel: &CancelToken,
-) -> Result<std::path::PathBuf> {
+) -> Result<(u64, String)> {
     if insecure_url(url) {
         return Err(ForgeError::invalid("Download URL is not HTTPS"));
     }
-    let mut part = part_file(data_root)?;
-    let request = HttpRequest { url, user_agent: ARCHIVE_USER_AGENT, timeout: ARCHIVE_OPEN_TIMEOUT, deadline: None };
+    let request = HttpRequest { url, user_agent, timeout: ARCHIVE_OPEN_TIMEOUT, deadline: None };
     let mut response =
         downloader.open(&request).map_err(|error| ForgeError::new(ErrorKind::PreparationFailed, error.to_string()))?;
     if insecure_url(&response.final_url) {
@@ -155,7 +159,7 @@ fn download_once(
         let read = match response.body.read(&mut buffer) {
             Err(error) if error.kind() == IoKind::Interrupted => continue,
             Ok(read) if read > 0 => read,
-            Ok(_) if done == 0 || done >= contract.bytes => break,
+            Ok(_) if done == 0 || done >= bytes => break,
             // The connection broke: go on at the same byte.
             broken => match resume_download(downloader, &request, done, &mut tries, cancel)? {
                 Some(rest) => {
@@ -172,16 +176,32 @@ fn download_once(
         if done - began >= READ_BYTES as u64 {
             tries = 0;
         }
-        if done > contract.bytes {
-            return Err(too_large(archive));
+        if done > bytes {
+            return Err(too_large());
         }
         hasher.update(&buffer[..read]);
         part.write_all(&buffer[..read]).map_err(|error| io_error("Cannot write the download", error))?;
-        progress(done, contract.bytes);
+        progress(done, bytes);
     }
     part.as_file().sync_all().map_err(|error| io_error("Cannot write the download", error))?;
     let digest: [u8; 32] = hasher.finalize().into();
-    if done != contract.bytes || hex(&digest) != contract.sha256 {
+    Ok((done, hex(&digest)))
+}
+
+fn download_once(
+    url: &str,
+    data_root: &Path,
+    contract: &ArchiveContract,
+    archive: &dyn CataloguedArchive,
+    progress: &mut dyn FnMut(u64, u64),
+    downloader: &dyn Downloader,
+    cancel: &CancelToken,
+) -> Result<std::path::PathBuf> {
+    let mut part = part_file(data_root)?;
+    let large = || too_large(archive);
+    let (done, sha256) =
+        transfer(url, ARCHIVE_USER_AGENT, &mut part, contract.bytes, &large, progress, downloader, cancel)?;
+    if done != contract.bytes || sha256 != contract.sha256 {
         return Err(ForgeError::integrity(format!(
             "the file is not the {} {} archive",
             archive.title(),
@@ -189,6 +209,36 @@ fn download_once(
         )));
     }
     keep_archive(part.into_temp_path(), data_root, contract)
+}
+
+/// Downloads a large file whose size and hash are known, going on after
+/// broken connections. `destination` appears only once the file is complete
+/// and right.
+#[allow(clippy::too_many_arguments)]
+pub fn download_large(
+    url: &str,
+    user_agent: &str,
+    destination: &Path,
+    bytes: u64,
+    sha256: &str,
+    downloader: &dyn Downloader,
+    progress: &mut dyn FnMut(u64, u64),
+    cancel: &CancelToken,
+) -> Result<()> {
+    let folder = destination.parent().unwrap_or(Path::new("."));
+    fs::create_dir_all(folder).map_err(|error| io_error(format!("Cannot create {}", folder.display()), error))?;
+    let mut part = tempfile::Builder::new()
+        .suffix(".partial")
+        .tempfile_in(folder)
+        .map_err(|error| io_error(format!("Cannot write in {}", folder.display()), error))?;
+    let large = || ForgeError::integrity("the download is larger than it should be");
+    let (done, found) = transfer(url, user_agent, &mut part, bytes, &large, progress, downloader, cancel)?;
+    if done != bytes || found != sha256 {
+        return Err(ForgeError::integrity("the download is not the file it should be"));
+    }
+    part.into_temp_path()
+        .persist(destination)
+        .map_err(|error| io_error(format!("Cannot write {}", destination.display()), error.error))
 }
 
 /// Downloads the original archive: the mod page's file first, then each

@@ -44,7 +44,8 @@ pub fn package_for(folder: &Path) -> PathBuf {
     if found.is_empty() { folder.to_path_buf() } else { found.swap_remove(index).1 }
 }
 
-fn choice_folder(folder: &Path, env: &dyn Fn(&str) -> Option<String>) -> PathBuf {
+/// Where the launcher keeps what belongs to no game.
+pub fn choice_folder(folder: &Path, env: &dyn Fn(&str) -> Option<String>) -> PathBuf {
     let data = env("XDG_DATA_HOME").map(PathBuf::from).filter(|path| path.is_absolute());
     match data {
         Some(data) if env("FLATPAK_ID").as_deref() == Some(HOURGATE_ID) => data,

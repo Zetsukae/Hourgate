@@ -147,6 +147,12 @@ pub fn begin(app: &mut ForgeApp, kind: Kind) {
     }
 }
 
+/// The open game follows the launcher, which has just updated itself. The
+/// player's HUD layout stays.
+pub fn follow_launcher(app: &mut ForgeApp) {
+    start(app, Kind::Update, HudLayout::Keep, false);
+}
+
 pub fn ask(app: &mut ForgeApp, question: Question) {
     app.maintenance.question = Some(question);
     app.maintenance.focus_pending = true;

@@ -191,6 +191,10 @@ pub struct Preparing<'a> {
     pub stage: &'a str,
     pub elapsed: Duration,
     pub progress: Option<(u64, Option<u64>)>,
+    /// It belongs to the launcher's own update.
+    pub launcher: bool,
+    /// The launcher's download, not a game's preparation.
+    pub download: bool,
 }
 
 pub struct HomeInput<'a> {
@@ -246,13 +250,17 @@ pub fn card(input: &HomeInput) -> HomeCard {
     if let Some(preparing) = &input.preparing {
         card.kind = Kind::Preparing;
         card.tone = Tone::Accent;
-        card.heading = t(Msg::PreparingHeading);
+        card.heading = t(if preparing.launcher { Msg::SelfUpdateRunning } else { Msg::PreparingHeading });
         let seconds = preparing.elapsed.as_secs();
         card.lines = vec![
             t(Msg::PreparingHint),
             preparing.stage.to_string(),
             t(Msg::PreparingElapsed { minutes: seconds / 60, seconds: seconds % 60 }),
         ];
+        if preparing.download {
+            // The hint is about the preparation of a game.
+            card.lines.remove(0);
+        }
         // A stage text that carries its counts already says them.
         // So does a download, in megabytes; its progress is in bytes.
         if let (Some((done, Some(total @ ..1_048_576))), None) =
@@ -391,6 +399,7 @@ pub fn show(app: &mut ForgeApp, ui: &mut egui::Ui, record: &mut Recorder, action
         Tone::Warning => visuals.warn_fg_color,
         Tone::Error => visuals.error_fg_color,
     };
+    crate::self_update::notice(app, ui, record, actions);
     games(app, ui, record, actions);
     // Written straight on the panel: the heading's colour carries the tone.
     let frame = egui::Frame::new().inner_margin(egui::Margin { top: 2, bottom: 6, ..Default::default() });
@@ -797,7 +806,7 @@ mod tests {
         let mut view = input(&texts, Some(&state));
         view.idle = false;
         view.preparing =
-            Some(Preparing { stage: "Extracting", elapsed: Duration::from_secs(75), progress: Some((120, Some(400))) });
+            Some(Preparing { stage: "Extracting", elapsed: Duration::from_secs(75), progress: Some((120, Some(400))), launcher: false, download: false });
         let shown = card(&view);
         assert_eq!(shown.kind, Kind::Preparing);
         assert_eq!(shown.primary, CardButton { command: Command::Cancel, enabled: true });
