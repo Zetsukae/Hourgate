@@ -385,15 +385,16 @@ impl Context<'_> {
     /// update replaces (the profile's `${runtime_dir}` is the root).
     fn validate_desktop(&self, title: &Path, runtime: &Map<String, Value>, catalog_runtime: &str) -> Result<PathBuf> {
         let present = forge_catalog::platform::installed_runtime_path(&self.package, &self.platform);
-        let installed = self.package.join(self.platform.installed_runtime());
+        let mut installed = self.package.join(self.platform.installed_runtime());
         let runtime_sha256 = if present == installed {
             catalog_runtime.to_string()
         } else if installed.is_file() {
             file_sha256(&installed)?
         } else {
             // Nothing to validate the profile with: place the verified
-            // runtime first, as the Python Forge always did.
-            layout::place_installed_runtime(&self.package, &layout::host_platform()?)?;
+            // runtime first, as the Python Forge always did. A sealed package
+            // (the Flatpak) keeps it under its packaged name.
+            installed = layout::place_installed_runtime(&self.package, &layout::host_platform()?)?;
             catalog_runtime.to_string()
         };
         let mut previous = runtime.clone();
