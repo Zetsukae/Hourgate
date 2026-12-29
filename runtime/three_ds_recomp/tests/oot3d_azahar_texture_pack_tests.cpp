@@ -909,4 +909,15 @@ TEST(AzaharTexturePackImport, RecognizesTitleFolderNames) {
     EXPECT_FALSE(ParseAzaharTitleFolderName("000400000003350G").has_value());
 }
 
+TEST(AzaharTexturePackMemory, LetsGoOfTheLongestUnusedPicturesOnly) {
+    using Oot3d::Renderer::SelectTexturePackEvictions;
+    using Entries = std::vector<Oot3d::Renderer::TexturePackMemoryEntry>;
+    const Entries entries{{1, 400, 5.0}, {2, 400, 90.0}, {3, 400, 300.0}, {4, 400, 60.0}};
+    EXPECT_TRUE(SelectTexturePackEvictions(entries, 1600, 20.0).empty()) << "everything fits";
+    EXPECT_EQ(SelectTexturePackEvictions(entries, 1200, 20.0), (std::vector<uint64_t>{3}));
+    EXPECT_EQ(SelectTexturePackEvictions(entries, 1000, 20.0), (std::vector<uint64_t>{3, 2}));
+    EXPECT_EQ(SelectTexturePackEvictions(entries, 0, 20.0), (std::vector<uint64_t>{3, 2, 4}))
+        << "a picture in use stays, whatever the limit";
+}
+
 } // namespace

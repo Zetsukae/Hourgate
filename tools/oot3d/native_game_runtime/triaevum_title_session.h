@@ -176,7 +176,7 @@ public:
   [[nodiscard]] virtual std::string_view PipelineCacheNamespace() const = 0;
   // Whether the renderer's opaque depth prepass is on by default for the
   // title (measured per title; TRIAEVUM_DEPTH_PREPASS overrides). OoT3D (no
-  // session) has it off.
+  // session) has it on.
   [[nodiscard]] virtual bool OpaqueDepthPrepass() const { return false; }
 
   [[nodiscard]] virtual bool IsGameplayHud(uint32_t sourcePc, uint32_t nativeValue) const {

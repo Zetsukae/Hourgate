@@ -28,6 +28,37 @@ Renderer3ds::NriPicaGraphicsPipelineDesc BuildPicaNriPipelineState(
     PicaShaderInstrumentationFeature requestedFeatures = PicaShaderInstrumentationFeature::None,
     bool supersetProgram = true);
 
+// Opaque depth prepass (FlushNativePicaPrepass): whether a draw's resolved state
+// may join it, and the two states it is drawn with. Setup does not prepare
+// them (they would add half to the cache): a draw goes the normal way until the
+// background has made them.
+// Only a built-in chip gains (up to 9 %): a card with its own memory shades
+// faster than it draws every object twice.
+[[nodiscard]] inline bool PicaPrepassSuits(VkPhysicalDeviceType device) noexcept {
+    return device == VK_PHYSICAL_DEVICE_TYPE_INTEGRATED_GPU;
+}
+struct PicaPrepassEligibility {
+    // Colour write masks, compare (bits 40 to 47) and bit 63; 0: ineligible.
+    uint64_t Signature = 0;
+    uint8_t Reason = 0;
+};
+[[nodiscard]] PicaPrepassEligibility ResolvePicaPrepassEligibility(
+    const Renderer3ds::NriPicaGraphicsPipelineDesc& state);
+enum class PicaPrepassVariant : uint32_t {
+    None = 0U,
+    DepthOnly = 1U,        // no colour or guide write, empty fragment stage
+    Equal = 2U,            // compare EQUAL, no depth write
+    DepthOnlyProgram = 3U, // depth-only keeping the program (discarding draws)
+};
+// The fragment program of DepthOnly is the caller's to replace.
+void ApplyPicaPrepassVariant(Renderer3ds::NriPicaGraphicsPipelineDesc& state, PicaPrepassVariant variant);
+[[nodiscard]] std::span<const uint32_t> PicaEmptyFragmentSpirv() noexcept;
+struct PicaFragmentEffects {
+    bool Discards = false;            // OpKill and its successors
+    bool WritesDepthOrImages = false; // gl_FragDepth, image writes, atomics: never in the prepass
+};
+[[nodiscard]] PicaFragmentEffects FindPicaFragmentEffects(std::span<const uint32_t> spirv) noexcept;
+
 // Developer same-frame A/B (TRIAEVUM_AB_FRAME): switches the pipeline-state
 // code consults while one variant of a draw is recorded. Each bit undoes one
 // optimization for that recording only (0 outside an A/B recording).

@@ -1,4 +1,5 @@
 #pragma once
+#include "fast/renderer/cache_file.h"
 
 #include <vulkan/vulkan.h>
 #include <array>
@@ -37,6 +38,7 @@ bool StorePipelineCacheData(const std::filesystem::path& path,
                             const VulkanPipelineCacheHeader& identity,
                             std::span<const uint8_t> data,
                             std::string* error = nullptr,
-                            uint64_t maximumBytes = kMaximumPipelineCacheBytes);
+                            uint64_t maximumBytes = kMaximumPipelineCacheBytes,
+                            const Renderer::CacheWritePace* pace = nullptr);
 
 } // namespace Fast::Renderer3ds

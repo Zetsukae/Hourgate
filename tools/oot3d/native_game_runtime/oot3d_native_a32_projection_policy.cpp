@@ -218,6 +218,7 @@ void ApplyNativeWidescreenProjectionPolicy(
     if (runtime.ObservedExitPc != nullptr)
       *runtime.ObservedExitPc = pc;
 #if defined(OOT3D_NATIVE_DIRECT_AOT_PLUGIN)
+    if (Oot3dNativeGame::Oot3dWholeAotPluginRequestExit(pc, state)) return;
     Oot3dNativeGame::Oot3dWholeAotPluginObservableExit(pc, state);
 #else
     Oot3dNativeGame::Oot3dWholeAotExitAt(pc, state);

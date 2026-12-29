@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cstdio>
 #include <exception>
+#include <system_error>
 
 #ifdef _WIN32
 #ifndef NOMINMAX
@@ -77,6 +78,30 @@ void PicaPreparationQueue::Complete(PicaPreparationTask& task) {
 }
 
 void PicaPreparationQueue::Drain() {
+    // The render thread stands still until the queue is empty, so the cores it
+    // and the game leave idle help the workers.
+    std::vector<std::thread> helpers;
+    const size_t hardware = std::thread::hardware_concurrency();
+    const size_t busy = mThreads.size() + 2U;
+    size_t waiting = 0U;
+    {
+        std::lock_guard lock(mMutex);
+        waiting = mQueue.size();
+    }
+    if (hardware > busy && waiting > mThreads.size()) {
+        try {
+            for (size_t index = std::min(hardware - busy, waiting); index != 0U; --index)
+                helpers.emplace_back([this] {
+                    LowerPicaPreparationThreadPriority();
+                    RunQueued(false);
+                });
+        } catch (const std::system_error&) {}
+    }
+    RunQueued(true);
+    for (auto& helper : helpers) helper.join();
+}
+
+void PicaPreparationQueue::RunQueued(bool untilFinished) {
     for (;;) {
         std::shared_ptr<PicaPreparationTask> task;
         {
@@ -86,6 +111,8 @@ void PicaPreparationQueue::Drain() {
                 mQueue.pop_front();
                 task->mState.store(PicaPreparationTask::State::Running, std::memory_order_release);
                 ++mRunning;
+            } else if (!untilFinished) {
+                return;
             } else {
                 mFinished.wait(lock, [this] { return mRunning == 0 || !mQueue.empty(); });
                 if (mQueue.empty()) return;

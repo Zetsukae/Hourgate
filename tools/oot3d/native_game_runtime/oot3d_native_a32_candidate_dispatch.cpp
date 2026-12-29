@@ -973,9 +973,7 @@ bool ExecuteTopScreenUiSourcePortBlock(
   }
   switch (pc) {
   case Oot3dNativeGame::kOot3dGameplayDrawEntry: {
-    // Drawing also tells the game which actors are near enough to act, so a
-    // hidden scene is still drawn now and then.
-    if (!dispatch.SceneHidden || dispatch.HiddenDraws++ % 8U == 0U) return false;
+    if (!dispatch.SceneHidden || !Oot3dNativeGame::Play::LeavesOutHiddenDrawing(dispatch.HiddenDraws)) return false;
     nextPc = state.r[14];
     break;
   }

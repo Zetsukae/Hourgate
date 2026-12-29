@@ -7,6 +7,11 @@
 
 namespace Oot3dNativeGame::Play {
 
+bool LeavesOutHiddenDrawing(std::uint32_t &drawings) noexcept {
+  constexpr std::uint32_t kOneOf = 8U;
+  return drawings++ % kOneOf != 0U;
+}
+
 void CinematicSkip::Stop() noexcept {
   mAsking = mSkipping = false;
   mRefreshes = mInPlay = mStill = mText = mStands = 0U;

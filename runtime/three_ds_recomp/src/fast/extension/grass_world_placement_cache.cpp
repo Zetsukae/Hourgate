@@ -9,6 +9,7 @@
 #include <cstdlib>
 #include <limits>
 #include <numeric>
+#include <span>
 #include <unordered_map>
 #include <stdexcept>
 #include <utility>
@@ -113,10 +114,15 @@ void BuildVisibilityIndex(GrassWorldPlacement& placement) {
     auto& nodes = placement.VisibilityNodes;
     order.resize(placement.Clusters.size());
     std::iota(order.begin(), order.end(), 0U);
-    nodes.reserve(order.size() / 4U + 1U);
-    const auto build = [&](auto&& self, uint32_t first, uint32_t count) -> void {
-        const uint32_t nodeIndex = static_cast<uint32_t>(nodes.size());
-        nodes.emplace_back();
+    // How many nodes a range needs depends on its size alone, so both halves
+    // of a split know where theirs go and can be built at the same time.
+    const auto nodesFor = [](auto&& self, uint32_t count) -> uint32_t {
+        if (count <= 16U) return 1U;
+        const uint32_t left = self(self, count / 2U);
+        return 1U + left + (count % 2U == 0U ? left : self(self, count - count / 2U));
+    };
+    if (!order.empty()) nodes.resize(nodesFor(nodesFor, static_cast<uint32_t>(order.size())));
+    const auto build = [&](auto&& self, uint32_t nodeIndex, uint32_t first, uint32_t count) -> void {
         std::array<float, 3> minimum;
         std::array<float, 3> maximum;
         minimum.fill(std::numeric_limits<float>::max());
@@ -154,43 +160,88 @@ void BuildVisibilityIndex(GrassWorldPlacement& placement) {
                     const float y = placement.Clusters[b].Center[splitAxis];
                     return x == y ? a < b : x < y;
                 });
-            self(self, first, leftCount);
-            self(self, first + leftCount, count - leftCount);
+            const uint32_t left = nodeIndex + 1U;
+            const uint32_t right = left + nodesFor(nodesFor, leftCount);
+            const auto half = [&](size_t index) {
+                if (index == 0U) self(self, left, first, leftCount);
+                else self(self, right, first + leftCount, count - leftCount);
+            };
+            if (count >= 16384U) {
+                RunGrassParallelWork(2U, half);
+            } else {
+                half(0U);
+                half(1U);
+            }
         }
-        nodes[nodeIndex].Escape = static_cast<uint32_t>(nodes.size());
+        nodes[nodeIndex].Escape = nodeIndex + nodesFor(nodesFor, count);
     };
-    if (!order.empty()) build(build, 0U, static_cast<uint32_t>(order.size()));
+    if (!order.empty()) build(build, 0U, 0U, static_cast<uint32_t>(order.size()));
 }
 
 // A colour texel is reusable across repetitions; a shadow receiver is not.
 // Key each sample by its source triangle and unwrapped UV point, within this
 // immutable world placement. UV seams/overlapping islands never alias.
+// The first use of a key, in blade order, decides its index. Blades are walked
+// in parallel by chunks; each numbers its own keys, and the chunks' numbers are
+// then merged in blade order, which gives the indices one walk would.
+template <typename Key> class FirstUseIndex {
+    std::vector<uint32_t> Slots = std::vector<uint32_t>(1024U);
+
+    static size_t Hash(uint64_t value) noexcept {
+        value = (value ^ (value >> 32U)) * 0x9e3779b97f4a7c15ULL;
+        return static_cast<size_t>(value ^ (value >> 29U));
+    }
+    static size_t HashOf(uint64_t key) noexcept { return Hash(key); }
+    template <typename Other> static size_t HashOf(const Other& key) noexcept {
+        return Hash(key.TriangleId ^ (key.Uv * 0xff51afd7ed558ccdULL));
+    }
+
+  public:
+    std::vector<Key> Keys;
+
+    std::pair<uint32_t, bool> Insert(const Key& key) {
+        if ((Keys.size() + 1U) * 2U > Slots.size()) {
+            std::vector<uint32_t> larger(Slots.size() * 4U);
+            for (size_t index = 0; index < Keys.size(); ++index) {
+                size_t slot = HashOf(Keys[index]) & (larger.size() - 1U);
+                while (larger[slot] != 0U) slot = (slot + 1U) & (larger.size() - 1U);
+                larger[slot] = static_cast<uint32_t>(index + 1U);
+            }
+            Slots.swap(larger);
+        }
+        size_t slot = HashOf(key) & (Slots.size() - 1U);
+        for (; Slots[slot] != 0U; slot = (slot + 1U) & (Slots.size() - 1U))
+            if (Keys[Slots[slot] - 1U] == key) return {Slots[slot] - 1U, false};
+        if (Keys.size() >= std::numeric_limits<uint32_t>::max() - 1U)
+            throw std::runtime_error("grass shadow grid exceeds uint32 addressing");
+        Keys.push_back(key);
+        Slots[slot] = static_cast<uint32_t>(Keys.size());
+        return {Slots[slot] - 1U, true};
+    }
+};
+
 class ShadowGridBuilder {
     struct Triangle {
         std::array<std::array<float, 3>, 3> Position{};
         std::array<std::array<float, 2>, 3> Uv{};
         std::array<float, 3> Normal{};
         double Determinant = 0.0;
-        uint32_t SurfaceIndex = 0;
     };
     struct Key {
         uint64_t TriangleId = 0;
         uint64_t Uv = 0;
         bool operator==(const Key&) const = default;
     };
-    struct Hash {
-        size_t operator()(const Key& key) const noexcept {
-            uint64_t hash = kFnvOffset;
-            HashValue(hash, key.TriangleId);
-            HashValue(hash, key.Uv);
-            return static_cast<size_t>(hash);
-        }
+    // One chunk of blades: its triangles and grid points by first use.
+    struct Chunk {
+        FirstUseIndex<uint64_t> TriangleIds;
+        std::vector<Triangle> Triangles;
+        FirstUseIndex<Key> Samples;
+        std::vector<uint32_t> SampleTriangles;
+        std::vector<uint32_t> GlobalTriangles;
+        std::vector<uint32_t> GlobalSamples;
     };
     const GrassWorldPlacementRequest& Request;
-    std::vector<GrassShadowGridPoint>& Points;
-    std::vector<GrassShadowSurface>& Surfaces;
-    std::unordered_map<uint64_t, Triangle> Triangles;
-    std::unordered_map<Key, uint32_t, Hash> Samples;
 
     static std::array<double, 3> Weights(const Triangle& triangle, const std::array<float, 2>& uv) {
         const auto& p = triangle.Uv;
@@ -221,60 +272,102 @@ class ShadowGridBuilder {
         return result;
     }
 
-  public:
-    ShadowGridBuilder(const GrassWorldPlacementRequest& request, std::vector<GrassShadowGridPoint>& points,
-                      std::vector<GrassShadowSurface>& surfaces)
-        : Request(request), Points(points), Surfaces(surfaces) {}
+    Triangle Describe(const GrassAnchor& anchor) const {
+        Triangle triangle;
+        const std::array<uint32_t, 3> indices{
+            anchor.SurfaceReference[0] & 65535U, anchor.SurfaceReference[0] >> 16U,
+            anchor.SurfaceReference[1] & 65535U};
+        for (size_t i = 0; i < 3; ++i) {
+            if (indices[i] >= Request.SourceVertices.size())
+                throw std::runtime_error("grass shadow grid source triangle is unavailable");
+            const auto& vertex = Request.SourceVertices[indices[i]];
+            triangle.Position[i] = TransformPoint(Request, vertex.Position);
+            triangle.Uv[i] = vertex.Uv;
+        }
+        const auto& uv = triangle.Uv;
+        triangle.Determinant = (double(uv[1][0]) - uv[0][0]) * (double(uv[2][1]) - uv[0][1]) -
+            (double(uv[1][1]) - uv[0][1]) * (double(uv[2][0]) - uv[0][0]);
+        std::array<float, 3> a{}, b{};
+        for (size_t axis = 0; axis < 3; ++axis) {
+            a[axis] = triangle.Position[1][axis] - triangle.Position[0][axis];
+            b[axis] = triangle.Position[2][axis] - triangle.Position[0][axis];
+        }
+        triangle.Normal = Normalize({a[1]*b[2]-a[2]*b[1], a[2]*b[0]-a[0]*b[2], a[0]*b[1]-a[1]*b[0]});
+        return triangle;
+    }
 
-    GrassShadowGridReference Resolve(const GrassAnchor& anchor, const GrassTextureGridSample& sample) {
+    GrassShadowGridReference Resolve(Chunk& chunk, const GrassAnchor& anchor,
+                                     const GrassTextureGridSample& sample) const {
         if (!sample.Valid) throw std::runtime_error("grass shadow grid requires finite texture coordinates");
         const uint64_t triangleId = uint64_t(anchor.SurfaceReference[0]) |
             (uint64_t(anchor.SurfaceReference[1] & 65535U) << 32U);
-        auto [entry, inserted] = Triangles.try_emplace(triangleId);
-        auto& triangle = entry->second;
-        if (inserted) {
-            const std::array<uint32_t, 3> indices{
-                anchor.SurfaceReference[0] & 65535U, anchor.SurfaceReference[0] >> 16U,
-                anchor.SurfaceReference[1] & 65535U};
-            for (size_t i = 0; i < 3; ++i) {
-                if (indices[i] >= Request.SourceVertices.size())
-                    throw std::runtime_error("grass shadow grid source triangle is unavailable");
-                const auto& vertex = Request.SourceVertices[indices[i]];
-                triangle.Position[i] = TransformPoint(Request, vertex.Position);
-                triangle.Uv[i] = vertex.Uv;
-            }
-            const auto& uv = triangle.Uv;
-            triangle.Determinant = (double(uv[1][0]) - uv[0][0]) * (double(uv[2][1]) - uv[0][1]) -
-                (double(uv[1][1]) - uv[0][1]) * (double(uv[2][0]) - uv[0][0]);
-            std::array<float, 3> a{}, b{};
-            for (size_t axis = 0; axis < 3; ++axis) {
-                a[axis] = triangle.Position[1][axis] - triangle.Position[0][axis];
-                b[axis] = triangle.Position[2][axis] - triangle.Position[0][axis];
-            }
-            triangle.Normal = Normalize({a[1]*b[2]-a[2]*b[1], a[2]*b[0]-a[0]*b[2], a[0]*b[1]-a[1]*b[0]});
-            if (Surfaces.size() >= std::numeric_limits<uint32_t>::max())
-                throw std::runtime_error("grass shadow surfaces exceed uint32 addressing");
-            triangle.SurfaceIndex = static_cast<uint32_t>(Surfaces.size());
-            GrassShadowSurface surface;
-            for (size_t vertex = 0; vertex < 3; ++vertex)
-                std::copy(triangle.Position[vertex].begin(), triangle.Position[vertex].end(),
-                          surface.Position[vertex].begin());
-            std::copy(triangle.Normal.begin(), triangle.Normal.end(), surface.Normal.begin());
-            Surfaces.push_back(surface);
-        }
+        const auto [triangleIndex, inserted] = chunk.TriangleIds.Insert(triangleId);
+        if (inserted) chunk.Triangles.push_back(Describe(anchor));
+        const auto& triangle = chunk.Triangles[triangleIndex];
         std::array<uint32_t, 2> indices{};
         for (size_t i = 0; i < 2; ++i) {
             auto uv = UnwrapGrassTextureGridPoint(sample.Points[i], anchor.Uv, Request.ColorWrapS, Request.ColorWrapT);
             // A collapsed UV triangle has no spatial texture gradient. Its
             // single receiver is the actual geometric centroid, not a root.
             if (std::abs(triangle.Determinant) <= 1.0e-12) uv = {};
-            const Key key{triangleId, uint64_t(std::bit_cast<uint32_t>(uv[0])) |
-                (uint64_t(std::bit_cast<uint32_t>(uv[1])) << 32U)};
-            auto [point, created] = Samples.try_emplace(key, static_cast<uint32_t>(Points.size()));
-            if (created) {
-                if (Points.size() >= std::numeric_limits<uint32_t>::max())
-                    throw std::runtime_error("grass shadow grid exceeds uint32 addressing");
-                const auto weights = Weights(triangle, uv);
+            const auto [point, created] = chunk.Samples.Insert(
+                {triangleId, uint64_t(std::bit_cast<uint32_t>(uv[0])) |
+                                 (uint64_t(std::bit_cast<uint32_t>(uv[1])) << 32U)});
+            if (created) chunk.SampleTriangles.push_back(triangleIndex);
+            indices[i] = point;
+        }
+        return {indices[0], indices[1], sample.Weight};
+    }
+
+  public:
+    explicit ShadowGridBuilder(const GrassWorldPlacementRequest& request) : Request(request) {}
+
+    void Build(std::span<const GrassTextureGridSample> samples, size_t workers, GrassWorldPlacement& result) const {
+        const size_t count = Request.Anchors.size();
+        const auto begin = [&](size_t worker) { return count * worker / workers; };
+        result.ShadowReferences.resize(count);
+        std::vector<Chunk> chunks(workers);
+        RunGrassParallelWork(workers, [&](size_t worker) {
+            Chunk chunk;
+            for (size_t index = begin(worker); index < begin(worker + 1U); ++index)
+                result.ShadowReferences[index] = Resolve(chunk, Request.Anchors[index], samples[index]);
+            chunks[worker] = std::move(chunk);
+        });
+        struct Point { Key Id; uint32_t Surface; };
+        std::vector<const Triangle*> triangles;
+        std::vector<Point> points;
+        FirstUseIndex<uint64_t> triangleIds;
+        FirstUseIndex<Key> sampleIds;
+        for (auto& chunk : chunks) {
+            chunk.GlobalTriangles.resize(chunk.Triangles.size());
+            for (size_t index = 0; index < chunk.Triangles.size(); ++index) {
+                const auto [global, created] = triangleIds.Insert(chunk.TriangleIds.Keys[index]);
+                if (created) triangles.push_back(&chunk.Triangles[index]);
+                chunk.GlobalTriangles[index] = global;
+            }
+            chunk.GlobalSamples.resize(chunk.Samples.Keys.size());
+            for (size_t index = 0; index < chunk.Samples.Keys.size(); ++index) {
+                const auto [global, created] = sampleIds.Insert(chunk.Samples.Keys[index]);
+                if (created)
+                    points.push_back({chunk.Samples.Keys[index], chunk.GlobalTriangles[chunk.SampleTriangles[index]]});
+                chunk.GlobalSamples[index] = global;
+            }
+        }
+        for (const auto* triangle : triangles) {
+            GrassShadowSurface surface;
+            for (size_t vertex = 0; vertex < 3; ++vertex)
+                std::copy(triangle->Position[vertex].begin(), triangle->Position[vertex].end(),
+                          surface.Position[vertex].begin());
+            std::copy(triangle->Normal.begin(), triangle->Normal.end(), surface.Normal.begin());
+            result.ShadowSurfaces.push_back(surface);
+        }
+        result.ShadowPoints.resize(points.size());
+        RunGrassParallelWork(workers, [&](size_t worker) {
+            for (size_t index = points.size() * worker / workers; index < points.size() * (worker + 1U) / workers;
+                 ++index) {
+                const auto& triangle = *triangles[points[index].Surface];
+                const auto weights = Weights(triangle, {std::bit_cast<float>(static_cast<uint32_t>(points[index].Id.Uv)),
+                    std::bit_cast<float>(static_cast<uint32_t>(points[index].Id.Uv >> 32U))});
                 GrassShadowGridPoint value;
                 for (size_t axis = 0; axis < 3; ++axis) {
                     value.Position[axis] = static_cast<float>(
@@ -284,12 +377,16 @@ class ShadowGridBuilder {
                     value.Normal[axis] = triangle.Normal[axis];
                 }
                 value.Position[3] = 1.0F;
-                value.Normal[3] = std::bit_cast<float>(triangle.SurfaceIndex);
-                Points.push_back(value);
+                value.Normal[3] = std::bit_cast<float>(points[index].Surface);
+                result.ShadowPoints[index] = value;
             }
-            indices[i] = point->second;
-        }
-        return {indices[0], indices[1], sample.Weight};
+            const auto& global = chunks[worker].GlobalSamples;
+            for (size_t index = begin(worker); index < begin(worker + 1U); ++index) {
+                auto& reference = result.ShadowReferences[index];
+                reference.First = global[reference.First];
+                reference.Second = global[reference.Second];
+            }
+        });
     }
 };
 
@@ -303,11 +400,9 @@ GrassWorldPlacement BuildPlacement(const GrassWorldPlacementRequest& request, ui
     result.LastUsedFrame = request.FrameId;
     result.Anchors.resize(request.Anchors.size());
     result.CullingAnchors.resize(request.Anchors.size());
-    ShadowGridBuilder shadowGrid(request, result.ShadowPoints, result.ShadowSurfaces);
-    if (request.ShadowGrid) result.ShadowReferences.resize(request.Anchors.size());
-    // Each anchor is independent except for the shadow grid, which appends
-    // shared points in anchor order: it runs afterwards, in that order.
-    std::vector<GrassTextureGridSample> samples(request.ShadowGrid ? request.Anchors.size() : 0U);
+    // Each anchor is independent except for the shadow grid, whose shared
+    // points are numbered in anchor order: it runs afterwards.
+    GrassBulkVector<GrassTextureGridSample> samples(request.ShadowGrid ? request.Anchors.size() : 0U);
     const size_t workers = GrassParallelWorkerCount(request.Anchors.size());
     RunGrassParallelWork(workers, [&](size_t worker) {
         const size_t first = request.Anchors.size() * worker / workers;
@@ -322,7 +417,7 @@ GrassWorldPlacement BuildPlacement(const GrassWorldPlacementRequest& request, ui
             for (size_t axis = 0U; axis < 3U; ++axis) {
                 base[axis] += normal[axis] * request.NormalOffset;
             }
-            auto& destination = result.Anchors[index];
+            GrassWorldAnchor destination;
             destination.BaseHeight = { base[0], base[1], base[2], source.BladeHeight * request.HeightScale };
             destination.HalfWidthPhase = { source.BladeWidth * 0.5F, source.Phase };
             destination.PackedWidthAxis = PackGrassDirection(source.WidthAxis);
@@ -337,16 +432,14 @@ GrassWorldPlacement BuildPlacement(const GrassWorldPlacementRequest& request, ui
                 destination.SurfaceColor = request.ColorSource.SamplePacked(
                     source.Uv[0], source.Uv[1], request.ColorWrapS, request.ColorWrapT);
             }
+            result.Anchors[index] = destination;
             result.CullingAnchors[index] = {
                 { destination.BaseHeight[0], destination.BaseHeight[1], destination.BaseHeight[2] },
                 GrassStableVisibilityValue(source.StableId),
             };
         }
     });
-    if (request.ShadowGrid) {
-        for (size_t index = 0U; index < request.Anchors.size(); ++index)
-            result.ShadowReferences[index] = shadowGrid.Resolve(request.Anchors[index], samples[index]);
-    }
+    if (request.ShadowGrid) ShadowGridBuilder(request).Build(samples, workers, result);
 
     const float modelScale = MaximumModelScale(request);
     result.Clusters.reserve(request.Clusters.size());

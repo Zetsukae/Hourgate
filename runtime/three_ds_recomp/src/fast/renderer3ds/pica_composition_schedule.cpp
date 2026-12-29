@@ -185,6 +185,24 @@ bool PicaCompositionSchedule::Compile(
                             atTargetEnd});
     };
 
+    // The end of the first unbroken run of opaque world draws, where
+    // geometry standing on them (grass) is inserted.
+    const auto publishGeometryPrefix = [this](const CompositionTarget& target,
+                                              const std::vector<size_t>& targetDraws,
+                                              size_t firstOpaque) {
+        size_t prefixEnd = firstOpaque + 1U;
+        while (prefixEnd < targetDraws.size() &&
+               mDraws[targetDraws[prefixEnd]].Composition.Layer ==
+                   CompositionLayer::OpaqueWorld) {
+            ++prefixEnd;
+        }
+        const bool prefixAtEnd = prefixEnd == targetDraws.size();
+        const size_t prefixEndIndex = prefixAtEnd ? mDraws.size() : targetDraws[prefixEnd];
+        mPublishedGeometryAnchors.push_back({
+            CompositionStage::BeforeTransparent, target, prefixEndIndex,
+            prefixAtEnd ? 0U : mDraws[prefixEndIndex].SubmissionId, prefixAtEnd});
+    };
+
     for (auto& target : mTargets) {
         std::vector<size_t> targetDraws;
         targetDraws.reserve(target.DrawCount);
@@ -197,6 +215,14 @@ bool PicaCompositionSchedule::Compile(
         if (target.UnknownDrawCount != 0U) {
             target.WorldStageIssue =
                 PicaCompositionScheduleIssue::UnknownLayer;
+            // An unproven layer withholds every stage that reads the finished
+            // scene. It says nothing about the opaque draws before it, so what
+            // stands on them does not vanish with it.
+            const auto opaque = std::find_if(targetDraws.begin(), targetDraws.end(), [this](size_t index) {
+                return mDraws[index].Composition.Layer == CompositionLayer::OpaqueWorld && !OverlayDraw(mDraws[index]);
+            });
+            if (opaque != targetDraws.end())
+                publishGeometryPrefix(target.Target, targetDraws, static_cast<size_t>(opaque - targetDraws.begin()));
             continue;
         }
 
@@ -246,17 +272,7 @@ bool PicaCompositionSchedule::Compile(
             addAnchor(CompositionStage::SceneResolved, target.Target, boundary, atTargetEnd);
             addAnchor(CompositionStage::BeforeUi, target.Target, boundary, atTargetEnd);
         }
-        size_t prefixEnd = firstOpaquePosition + 1U;
-        while (prefixEnd < targetDraws.size() &&
-               mDraws[targetDraws[prefixEnd]].Composition.Layer ==
-                   CompositionLayer::OpaqueWorld) {
-            ++prefixEnd;
-        }
-        const bool prefixAtEnd = prefixEnd == targetDraws.size();
-        const size_t prefixEndIndex = prefixAtEnd ? mDraws.size() : targetDraws[prefixEnd];
-        mPublishedGeometryAnchors.push_back({
-            CompositionStage::BeforeTransparent, target.Target, prefixEndIndex,
-            prefixAtEnd ? 0U : mDraws[prefixEndIndex].SubmissionId, prefixAtEnd});
+        publishGeometryPrefix(target.Target, targetDraws, firstOpaquePosition);
         bool contiguousOpaque = true;
         for (size_t position = firstOpaquePosition;
              position <= lastOpaquePosition; ++position) {

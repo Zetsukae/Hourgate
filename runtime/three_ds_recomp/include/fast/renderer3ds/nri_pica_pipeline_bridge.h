@@ -35,6 +35,7 @@ struct PicaDevicePipelineRecord {
     // identifies the colour write masks and the compare. 0: ineligible.
     uint64_t PrepassSignature = 0;
     uint8_t PrepassIneligible = 0; // reason when PrepassSignature is 0
+    bool PrepassRequested = false; // its two prepass variants were asked for
     // The native-memory program of the draws that use this one (SubmitPicaDraw).
     bool MemoryTwinSettled = false;
     uint64_t MemoryTwinFrame = 0; // the next frame that may ask for it

@@ -1198,6 +1198,13 @@ bool Oot3dNativePicaSubmissionQueue::SubmitDisplayTransfer(
     if (!mDeferGpuBackedDisplayTransfers || !inputPhysical.has_value() ||
         (!mKnownColorRenderTargets.contains(*inputPhysical) &&
          !(transfer.TextureCopyBytes != 0U && mInvalidatedColorRenderTargets.contains(*inputPhysical)))) {
+        // The game's pictures lie in video memory. Of one nobody sees, the
+        // guest holds only stale bytes, and copying them out takes longer than
+        // the refresh that made it.
+        constexpr uint32_t kVideoMemory = 0x18000000U, kVideoMemoryEnd = 0x18600000U;
+        if (mPicturesUnseen && cpuCopySuppressed != nullptr && transfer.TextureCopyBytes == 0U &&
+            inputPhysical.has_value() && *inputPhysical >= kVideoMemory && *inputPhysical < kVideoMemoryEnd)
+            *cpuCopySuppressed = true;
         return true;
     }
     const auto outputPhysical =

@@ -39,7 +39,7 @@ public:
   void HideScene(bool hidden) override { mHidden = hidden; }
   // Drawing also tells the game which actors are near enough to act, so a
   // hidden scene is still drawn now and then.
-  [[nodiscard]] bool LeavesOutDrawing() { return mHidden && mHiddenDrawings++ % 8U != 0U; }
+  [[nodiscard]] bool LeavesOutDrawing() { return mHidden && Play::LeavesOutHiddenDrawing(mHiddenDrawings); }
   void Advance(float seconds) override { mUi.Advance(seconds, mState); }
   [[nodiscard]] bool Paused() const override { return mUi.Drawn() == Play::Screen::Pause; }
   [[nodiscard]] std::optional<std::uint8_t> DescribedItem() const override { return mUi.DescribedItem(mState); }

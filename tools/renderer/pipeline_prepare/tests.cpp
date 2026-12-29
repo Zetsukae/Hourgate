@@ -192,6 +192,39 @@ int main() {
                                                 VK_SAMPLE_COUNT_1_BIT, VK_FORMAT_D32_SFLOAT, false, true);
         Check(!state.DepthWrite && !state.DepthTest && state.Colors[0].colorWriteMask == 0);
         Check(state.Colors[3].colorWriteMask == VK_COLOR_COMPONENT_A_BIT);
+        {
+            // The depth prepass: who may join it and the states it draws with.
+            using Variant = Fast::Extension::PicaPrepassVariant;
+            const auto reason = [](const auto& desc) { return Fast::Extension::ResolvePicaPrepassEligibility(desc).Reason; };
+            auto opaque = Fast::Extension::BuildPicaNriPipelineState(draw, {}, {}, VK_SAMPLE_COUNT_1_BIT, VK_FORMAT_D32_SFLOAT);
+            Check(Fast::Extension::ResolvePicaPrepassEligibility(opaque).Signature != 0U && reason(opaque) == 0U);
+            auto other = opaque;
+            other.CullMode = VK_CULL_MODE_NONE;
+            Check(reason(other) == 12U);
+            other = opaque;
+            other.Colors[0].blendEnable = VK_TRUE;
+            other.Colors[0].dstColorBlendFactor = VK_BLEND_FACTOR_ONE;
+            Check(reason(other) == 6U);
+            other = opaque;
+            other.StencilTest = true;
+            Check(reason(other) == 5U);
+            other = opaque;
+            Fast::Extension::ApplyPicaPrepassVariant(other, Variant::DepthOnly);
+            Check(other.DepthWrite && other.DepthCompare == VK_COMPARE_OP_LESS && other.Colors[0].colorWriteMask == 0U);
+            other = opaque;
+            Fast::Extension::ApplyPicaPrepassVariant(other, Variant::Equal);
+            Check(!other.DepthWrite && other.DepthCompare == VK_COMPARE_OP_EQUAL && other.Colors[0].colorWriteMask == 15U);
+            Check(Fast::Extension::PicaPrepassSuits(VK_PHYSICAL_DEVICE_TYPE_INTEGRATED_GPU) &&
+                  !Fast::Extension::PicaPrepassSuits(VK_PHYSICAL_DEVICE_TYPE_DISCRETE_GPU));
+            const auto empty = Fast::Extension::PicaEmptyFragmentSpirv();
+            std::vector<uint32_t> program(empty.begin(), empty.end());
+            Check(!Fast::Extension::FindPicaFragmentEffects(program).Discards &&
+                  !Fast::Extension::FindPicaFragmentEffects(program).WritesDepthOrImages);
+            program.push_back(0x000100FCU); // OpKill
+            program.insert(program.end(), {0x00030010U, 1U, 12U}); // DepthReplacing
+            Check(Fast::Extension::FindPicaFragmentEffects(program).Discards &&
+                  Fast::Extension::FindPicaFragmentEffects(program).WritesDepthOrImages);
+        }
         // Exercise the same manifest-to-NRI lowering used by Forge, not only
         // the live raster-state factory. Synthetic modules never reach a GPU.
         Fast::Extension::PicaGraphicsPipelineManifestEntry recipe;

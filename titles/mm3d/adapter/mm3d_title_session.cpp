@@ -152,6 +152,7 @@ public:
   std::span<const unsigned char> BuiltInFragmentProgramPack() const override { return Mm3dBuiltInFragmentPack(); }
   // MM3D's own pipeline cache files, apart from OoT3D's.
   std::string_view PipelineCacheNamespace() const override { return kMm3dPipelineCacheNamespace; }
+  bool OpaqueDepthPrepass() const override { return true; }
 
   bool IsGameplayHud(uint32_t sourcePc, uint32_t nativeValue) const override {
     return IsMm3dGameplayHud(sourcePc, nativeValue);

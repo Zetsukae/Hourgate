@@ -50,8 +50,9 @@ class InteractiveGrassPass final {
                  const NriDirectionalShadowHistorySnapshot& shadowHistory,
                  const std::array<float, 2>& jitterPixels = {}, bool temporalJitter = false,
                  bool temporalMotion = false, Fast::Oot3dVulkanGpuProfiler* profiler = nullptr);
-    bool DrawPrepared(VkCommandBuffer commandBuffer, uint32_t width,
-                      uint32_t height,
+    // viewport: the one the grass's own ground was drawn with. A target can be
+    // larger than its picture (Majora's 256-line scene holds a 240-line one).
+    bool DrawPrepared(VkCommandBuffer commandBuffer, const VkViewport& viewport,
                       const EffectGeometryProviderPlan& providerPlan,
                       const PicaAttachmentRequirements& attachments);
     void SetCacheDirectory(std::filesystem::path directory);
@@ -68,7 +69,7 @@ class InteractiveGrassPass final {
     [[nodiscard]] const std::string& UnavailableReason() const;
 
   private:
-    void DrawPreparedCards(VkCommandBuffer commandBuffer, uint32_t width, uint32_t height,
+    void DrawPreparedCards(VkCommandBuffer commandBuffer, const VkViewport& viewport,
                            const PicaAttachmentRequirements& attachments);
     struct Impl;
     std::unique_ptr<Impl> mImpl;

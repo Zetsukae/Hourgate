@@ -13,6 +13,7 @@
 #include <bit>
 #include <cctype>
 #include <charconv>
+#include <chrono>
 #include <cmath>
 #include <condition_variable>
 #include <cstdio>
@@ -29,6 +30,14 @@
 #include <thread>
 #include <unordered_map>
 #include <unordered_set>
+#if defined(_WIN32)
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h>
+#elif defined(__unix__) || defined(__APPLE__)
+#include <unistd.h>
+#endif
 
 namespace Oot3d::Renderer {
 namespace {
@@ -463,6 +472,24 @@ std::unordered_map<uint64_t, IndexedTexture> IndexTexturePack(const std::filesys
     return index;
 }
 
+// A quarter of the PC's memory, from 1 to 6 GiB.
+// TRIAEVUM_TEXTURE_PACK_MEMORY_MIB=<n> sets it, as a smaller PC would.
+uint64_t TexturePackMemoryLimit() {
+    if (const char* value = std::getenv("TRIAEVUM_TEXTURE_PACK_MEMORY_MIB"))
+        if (const uint64_t mib = std::strtoull(value, nullptr, 10)) return mib << 20U;
+    uint64_t physical = 0U;
+#if defined(_WIN32)
+    MEMORYSTATUSEX status{};
+    status.dwLength = sizeof(status);
+    if (GlobalMemoryStatusEx(&status)) physical = status.ullTotalPhys;
+#elif defined(__unix__) || defined(__APPLE__)
+    const long pages = sysconf(_SC_PHYS_PAGES), size = sysconf(_SC_PAGESIZE);
+    if (pages > 0 && size > 0) physical = static_cast<uint64_t>(pages) * static_cast<uint64_t>(size);
+#endif
+    constexpr uint64_t kGiB = 1ULL << 30U;
+    return std::clamp<uint64_t>(physical / 4U, kGiB, 6U * kGiB);
+}
+
 std::shared_ptr<const AzaharTextureReplacement> DecodeReplacement(
     const IndexedTexture& indexed, uint64_t hash, uint64_t generation) {
     const auto input = ReadBinaryFile(indexed.Path);
@@ -545,6 +572,22 @@ struct LoadJob {
 };
 
 } // namespace
+
+std::vector<uint64_t> SelectTexturePackEvictions(std::vector<TexturePackMemoryEntry> entries, uint64_t limit,
+                                                 double minimumIdleSeconds) {
+    uint64_t total = 0U;
+    for (const auto& entry : entries) total += entry.Bytes;
+    std::sort(entries.begin(), entries.end(), [](const auto& a, const auto& b) {
+        return a.IdleSeconds != b.IdleSeconds ? a.IdleSeconds > b.IdleSeconds : a.NativeHash < b.NativeHash;
+    });
+    std::vector<uint64_t> evicted;
+    for (const auto& entry : entries) {
+        if (total <= limit || entry.IdleSeconds < minimumIdleSeconds) break;
+        evicted.push_back(entry.NativeHash);
+        total -= entry.Bytes;
+    }
+    return evicted;
+}
 
 std::vector<uint8_t> BuildAzaharReplacementMipChain(
     std::span<const uint8_t> rgba8, uint32_t width, uint32_t height, uint32_t& levels) {
@@ -858,25 +901,18 @@ class AzaharTexturePackRuntime::Impl {
             if (QueueMapRedrawLocked(request, hash)) return PollMapLocked(hash);
             return {AzaharTextureResolveState::Missing, hash, nullptr, true, mPack.UseNewHash};
         }
-        const auto cached = mReplacementCache.find(hash);
-        if ((cached == mReplacementCache.end() || cached->second->Generation != mGeneration) &&
-            !mFailedLoadHashes.contains(hash) && !mPendingLoadGenerations.contains(hash)) {
-            mPendingLoadGenerations.emplace(hash, mGeneration);
-            LoadJob job;
-            job.Hash = hash;
-            job.Generation = mGeneration;
-            job.Texture = indexed->second;
-            mLoadJobs.push_back(std::move(job));
-            ++mPendingLoads;
-            mWorkAvailable.notify_one();
-        }
+        QueueLoadLocked(hash, indexed->second);
         return PollLocked(hash);
     }
 
-    AzaharTextureResolveResult PollQueued(uint64_t hash) const {
+    AzaharTextureResolveResult PollQueued(uint64_t hash) {
         std::scoped_lock lock(mMutex);
-        if (!mIndex.contains(hash) && (mRedrawnMaps.contains(hash) || mPendingMaps.contains(hash)))
+        const auto indexed = mIndex.find(hash);
+        if (indexed == mIndex.end() && (mRedrawnMaps.contains(hash) || mPendingMaps.contains(hash)))
             return PollMapLocked(hash);
+        // A picture let go of while its place was left loads again.
+        if (indexed != mIndex.end() && mConfigured && mIndexReady && LoadsTexturesLocked())
+            QueueLoadLocked(hash, indexed->second);
         return PollLocked(hash);
     }
 
@@ -1061,10 +1097,49 @@ class AzaharTexturePackRuntime::Impl {
         --mPendingLoads;
         mIdle.notify_all();
     }
+    void QueueLoadLocked(uint64_t hash, const IndexedTexture& texture) {
+        const auto cached = mReplacementCache.find(hash);
+        if ((cached != mReplacementCache.end() && cached->second->Generation == mGeneration) ||
+            mFailedLoadHashes.contains(hash) || mPendingLoadGenerations.contains(hash))
+            return;
+        mPendingLoadGenerations.emplace(hash, mGeneration);
+        LoadJob job;
+        job.Hash = hash;
+        job.Generation = mGeneration;
+        job.Texture = texture;
+        mLoadJobs.push_back(std::move(job));
+        ++mPendingLoads;
+        mWorkAvailable.notify_one();
+    }
+    // The decoded pictures stay within a share of the PC's memory.
+    void LimitMemoryLocked() {
+        static const uint64_t limit = TexturePackMemoryLimit();
+        const auto now = std::chrono::steady_clock::now();
+        std::vector<TexturePackMemoryEntry> entries;
+        entries.reserve(mReplacementCache.size());
+        uint64_t total = 0U;
+        for (const auto& [hash, picture] : mReplacementCache) {
+            // A material keeps its own reference: letting go frees nothing.
+            if (picture.use_count() > 1) continue;
+            const uint64_t bytes = (picture->Rgba8 ? picture->Rgba8->size() : 0U) +
+                                   (picture->MipsRgba8 ? picture->MipsRgba8->size() : 0U);
+            const auto used = mLastUse.try_emplace(hash, now).first->second;
+            entries.push_back({hash, bytes, std::chrono::duration<double>(now - used).count()});
+            total += bytes;
+        }
+        if (total <= limit) return;
+        constexpr double kMinimumIdleSeconds = 20.0;
+        for (const uint64_t hash : SelectTexturePackEvictions(std::move(entries), limit, kMinimumIdleSeconds)) {
+            mReplacementCache.erase(hash);
+            mLastUse.erase(hash);
+        }
+    }
     AzaharTextureResolveResult PollLocked(uint64_t hash) const {
         if (!mConfigured || !LoadsTexturesLocked()) return {};
-        if (const auto cached = mReplacementCache.find(hash); cached != mReplacementCache.end())
+        if (const auto cached = mReplacementCache.find(hash); cached != mReplacementCache.end()) {
+            mLastUse.insert_or_assign(hash, std::chrono::steady_clock::now());
             return {AzaharTextureResolveState::Ready, hash, cached->second, true, mPack.UseNewHash};
+        }
         if (mFailedLoadHashes.contains(hash)) return {AzaharTextureResolveState::Failed, hash, nullptr, true, mPack.UseNewHash};
         if (!mIndexReady || mPendingLoadGenerations.contains(hash)) return {AzaharTextureResolveState::Pending, hash, nullptr, mIndexReady, mPack.UseNewHash};
         return {AzaharTextureResolveState::Missing, hash, nullptr, true, mPack.UseNewHash};
@@ -1231,6 +1306,7 @@ class AzaharTexturePackRuntime::Impl {
                     mReplacementCache.insert_or_assign(job.Hash, material->ColorReplacement);
                 if (material) mMaterialCache.insert_or_assign(job.Hash, std::move(material));
                 if (replacement) mReplacementCache.insert_or_assign(job.Hash, std::move(replacement));
+                LimitMemoryLocked();
                 if (!failure.empty()) {
                     failed.insert(job.Hash);
                     mLastError = std::move(failure);
@@ -1314,6 +1390,7 @@ class AzaharTexturePackRuntime::Impl {
     std::unordered_map<uint64_t, IndexedTexture> mIndex;
     std::unordered_map<uint64_t, IndexedAzaharPbrMaterial> mMaterialIndex;
     std::unordered_map<uint64_t, std::shared_ptr<const AzaharTextureReplacement>> mReplacementCache;
+    mutable std::unordered_map<uint64_t, std::chrono::steady_clock::time_point> mLastUse;
     // Redrawn area maps; they depend on no pack, so a reload keeps them.
     std::unordered_map<uint64_t, std::shared_ptr<const AzaharTextureReplacement>> mRedrawnMaps;
     std::unordered_set<uint64_t> mPendingMaps;

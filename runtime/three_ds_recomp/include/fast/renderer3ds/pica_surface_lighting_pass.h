@@ -27,6 +27,9 @@ class PicaSurfaceLightingPass final {
     // `pipelineCache`: the device's persisted cache (optional).
     bool Initialize(VkPhysicalDevice physical, VkDevice device, Renderer::CachedPassShaderCompiler& shaders,
                     bool shadowCoefficients = false, VkPipelineCache pipelineCache = VK_NULL_HANDLE);
+    // Starts building, all at once on their own threads, the pipelines Prepare
+    // will need for these requests; Prepare then waits for what is left.
+    void StartPipelines(PicaResolvedDrawStreamView scene, std::span<const PicaSurfaceLightingRequest> requests);
     bool Prepare(VkCommandBuffer command, uint32_t frameSlot, uint64_t frameId,
         PicaResolvedDrawStreamView scene, std::span<PicaSurfaceLightingRequest> requests,
         const std::array<float, 3>& shadowDirection = {});

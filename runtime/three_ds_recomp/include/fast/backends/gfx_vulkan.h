@@ -36,6 +36,7 @@
 #include "fast/backends/vulkan_scanout_probe.h"
 #include "fast/extension/render_resolution_policy.h"
 #include "fast/extension/pica_attachment_formats.h"
+#include "fast/extension/pica_nri_pipeline_state.h"
 #include "fast/extension/nri_interop_context.h"
 #include "fast/extension/brixelizer_gi_pass.h"
 #include "fast/extension/brixelizer_scene.h"
@@ -587,6 +588,8 @@ class GfxRenderingAPIVulkan final : public GfxRenderingAPI,
         bool EffectBlock = false;
         // Guide locations its specialized program declares (EffectBlock).
         uint8_t DeclaredOutputs = 0xFFU;
+        // Of NriFragmentSpirv, found once for the depth prepass.
+        std::optional<Extension::PicaFragmentEffects> FragmentEffects;
     };
 
     enum class NativePicaPreparationMode : uint8_t {
@@ -2291,6 +2294,9 @@ class GfxRenderingAPIVulkan final : public GfxRenderingAPI,
         mGrassInsertionAttemptedTargetsThisFrame;
     std::set<NativePicaRenderTargetKey>
         mGrassWorldTargetsThisFrame;
+    // The viewport of the ground each target's grass grows on.
+    std::map<NativePicaRenderTargetKey, VkViewport>
+        mGrassGroundViewportsThisFrame;
     std::set<std::pair<uint64_t, NativePicaRenderTargetKey>>
         mDirectionalShadowInsertionAttemptedTargetsThisFrame;
     std::set<std::pair<uint64_t, NativePicaRenderTargetKey>>

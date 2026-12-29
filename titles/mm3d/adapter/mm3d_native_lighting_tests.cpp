@@ -523,6 +523,19 @@ void TestQuadEntryOwnership() {
         Require(tracker.Stats().AtmosphereQuadSpans == 1 && tracker.Stats().InvalidQuadOwners == 0,
                 "quad entry scope imbalance");
     }
+    // A queue's first list is drawn before the second one's loop starts: over
+    // the scene it holds screen-wide layers (the Lens of Truth's).
+    for (uint32_t q = 0; q < 4; ++q) {
+        tracker.Reset();
+        f.W32(kMm3dCommandListCursorAddress, 0x14000000U);
+        s.r[0] = manager; s.r[1] = q; s.r[14] = returns[q]; observe(kMm3dQuadQueueDrawEntry);
+        f.W32(kMm3dCommandListCursorAddress, 0x14000040U);
+        observe(returns[q]);
+        std::vector<Oot3dPicaCommandListCompositionSpan> spans;
+        tracker.TakeCommandListCompositionSpans(0, 0, spans);
+        Require(spans.size() == 1 && spans[0].Attribution.Layer == Oot3dPicaCompositionLayer::Atmosphere,
+                "a screen-wide layer over the scene has no known place");
+    }
     tracker.Reset();
     const uint32_t source = manager + 0x578U + 6U * 0x600U;
     const uint32_t destination = manager + 0x578U + 4U * 0x600U;

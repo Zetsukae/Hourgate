@@ -22,8 +22,10 @@ namespace Fast::Extension {
 namespace {
 constexpr uint64_t kMaximumFileBytes = 512ULL * 1024 * 1024;
 constexpr uint64_t kMagic = 0x3145484341435247ULL;
-// Loads share the directory; writes and eviction (which removes files) are
-// exclusive, so a file is never removed while another worker reads it.
+// Loads share the directory; publishing a written file and eviction (which
+// removes files) are exclusive, so a file is never removed while another worker
+// reads it. The write itself, up to 512 MB to a slow disk, holds no lock: an area
+// being entered must not wait for the grass of the one left behind.
 std::shared_mutex diskMutex;
 struct Hash {
     uint64_t Value = 14695981039346656037ULL;
@@ -350,10 +352,10 @@ std::shared_ptr<GrassWorldPlacement> GrassPersistentPlacementCache::Load(GrassPl
         return p;
     } catch (const std::exception&) { return {}; }
 }
-bool GrassPersistentPlacementCache::Store(GrassPlacementDiskKey key, const GrassWorldPlacement& p) const {
+bool GrassPersistentPlacementCache::Store(GrassPlacementDiskKey key, const GrassWorldPlacement& p,
+                                          const Renderer::CacheWritePace& pace) const {
     if (mDirectory.empty() || mEntryLimit == 0 || !Validate(p))
         return false;
-    std::scoped_lock lock(diskMutex);
     try {
         Header h{};
         h.Key = key;
@@ -394,11 +396,12 @@ bool GrassPersistentPlacementCache::Store(GrassPlacementDiskKey key, const Grass
             std::ofstream out(temporary, std::ios::binary | std::ios::trunc);
             out.write(reinterpret_cast<const char*>(&h), sizeof(h));
             Vectors(
-                p, [&](const auto& v) { out.write(reinterpret_cast<const char*>(v.data()), v.size() * sizeof(v[0])); });
+                p, [&](const auto& v) { pace.Write(out, v.data(), v.size() * sizeof(v[0])); });
             out.flush();
             if (!out)
                 return false;
         }
+        std::scoped_lock lock(diskMutex);
         std::error_code ec;
         std::filesystem::rename(temporary, path, ec);
         if (ec) { // Windows rename does not replace a previous (possibly corrupt) entry.

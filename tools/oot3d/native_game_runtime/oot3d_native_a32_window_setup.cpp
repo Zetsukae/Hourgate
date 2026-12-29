@@ -1511,7 +1511,9 @@ void NativeA32WindowSession::Setup() {
   Fast::Renderer3ds::InstallTitleShaderPreparation(
       {Oot3dNativeGame::TitlePreparedShaders(titleAdapter, titleSession.get()),
        std::string(Oot3dNativeGame::TitlePipelineCacheNamespace(titleAdapter, titleSession.get())),
-       titleSession != nullptr && titleSession->OpaqueDepthPrepass()});
+       // OoT3D has no session.
+       titleSession != nullptr ? titleSession->OpaqueDepthPrepass()
+                               : Oot3dNativeGame::TitlePreparedShaders(titleAdapter, nullptr)});
   if (launch.StartupCheck) {
     // Every requirement above ran on the mounted image (title module ABI,
     // the product's block-start sites, the title session's own checks);

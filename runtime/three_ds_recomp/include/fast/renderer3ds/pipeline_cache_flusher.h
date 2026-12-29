@@ -29,6 +29,8 @@ struct PipelineCacheFlushPolicy {
     // creates hundreds of pipelines per minute rewrites the file at a bounded
     // rate instead of once per pipeline.
     double MinimumIntervalSeconds = 20.0;
+    // Every flush rewrites the whole file, so a large one comes less often.
+    double BytesPerIntervalSecond = 4.0 * 1024.0 * 1024.0;
 };
 
 // Pure decision shared by the renderer and its tests.
@@ -78,6 +80,8 @@ class PipelineCacheFlusher final {
     mutable std::mutex mMutex;
     std::condition_variable mWake;
     bool mStopping = false;
+    std::atomic<bool> mGiveUp{false};
+    double mIntervalSeconds = 0.0;
     std::atomic<uint64_t> mCreatedTotal{0};
     uint64_t mFlushedTotal = 0;
     std::chrono::steady_clock::time_point mLastFlush{};

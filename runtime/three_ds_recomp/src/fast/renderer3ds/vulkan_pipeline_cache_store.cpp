@@ -61,7 +61,7 @@ bool LoadPipelineCacheData(const std::filesystem::path& path,
 bool StorePipelineCacheData(const std::filesystem::path& path,
                             const VulkanPipelineCacheHeader& identity,
                             std::span<const uint8_t> data, std::string* error,
-                            uint64_t maximumBytes) {
+                            uint64_t maximumBytes, const Renderer::CacheWritePace* pace) {
     try {
         if (path.empty() || data.empty() || data.size() > maximumBytes)
             throw std::runtime_error("invalid pipeline cache path or size");
@@ -71,7 +71,7 @@ bool StorePipelineCacheData(const std::filesystem::path& path,
         Append(header, identity.DeviceId, 4); Append(header, identity.DriverVersion, 4);
         header.insert(header.end(), identity.Uuid.begin(), identity.Uuid.end());
         Append(header, data.size(), 8); Append(header, Checksum(data), 8);
-        return Renderer::WriteCacheFileAtomically(path, header, data, error);
+        return Renderer::WriteCacheFileAtomically(path, header, data, error, pace);
     } catch (const std::exception& exception) {
         if (error) *error = exception.what();
         return false;

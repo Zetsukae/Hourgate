@@ -321,6 +321,7 @@ void GfxRenderingAPIVulkan::StartFrame() {
     mGrassRenderedTargetsThisFrame.clear();
     mGrassInsertionAttemptedTargetsThisFrame.clear();
     mGrassWorldTargetsThisFrame.clear();
+    mGrassGroundViewportsThisFrame.clear();
     mDirectionalShadowInsertionAttemptedTargetsThisFrame.clear();
     mPointShadowInsertionAttemptedTargetsThisFrame.clear();
     mGrassSurfaceOccurrencesThisFrame.clear();

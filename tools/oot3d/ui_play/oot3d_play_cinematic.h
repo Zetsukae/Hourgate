@@ -23,6 +23,10 @@ struct Cinematic {
   bool Title = false;   // the title's demonstration: its own keys work there
 };
 
+// Drawing also tells the game which actors are near enough to act, so a hidden
+// scene is still drawn now and then: true for the drawings to leave out.
+[[nodiscard]] bool LeavesOutHiddenDrawing(std::uint32_t &drawings) noexcept;
+
 class CinematicSkip {
 public:
   enum class Key : std::uint8_t { None, Menu, PutAway };

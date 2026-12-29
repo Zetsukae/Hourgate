@@ -80,16 +80,16 @@ struct GrassWorldPlacement {
     uint64_t Identity = 0U;
     uint64_t ContentVersion = 0U;
     mutable uint64_t LastUsedFrame = 0U;
-    std::vector<GrassWorldAnchor> Anchors;
-    std::vector<GrassWorldCullingAnchor> CullingAnchors;
+    GrassBulkVector<GrassWorldAnchor> Anchors;
+    GrassBulkVector<GrassWorldCullingAnchor> CullingAnchors;
     std::vector<GrassWorldCluster> Clusters;
     // Immutable spatial index. Leaves reference clusters without reordering
     // anchors or changing their deterministic identity.
     std::vector<uint32_t> VisibilityClusterOrder;
     std::vector<GrassClusterVisibilityNode> VisibilityNodes;
     GrassMidrangeClusters Midrange;
-    std::vector<GrassShadowGridPoint> ShadowPoints;
-    std::vector<GrassShadowGridReference> ShadowReferences;
+    GrassBulkVector<GrassShadowGridPoint> ShadowPoints;
+    GrassBulkVector<GrassShadowGridReference> ShadowReferences;
     std::vector<GrassShadowSurface> ShadowSurfaces;
 };
 

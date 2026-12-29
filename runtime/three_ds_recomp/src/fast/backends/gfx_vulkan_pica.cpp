@@ -2524,9 +2524,12 @@ void GfxRenderingAPIVulkan::ParseNativePicaPrepass() {
     // The title's default (TitleShaderPreparation::OpaqueDepthPrepass, from
     // its session) unless TRIAEVUM_DEPTH_PREPASS=0/1 says otherwise.
     const char* value = std::getenv("TRIAEVUM_DEPTH_PREPASS");
+    VkPhysicalDeviceProperties device{};
+    vkGetPhysicalDeviceProperties(mPhysicalDevice, &device);
     prepass.Enabled = value != nullptr && value[0] != '\0'
         ? value[0] == '1'
-        : Renderer3ds::InstalledTitleShaderPreparation().OpaqueDepthPrepass;
+        : Renderer3ds::InstalledTitleShaderPreparation().OpaqueDepthPrepass &&
+              Extension::PicaPrepassSuits(device.deviceType);
     const char* stats = std::getenv("TRIAEVUM_DEPTH_PREPASS_STATS");
     prepass.Stats = stats != nullptr && stats[0] == '1';
     const char* strict = std::getenv("TRIAEVUM_DEPTH_PREPASS_STRICT");

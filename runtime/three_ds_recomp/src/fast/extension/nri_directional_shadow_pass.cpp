@@ -9,6 +9,7 @@
 #include "fast/extension/pica_directional_shadow_semantics.h"
 #include "fast/extension/resource_state_tracker.h"
 #include "fast/renderer/background_shader_programs.h"
+#include "fast/renderer3ds/pica_preparation_queue.h"
 #include "fast/renderer3ds/pica_room_shadow_selection.h"
 #include "fast/renderer3ds/pica_native_point_replacement.h"
 #include "fast/renderer3ds/shadow_caster_stability_trace.h"
@@ -29,8 +30,10 @@
 #include <cmath>
 #include <cstdlib>
 #include <cstring>
+#include <functional>
 #include <limits>
 #include <map>
+#include <memory>
 #include <optional>
 #include <iterator>
 #include <stdexcept>
@@ -330,6 +333,23 @@ struct NriDirectionalShadowPass::Impl {
     std::unordered_map<uint64_t, nri::Pipeline*> PointPipelines;
     std::unordered_set<uint64_t> FailedPointPipelines;
     Renderer::BackgroundShaderPrograms AlphaCasterPrograms;
+    // A caster pipeline built off the render thread, with every input it
+    // reads: the driver takes 20 to 60 ms for each, and a new place asks for
+    // dozens at once.
+    struct CasterPipelineBuild {
+        std::vector<nri::VertexStreamDesc> Streams;
+        std::vector<nri::VertexAttributeDesc> Attributes;
+        std::function<std::vector<uint32_t>()> Vertex;
+        std::function<std::vector<uint32_t>()> Fragment;
+        nri::RasterizationDesc Rasterization{};
+        nri::Topology Topology = nri::Topology::TRIANGLE_LIST;
+        nri::CompareOp Compare = nri::CompareOp::LESS_EQUAL;
+        std::shared_ptr<Renderer3ds::PicaPreparationTask> Task;
+        nri::Pipeline* Result = nullptr;
+    };
+    std::unordered_map<uint64_t, std::shared_ptr<CasterPipelineBuild>> PendingShadowPipelines;
+    std::unordered_map<uint64_t, std::shared_ptr<CasterPipelineBuild>> PendingPointPipelines;
+    Renderer3ds::PicaPreparationQueue* PreparationQueue = nullptr;
     std::unordered_map<uint64_t, nri::Descriptor*> CasterSamplers;
     // Contact shadows (Godot's screen space contact shadows compute).
     nri::PipelineLayout* ContactLayout = nullptr;
@@ -503,6 +523,64 @@ struct NriDirectionalShadowPass::Impl {
         return found->second;
     }
 
+    void BuildCasterPipeline(CasterPipelineBuild& build) const noexcept {
+        try {
+            const auto vertex = build.Vertex();
+            const auto fragment = build.Fragment();
+            const std::array<nri::ShaderDesc, 2> shaders{ {
+                { nri::StageBits::VERTEX_SHADER, vertex.data(), vertex.size() * sizeof(uint32_t) },
+                { nri::StageBits::FRAGMENT_SHADER, fragment.data(), fragment.size() * sizeof(uint32_t) },
+            } };
+            const nri::VertexInputDesc vertexInput{ build.Attributes.data(),
+                                                    static_cast<uint8_t>(build.Attributes.size()), build.Streams.data(),
+                                                    static_cast<uint8_t>(build.Streams.size()) };
+            nri::MultisampleDesc multisample{};
+            multisample.sampleMask = 0xFFFFFFFFU;
+            multisample.sampleNum = 1;
+            nri::GraphicsPipelineDesc pipeline{};
+            pipeline.pipelineLayout = ShadowLayout;
+            pipeline.vertexInput = &vertexInput;
+            pipeline.inputAssembly.topology = build.Topology;
+            pipeline.rasterization = build.Rasterization;
+            pipeline.multisample = &multisample;
+            pipeline.outputMerger.depth.compareOp = build.Compare;
+            pipeline.outputMerger.depth.write = true;
+            pipeline.outputMerger.depthStencilFormat = nri::Format::D32_SFLOAT;
+            pipeline.shaders = shaders.data();
+            pipeline.shaderNum = static_cast<uint32_t>(shaders.size());
+            pipeline.cache = NriInteropAccess::PipelineCache(*Interop);
+            nri::Pipeline* result = nullptr;
+            if (Core->CreateGraphicsPipeline(*NriInteropAccess::Device(*Interop), pipeline, result) ==
+                nri::Result::SUCCESS)
+                build.Result = result;
+        } catch (const std::exception&) {}
+    }
+
+    // The pipeline of a key whose build was given or is under way: null while
+    // a preparation thread works on it (the caster joins in a later frame).
+    nri::Pipeline* ResolveCasterPipeline(uint64_t key, std::shared_ptr<CasterPipelineBuild> build,
+                                         std::unordered_map<uint64_t, std::shared_ptr<CasterPipelineBuild>>& pending,
+                                         std::unordered_map<uint64_t, nri::Pipeline*>& ready,
+                                         std::unordered_set<uint64_t>& failed) {
+        if (build->Task == nullptr) {
+            if (PreparationQueue != nullptr) {
+                build->Task = PreparationQueue->Submit([this, raw = build.get()] { BuildCasterPipeline(*raw); });
+                pending.emplace(key, std::move(build));
+                return nullptr;
+            }
+            BuildCasterPipeline(*build);
+        } else if (!build->Task->Done()) {
+            return nullptr;
+        }
+        nri::Pipeline* const result = build->Result;
+        pending.erase(key);
+        if (result == nullptr)
+            failed.insert(key);
+        else
+            ready.emplace(key, result);
+        return result;
+    }
+
     // camera: the contact shadows' camera depth (reverse-Z, both faces, no
     // bias) instead of a shadow map page.
     nri::Pipeline* GetOrCreatePipeline(const PicaSceneDrawRecord& caster, const DirectionalShadowFramePlan& plan,
@@ -515,6 +593,8 @@ struct NriDirectionalShadowPass::Impl {
         if (FailedShadowPipelines.contains(key)) {
             return nullptr;
         }
+        if (const auto building = PendingShadowPipelines.find(key); building != PendingShadowPipelines.end())
+            return ResolveCasterPipeline(key, building->second, PendingShadowPipelines, ShadowPipelines, FailedShadowPipelines);
         const auto reject = [this, key]() -> nri::Pipeline* {
             FailedShadowPipelines.insert(key);
             return nullptr;
@@ -553,11 +633,7 @@ struct NriDirectionalShadowPass::Impl {
             attribute.streamIndex = static_cast<uint16_t>(source.Binding);
             attributes.push_back(attribute);
         }
-        const nri::VertexInputDesc vertexInput{ attributes.data(), static_cast<uint8_t>(attributes.size()),
-                                                streams.data(), static_cast<uint8_t>(streams.size()) };
-
-        std::vector<uint32_t> vertex;
-        std::vector<uint32_t> fragment;
+        auto build = std::make_shared<CasterPipelineBuild>();
         try {
             if (caster.VertexShader == nullptr || !caster.VertexShader->VertexHooksAvailable()) {
                 return reject();
@@ -567,49 +643,29 @@ struct NriDirectionalShadowPass::Impl {
             if (!casterShader.Applied()) {
                 return reject();
             }
-            vertex = Compile(Interop->Shaders(), casterShader.Source, Renderer::SpirvStage::Vertex,
-                             "oot3d_nri_directional_shadow.vert");
+            build->Vertex = Interop->Shaders().Defer(casterShader.Source, Renderer::SpirvStage::Vertex, "oot3d_nri_directional_shadow.vert");
             if (UsesAlphaCasterProgram(caster)) {
                 auto program = AlphaCasterProgram(caster);
                 if (!program)
                     return nullptr; // Still compiling: this caster joins in a later frame.
-                fragment = std::move(*program);
+                build->Fragment = [words = std::move(*program)] { return words; };
             } else {
-                fragment = Compile(Interop->Shaders(), kPicaDirectionalShadowFragmentShader,
-                                   Renderer::SpirvStage::Fragment, "oot3d_nri_directional_shadow.frag");
+                build->Fragment =
+                    Interop->Shaders().Defer(std::string(kPicaDirectionalShadowFragmentShader),
+                                             Renderer::SpirvStage::Fragment, "oot3d_nri_directional_shadow.frag");
             }
         } catch (const std::exception&) { return reject(); }
-        const std::array<nri::ShaderDesc, 2> shaders{ {
-            { nri::StageBits::VERTEX_SHADER, vertex.data(), vertex.size() * sizeof(uint32_t) },
-            { nri::StageBits::FRAGMENT_SHADER, fragment.data(), fragment.size() * sizeof(uint32_t) },
-        } };
-        nri::MultisampleDesc multisample{};
-        multisample.sampleMask = 0xFFFFFFFFU;
-        multisample.sampleNum = 1;
-        nri::GraphicsPipelineDesc pipeline{};
-        pipeline.pipelineLayout = ShadowLayout;
-        pipeline.vertexInput = &vertexInput;
-        pipeline.inputAssembly.topology = topology;
-        pipeline.rasterization.fillMode = nri::FillMode::SOLID;
-        pipeline.rasterization.cullMode = cull;
-        pipeline.rasterization.frontCounterClockwise =
+        build->Streams = std::move(streams);
+        build->Attributes = std::move(attributes);
+        build->Topology = topology;
+        build->Rasterization.fillMode = nri::FillMode::SOLID;
+        build->Rasterization.cullMode = cull;
+        build->Rasterization.frontCounterClockwise =
             caster.Material.FrontFace == PicaSceneFrontFace::CounterClockwise;
         if (!camera)
-            pipeline.rasterization.depthBias = { plan.DepthBiasConstant, 0.0F, plan.DepthBiasSlope };
-        pipeline.multisample = &multisample;
-        pipeline.outputMerger.depth.compareOp = camera ? nri::CompareOp::GREATER : nri::CompareOp::LESS_EQUAL;
-        pipeline.outputMerger.depth.write = true;
-        pipeline.outputMerger.depthStencilFormat = nri::Format::D32_SFLOAT;
-        pipeline.shaders = shaders.data();
-        pipeline.shaderNum = static_cast<uint32_t>(shaders.size());
-        nri::Pipeline* result = nullptr;
-        pipeline.cache = NriInteropAccess::PipelineCache(*Interop);
-        if (Core->CreateGraphicsPipeline(*NriInteropAccess::Device(*Interop), pipeline, result) !=
-            nri::Result::SUCCESS) {
-            return reject();
-        }
-        ShadowPipelines.emplace(key, result);
-        return result;
+            build->Rasterization.depthBias = { plan.DepthBiasConstant, 0.0F, plan.DepthBiasSlope };
+        build->Compare = camera ? nri::CompareOp::GREATER : nri::CompareOp::LESS_EQUAL;
+        return ResolveCasterPipeline(key, std::move(build), PendingShadowPipelines, ShadowPipelines, FailedShadowPipelines);
     }
 
     nri::Pipeline* ShellPipeline(const DirectionalShadowFramePlan& plan) {
@@ -753,6 +809,8 @@ struct NriDirectionalShadowPass::Impl {
             return found->second;
         if (FailedPointPipelines.contains(key))
             return nullptr;
+        if (const auto building = PendingPointPipelines.find(key); building != PendingPointPipelines.end())
+            return ResolveCasterPipeline(key, building->second, PendingPointPipelines, PointPipelines, FailedPointPipelines);
         const auto reject = [this, key]() -> nri::Pipeline* {
             FailedPointPipelines.insert(key);
             return nullptr;
@@ -783,53 +841,31 @@ struct NriDirectionalShadowPass::Impl {
             attribute.streamIndex = static_cast<uint16_t>(source.Binding);
             attributes.push_back(attribute);
         }
-        const nri::VertexInputDesc vertexInput{ attributes.data(), static_cast<uint8_t>(attributes.size()),
-                                                streams.data(), static_cast<uint8_t>(streams.size()) };
-        std::vector<uint32_t> vertex;
-        std::vector<uint32_t> fragment;
+        auto build = std::make_shared<CasterPipelineBuild>();
         try {
             const auto casterShader = BuildPicaPointShadowCasterShader(
                 caster.VertexShader->Source, caster.VertexShader->Key, caster.VertexShader->VertexHooks);
             if (!casterShader.Applied())
                 return reject();
-            vertex = Compile(Interop->Shaders(), casterShader.Source, Renderer::SpirvStage::Vertex,
-                             "oot3d_nri_point_shadow.vert");
+            build->Vertex = Interop->Shaders().Defer(casterShader.Source, Renderer::SpirvStage::Vertex, "oot3d_nri_point_shadow.vert");
             if (UsesAlphaCasterProgram(caster)) {
                 auto program = AlphaCasterProgram(caster);
                 if (!program)
                     return nullptr; // Still compiling: this caster joins in a later frame.
-                fragment = std::move(*program);
+                build->Fragment = [words = std::move(*program)] { return words; };
             } else {
-                fragment = Compile(Interop->Shaders(), kPicaDirectionalShadowFragmentShader,
-                                   Renderer::SpirvStage::Fragment, "oot3d_nri_directional_shadow.frag");
+                build->Fragment =
+                    Interop->Shaders().Defer(std::string(kPicaDirectionalShadowFragmentShader),
+                                             Renderer::SpirvStage::Fragment, "oot3d_nri_directional_shadow.frag");
             }
         } catch (const std::exception&) { return reject(); }
-        const std::array<nri::ShaderDesc, 2> shaders{ {
-            { nri::StageBits::VERTEX_SHADER, vertex.data(), vertex.size() * sizeof(uint32_t) },
-            { nri::StageBits::FRAGMENT_SHADER, fragment.data(), fragment.size() * sizeof(uint32_t) },
-        } };
-        nri::MultisampleDesc multisample{};
-        multisample.sampleMask = 0xFFFFFFFFU;
-        multisample.sampleNum = 1;
-        nri::GraphicsPipelineDesc pipeline{};
-        pipeline.pipelineLayout = ShadowLayout;
-        pipeline.vertexInput = &vertexInput;
-        pipeline.inputAssembly.topology = topology;
-        pipeline.rasterization.fillMode = nri::FillMode::SOLID;
-        pipeline.rasterization.cullMode = nri::CullMode::NONE;
-        pipeline.rasterization.depthBias = { 0.0F, 0.0F, 2.0F };
-        pipeline.multisample = &multisample;
-        pipeline.outputMerger.depth.compareOp = nri::CompareOp::LESS_EQUAL;
-        pipeline.outputMerger.depth.write = true;
-        pipeline.outputMerger.depthStencilFormat = nri::Format::D32_SFLOAT;
-        pipeline.shaders = shaders.data();
-        pipeline.shaderNum = static_cast<uint32_t>(shaders.size());
-        nri::Pipeline* result = nullptr;
-        pipeline.cache = NriInteropAccess::PipelineCache(*Interop);
-        if (Core->CreateGraphicsPipeline(*NriInteropAccess::Device(*Interop), pipeline, result) != nri::Result::SUCCESS)
-            return reject();
-        PointPipelines.emplace(key, result);
-        return result;
+        build->Streams = std::move(streams);
+        build->Attributes = std::move(attributes);
+        build->Topology = topology;
+        build->Rasterization.fillMode = nri::FillMode::SOLID;
+        build->Rasterization.cullMode = nri::CullMode::NONE;
+        build->Rasterization.depthBias = { 0.0F, 0.0F, 2.0F };
+        return ResolveCasterPipeline(key, std::move(build), PendingPointPipelines, PointPipelines, FailedPointPipelines);
     }
 
     struct PreparedCaster {
@@ -2431,6 +2467,12 @@ void NriDirectionalShadowPass::Shutdown() {
             (void)key;
             mImpl->Core->DestroyBuffer(buffer.Buffer);
         }
+        for (auto* pending : { &mImpl->PendingShadowPipelines, &mImpl->PendingPointPipelines })
+            for (auto& [key, build] : *pending) {
+                (void)key;
+                if (mImpl->PreparationQueue != nullptr) mImpl->PreparationQueue->Complete(*build->Task);
+                if (build->Result != nullptr) mImpl->Core->DestroyPipeline(build->Result);
+            }
         for (auto& [key, pipeline] : mImpl->ShadowPipelines) {
             (void)key;
             mImpl->Core->DestroyPipeline(pipeline);
@@ -2460,6 +2502,13 @@ void NriDirectionalShadowPass::Shutdown() {
     }
     mImpl = std::make_unique<Impl>();
     mImpl->Reason = "NRI directional shadow pass is not initialized";
+}
+
+void NriDirectionalShadowPass::PrepareWith([[maybe_unused]] Renderer3ds::PicaPreparationQueue* queue) {
+#ifdef ENABLE_OOT3D_NRI
+    // A build already queued stays with its queue; only new ones follow.
+    mImpl->PreparationQueue = queue;
+#endif
 }
 
 bool NriDirectionalShadowPass::Available() const {

@@ -923,7 +923,7 @@ bool GfxRenderingAPIVulkan::SubmitPicaDraw(
 
 bool GfxRenderingAPIVulkan::SubmitPicaDrawPass(
     const GfxNativePicaDrawView& draw, std::string* error) {
-    Renderer3ds::SlowStepScope slowStep("pica_draw");
+    Renderer3ds::SlowStepScope slowStep("pica_draw", true);
     try {
         const bool collectCpuTimings = mDiagnostics.Enabled();
         using CpuClock = std::chrono::steady_clock;
@@ -2235,6 +2235,7 @@ bool GfxRenderingAPIVulkan::SubmitPicaDrawPass(
             return true;
         }
 
+        bool grassSourcePublished = false;
         if (!nativeMemoryOnly && mInteractiveGrassProviderPlan.Valid() && opaqueWorldDraw) {
             auto latestGrassPerspective =
                 Extension::SceneViewRuntime::Instance()
@@ -2256,7 +2257,7 @@ bool GfxRenderingAPIVulkan::SubmitPicaDrawPass(
                 mInteractiveGrassProviderPlan.ResolveInputs({
                     mPicaScenePublications.View(),
                 });
-            const bool grassSourcePublished =
+            grassSourcePublished =
                 grassSourceDecision.Authorized() && grassPerspective != nullptr &&
                 PublishNativePicaGrassSurface(
                     draw, mFrameCounter, mGrassSurfaceOccurrencesThisFrame, graphicsSettings.Grass, opaqueWorldDraw,
@@ -2498,7 +2499,7 @@ bool GfxRenderingAPIVulkan::SubmitPicaDrawPass(
                 ++mNativePicaPreparationCounters.CompletedDraws;
                 const double milliseconds = std::chrono::duration<double, std::milli>(
                     std::chrono::steady_clock::now() - completionStart).count();
-                if (static const bool traced = std::getenv("TRIAEVUM_PREPARATION_TRACE") != nullptr; traced && milliseconds > 20.0)
+                if (static const bool traced = std::getenv("TRIAEVUM_PREPARATION_TRACE") != nullptr; milliseconds > (traced ? 20.0 : 40.0))
                     std::fprintf(stderr,
                         "TRIAEVUM_COMPLETED_DRAW frame=%llu ms=%.0f scene=%d ui=%.2f textures=%zu operation=%u memory=%d layer=%u drawn=%zu\n",
                         static_cast<unsigned long long>(mFrameCounter), milliseconds, sceneDraw, draw.UiFrameExtensionY,
@@ -4065,7 +4066,8 @@ bool GfxRenderingAPIVulkan::SubmitPicaDrawPass(
             const bool depthWritingOpaque =
                 draw.DepthTestEnabled && draw.DepthWriteEnabled && !UsesTranslucentBlend(draw.Blend);
             if (depthWritingOpaque) ++prepass.Candidates;
-            const std::string_view fragment = selectedDraw->FragmentShaderSource;
+            if (!selectedProgram->FragmentEffects && !selectedProgram->NriFragmentSpirv.empty())
+                selectedProgram->FragmentEffects = Extension::FindPicaFragmentEffects(selectedProgram->NriFragmentSpirv);
             uint8_t reason = 0;
             if (!nriOwnedDraw) reason = 9;
             else if (pipelineRecord.PrepassSignature == 0U) reason = pipelineRecord.PrepassIneligible;
@@ -4073,21 +4075,24 @@ bool GfxRenderingAPIVulkan::SubmitPicaDrawPass(
             else if (coveragePipeline != nullptr || RasterStats::PerDraw() || scissorParts.Count == 0U ||
                      mNativePicaSampleCount != VK_SAMPLE_COUNT_1_BIT || draw.FragmentOperationMode != 0U)
                 reason = 10;
-            else if (fragment.find("gl_FragDepth") != std::string_view::npos ||
-                     fragment.find("imageStore") != std::string_view::npos ||
-                     fragment.find("imageAtomic") != std::string_view::npos)
+            else if (!selectedProgram->FragmentEffects || selectedProgram->FragmentEffects->WritesDepthOrImages)
                 reason = 11;
             // A discarding draw (alpha test or discard) joins with a depth-only
             // variant that keeps its program: the same fragments are discarded
             // in both passes (TRIAEVUM_DEPTH_PREPASS_DISCARD=0 leaves them out).
-            const bool discards = reason == 0U &&
-                (RunsDiscardingAlphaTest(draw) || fragment.find("discard") != std::string_view::npos);
+            const bool discards = reason == 0U && selectedProgram->FragmentEffects->Discards;
             if (discards && !prepass.Discard) reason = 11;
             if (prepass.TraceFrame == mFrameCounter)
                 prepass.Trace += reason == 0U ? (discards ? 'D' : 'E')
                     : !depthWritingOpaque ? (draw.DepthTestEnabled ? 'b' : 'n')
                     : static_cast<char>('0' + std::min<int>(reason, 9));
-            if (reason == 0U) {
+            // The variants are only a saving: they are asked for when the workers
+            // are idle, so an arriving world never waits for them.
+            if (reason == 0U && !pipelineRecord.PrepassRequested && mPreparationQueue &&
+                (mWorldArrival.DeferredDraws != 0U || mPreparationQueue->Pending() != 0U)) {
+                ++prepass.NotReady;
+            } else if (reason == 0U) {
+                pipelineRecord.PrepassRequested = true;
                 const auto acquisition = selectedDraw == &uberDraw ? NativePicaPipelineAcquisition::Libraries
                                                                   : backgroundAcquisition;
                 bool depthPending = false, equalPending = false;
@@ -4396,6 +4401,8 @@ bool GfxRenderingAPIVulkan::SubmitPicaDrawPass(
         if (opaqueWorldDraw) {
             if (mInteractiveGrassProviderPlan.Valid()) {
                 mGrassWorldTargetsThisFrame.insert(renderTarget.Key);
+                if (grassSourcePublished)
+                    mGrassGroundViewportsThisFrame.insert_or_assign(renderTarget.Key, mViewport);
             }
         }
         if (draw.CompositionDomain ==
@@ -4554,9 +4561,12 @@ bool GfxRenderingAPIVulkan::TryRenderInteractiveGrass(
         Extension::GrassStageTimer drawTimer(Extension::GrassStage::Draw);
         if (Extension::GrassStageProfileEnabled())
             mGpuProfiler.BeginScope(mCurrentFrame, Extension::GpuProfileScope::GrassBlades, mCommandBuffers[mCurrentFrame]);
+        const auto ground = mGrassGroundViewportsThisFrame.find(target.Key);
+        const VkViewport viewport = ground != mGrassGroundViewportsThisFrame.end()
+            ? ground->second
+            : VkViewport{0.0F, 0.0F, static_cast<float>(target.Width), static_cast<float>(target.Height), 0.0F, 1.0F};
         executed = mInteractiveGrassPass.DrawPrepared(
-            mCommandBuffers[mCurrentFrame],
-            target.Width, target.Height,
+            mCommandBuffers[mCurrentFrame], viewport,
             mInteractiveGrassProviderPlan,
             mFramePicaAttachmentRequirements);
         if (Extension::GrassStageProfileEnabled())
@@ -4679,6 +4689,7 @@ bool GfxRenderingAPIVulkan::TryRenderDirectionalShadowMap(
     const Extension::GraphicsSettings& settings,
     const Extension::PicaCompositionStageAnchor& anchor) {
     Renderer3ds::SlowStepScope slowStep("directional_shadows");
+    mNriDirectionalShadowPass.PrepareWith(mFrameReproducibleProgramSelection ? nullptr : mPreparationQueue.get());
     const auto boundary = Extension::BuildPicaExtensionScheduleBoundary(
         mNativePicaCompositionSchedule, anchor);
     const auto decision = mDirectionalShadowSchedulePlan.Resolve(boundary);
@@ -4797,6 +4808,7 @@ bool GfxRenderingAPIVulkan::TryRenderPointShadowMaps(
     const Extension::GraphicsSettings& settings,
     const Extension::PicaCompositionStageAnchor& anchor) {
     Renderer3ds::SlowStepScope slowStep("point_shadows");
+    mNriDirectionalShadowPass.PrepareWith(mFrameReproducibleProgramSelection ? nullptr : mPreparationQueue.get());
     const auto boundary = Extension::BuildPicaExtensionScheduleBoundary(
         mNativePicaCompositionSchedule, anchor);
     const auto decision = mPointShadowSchedulePlan.Resolve(boundary);

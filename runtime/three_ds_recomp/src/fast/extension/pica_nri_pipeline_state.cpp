@@ -431,4 +431,85 @@ Renderer3ds::NriPicaGraphicsPipelineDesc BuildPicaNriPipelineState(
     result.DepthStencilFormat = depthFormat;
     return result;
 }
+PicaPrepassEligibility ResolvePicaPrepassEligibility(const Renderer3ds::NriPicaGraphicsPipelineDesc& state) {
+    PicaPrepassEligibility result;
+    const VkCompareOp compare = state.DepthCompare;
+    bool blends = false;
+    uint64_t masks = 0;
+    for (size_t location = 0; location < state.Colors.size(); ++location) {
+        // ONE/ZERO with ADD replaces the destination exactly (no read).
+        const auto& color = state.Colors[location];
+        const bool replaces = color.colorBlendOp == VK_BLEND_OP_ADD && color.alphaBlendOp == VK_BLEND_OP_ADD &&
+            color.srcColorBlendFactor == VK_BLEND_FACTOR_ONE && color.dstColorBlendFactor == VK_BLEND_FACTOR_ZERO &&
+            color.srcAlphaBlendFactor == VK_BLEND_FACTOR_ONE && color.dstAlphaBlendFactor == VK_BLEND_FACTOR_ZERO;
+        blends = blends || (color.blendEnable != VK_FALSE && color.colorWriteMask != 0U && !replaces);
+        masks |= static_cast<uint64_t>(state.Colors[location].colorWriteMask & 0xfU) << (4U * location);
+    }
+    if (!state.DepthTest || !state.DepthWrite) result.Reason = 1;
+    else if (compare != VK_COMPARE_OP_LESS_OR_EQUAL && compare != VK_COMPARE_OP_GREATER_OR_EQUAL &&
+             compare != VK_COMPARE_OP_LESS && compare != VK_COMPARE_OP_GREATER)
+        result.Reason = 4;
+    else if (state.StencilTest) result.Reason = 5;
+    else if (blends) result.Reason = 6;
+    else if (state.LogicOpEnabled && state.LogicOp != VK_LOGIC_OP_COPY) result.Reason = 7;
+    else if (state.AlphaToCoverage || state.Samples != VK_SAMPLE_COUNT_1_BIT) result.Reason = 8;
+    // Strict compare without culling: a two-sided surface drawn as two
+    // coincident triangles of one draw has two fragments at the same depth
+    // per pixel, where LESS keeps the first and the EQUAL pass the last.
+    else if ((compare == VK_COMPARE_OP_LESS || compare == VK_COMPARE_OP_GREATER) &&
+             state.CullMode == VK_CULL_MODE_NONE)
+        result.Reason = 12;
+    else result.Signature = masks | (static_cast<uint64_t>(compare) << 40U) | (1ULL << 63U);
+    return result;
+}
+
+void ApplyPicaPrepassVariant(Renderer3ds::NriPicaGraphicsPipelineDesc& state, PicaPrepassVariant variant) {
+    if (variant == PicaPrepassVariant::DepthOnly || variant == PicaPrepassVariant::DepthOnlyProgram) {
+        for (auto& color : state.Colors) color.colorWriteMask = 0U;
+    } else if (variant == PicaPrepassVariant::Equal) {
+        state.DepthCompare = VK_COMPARE_OP_EQUAL;
+        state.DepthWrite = false;
+    }
+}
+
+std::span<const uint32_t> PicaEmptyFragmentSpirv() noexcept {
+    // OpCapability Shader; OpMemoryModel Logical GLSL450; OpEntryPoint
+    // Fragment %1 "main"; OpExecutionMode %1 OriginUpperLeft; %2 void;
+    // %3 fn(void); %1 = OpFunction; OpLabel; OpReturn; OpFunctionEnd.
+    static constexpr uint32_t kEmptyFragmentSpirv[] = {
+        0x07230203U, 0x00010000U, 0U, 5U, 0U,
+        0x00020011U, 1U,
+        0x0003000EU, 0U, 1U,
+        0x0005000FU, 4U, 1U, 0x6E69616DU, 0U,
+        0x00030010U, 1U, 7U,
+        0x00020013U, 2U,
+        0x00030021U, 3U, 2U,
+        0x00050036U, 2U, 1U, 0U, 3U,
+        0x000200F8U, 4U,
+        0x000100FDU,
+        0x00010038U,
+    };
+    return kEmptyFragmentSpirv;
+}
+
+PicaFragmentEffects FindPicaFragmentEffects(std::span<const uint32_t> spirv) noexcept {
+    constexpr uint32_t kExecutionMode = 16U, kDepthReplacing = 12U, kImageTexelPointer = 60U, kImageWrite = 99U,
+                       kAtomicFirst = 227U, kAtomicLast = 242U, kKill = 252U, kTerminateInvocation = 4416U,
+                       kDemoteToHelper = 5380U;
+    PicaFragmentEffects result;
+    for (size_t at = 5U; at < spirv.size();) {
+        const uint32_t operation = spirv[at] & 0xffffU, words = spirv[at] >> 16U;
+        if (words == 0U) break;
+        if (operation == kKill || operation == kTerminateInvocation || operation == kDemoteToHelper)
+            result.Discards = true;
+        else if (operation == kImageWrite || operation == kImageTexelPointer ||
+                 (operation >= kAtomicFirst && operation <= kAtomicLast) ||
+                 (operation == kExecutionMode && words > 2U && at + 2U < spirv.size() &&
+                  spirv[at + 2U] == kDepthReplacing))
+            result.WritesDepthOrImages = true;
+        at += words;
+    }
+    return result;
+}
+
 } // namespace Fast::Extension

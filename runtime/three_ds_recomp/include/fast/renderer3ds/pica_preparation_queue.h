@@ -54,6 +54,8 @@ class PicaPreparationQueue final {
 
   private:
     void Worker();
+    // Takes queued tasks until none is left; then waits for the running ones.
+    void RunQueued(bool untilFinished);
     static void Run(PicaPreparationTask& task);
 
     mutable std::mutex mMutex;

@@ -2,6 +2,7 @@
 
 #include "fast/renderer/preparation_host.h"
 
+#include <algorithm>
 #include <cstdio>
 #include <exception>
 #include <string>
@@ -29,6 +30,8 @@ void PipelineCacheFlusher::Start(std::filesystem::path path, VulkanPipelineCache
     {
         std::lock_guard lock(mMutex);
         mStopping = false;
+        mGiveUp = false;
+        mIntervalSeconds = policy.MinimumIntervalSeconds;
         mFlushedTotal = mCreatedTotal.load();
         mLastFlush = std::chrono::steady_clock::now();
     }
@@ -45,6 +48,8 @@ void PipelineCacheFlusher::Stop() {
     {
         std::lock_guard lock(mMutex);
         mStopping = true;
+        // The owner stores the cache itself, newer than what is being written.
+        mGiveUp = true;
     }
     mWake.notify_all();
     mThread.join();
@@ -67,7 +72,9 @@ void PipelineCacheFlusher::Worker() {
             created = mCreatedTotal.load();
             const double elapsed =
                 std::chrono::duration<double>(std::chrono::steady_clock::now() - mLastFlush).count();
-            if (!PipelineCacheFlushDue(created - mFlushedTotal, elapsed, mPolicy)) continue;
+            auto policy = mPolicy;
+            policy.MinimumIntervalSeconds = mIntervalSeconds;
+            if (!PipelineCacheFlushDue(created - mFlushedTotal, elapsed, policy)) continue;
         }
         const bool stored = FlushOnce(created);
         std::lock_guard lock(mMutex);
@@ -96,8 +103,12 @@ bool PipelineCacheFlusher::FlushOnce(uint64_t created) {
         return false;
     }
     std::string error;
-    const bool stored = StorePipelineCacheData(mPath, mIdentity, data, &error, mMaximumBytes);
+    const Renderer::CacheWritePace pace{.Hurry = &mGiveUp};
+    const bool stored = StorePipelineCacheData(mPath, mIdentity, data, &error, mMaximumBytes, &pace);
     std::lock_guard lock(mMutex);
+    if (!stored && mGiveUp) return false;
+    if (mPolicy.BytesPerIntervalSecond > 0.0)
+        mIntervalSeconds = std::max(mPolicy.MinimumIntervalSeconds, data.size() / mPolicy.BytesPerIntervalSecond);
     if (stored) {
         ++mStatistics.Flushes;
         mStatistics.FlushedBytes += data.size();

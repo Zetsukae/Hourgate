@@ -268,6 +268,11 @@ class Oot3dNativePicaSubmissionQueue final : public Oot3dPicaPacketSink {
     bool SubmitInterruptAfterGpuWork(
         Oot3dPicaInterruptId interrupt,
         std::string* error = nullptr) override;
+    // While nothing of the game can be seen, its pictures are not copied out.
+    void SetPicturesUnseen(bool unseen) {
+        std::lock_guard guard(mQueueMutex);
+        mPicturesUnseen = unseen;
+    }
     bool SubmitDisplayTransfer(
         const Oot3dPicaDisplayTransfer& transfer, bool* deferredToGpu,
         std::string* error = nullptr,
@@ -439,6 +444,7 @@ class Oot3dNativePicaSubmissionQueue final : public Oot3dPicaPacketSink {
     uint64_t mColorTargetPreservedStaleWrites = 0;
     GuestWriteRegistrar mGuestWriteRegistrar;
     bool mDeferGpuBackedDisplayTransfers = false;
+    bool mPicturesUnseen = false;
     bool mRuntimeProfilingEnabled = false;
     TexturePayloadTransform mTexturePayloadTransform;
     TextureSnapshotTransform mTextureSnapshotTransform;

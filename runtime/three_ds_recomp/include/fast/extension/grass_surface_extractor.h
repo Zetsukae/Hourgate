@@ -1,5 +1,6 @@
 #pragma once
 
+#include "fast/extension/grass_parallel_work.h"
 #include "fast/extension/grass_texture_source_cache.h"
 #include "fast/extension/grass_types.h"
 
@@ -66,7 +67,7 @@ struct GrassAnchorCluster {
 };
 
 struct GrassPlacementSet {
-    std::vector<GrassAnchor> Anchors;
+    GrassBulkVector<GrassAnchor> Anchors;
     std::vector<GrassAnchorCluster> Clusters;
 };
 
@@ -96,13 +97,13 @@ struct GrassPlacementSet {
 
 class GrassSurfaceExtractor final {
   public:
-    [[nodiscard]] static std::vector<GrassAnchor> Extract(
+    [[nodiscard]] static GrassBulkVector<GrassAnchor> Extract(
         const GrassSourceSurface& surface, const GrassPlacementRule& rule,
         const GrassGenerationSettings& generation,
         const GrassScalarMask& mask, uint32_t budget);
 };
 
 [[nodiscard]] GrassPlacementSet BuildGrassPlacementSet(
-    std::vector<GrassAnchor> anchors, float clusterSize);
+    GrassBulkVector<GrassAnchor> anchors, float clusterSize);
 
 } // namespace Fast::Extension

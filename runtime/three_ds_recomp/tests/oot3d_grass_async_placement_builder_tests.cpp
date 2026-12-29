@@ -645,6 +645,32 @@ TEST_F(GrassDiskFixture, NewBuilderLoadsWithoutExtractionMaskDecodeOrColorSource
         ExpectSamePlacement(*original, *result.Placement);
     }
 }
+TEST_F(GrassDiskFixture, OverlaysAwayFromTheSurfaceDoNotBuildItAgain) {
+    using namespace Fast::Extension;
+    GrassAsyncPlacementBuilder builder;
+    builder.SetCacheDirectory(Directory);
+    builder.SetDiskSettleDelay({});
+    // The set names another version, but covers this surface no differently.
+    auto request = BaseRequest();
+    auto overlays = std::make_shared<GrassOverlaySet>();
+    overlays->PlacementVersion = 1;
+    request.Overlays = overlays;
+    auto first = builder.ResolveOrQueue(request);
+    first.WaitUntilReady();
+    ASSERT_TRUE(first.Placement);
+    overlays = std::make_shared<GrassOverlaySet>();
+    overlays->PlacementVersion = 2;
+    request.Overlays = overlays;
+    auto second = builder.ResolveOrQueue(request);
+    second.WaitUntilReady();
+    builder.WaitForIdle();
+    EXPECT_EQ(first.Placement, second.Placement);
+    EXPECT_EQ(builder.Stats().Builds, 1);
+    // The write moved along with it.
+    (void)builder.ResolveOrQueue(request);
+    builder.WaitForIdle();
+    EXPECT_EQ(builder.Stats().DiskWrites, 1);
+}
 TEST_F(GrassDiskFixture, OnlySettledPlacementsAreWritten) {
     using namespace Fast::Extension;
     GrassAsyncPlacementBuilder builder;

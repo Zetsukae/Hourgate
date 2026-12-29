@@ -16,6 +16,22 @@
 #endif
 
 namespace Oot3dA32Window {
+namespace {
+
+// Developer trace: TRIAEVUM_FRAME_LOG=<file> gets a line per picture (the
+// game's frame, its time and that of each phase) and a line "P" when it is
+// handed to the screen (time, how early it was ready, how long that took), in
+// milliseconds.
+std::FILE* FrameLog() {
+  static std::FILE* const file = [] {
+    const char* path = std::getenv("TRIAEVUM_FRAME_LOG");
+    return path && *path ? std::fopen(path, "w") : nullptr;
+  }();
+  return file;
+}
+
+} // namespace
+
 
 namespace {
 
@@ -1113,6 +1129,12 @@ bool NativeA32WindowSession::RunFrame() {
     rendererTiming->PacingWaitSeconds +=
         std::chrono::duration<double>(waitEnd - waitStart).count();
     window.EndFrame();
+    if (std::FILE* const frameLog = FrameLog()) {
+      static const auto start = waitEnd;
+      const auto ms = [](auto duration) { return std::chrono::duration<double, std::milli>(duration).count(); };
+      std::fprintf(frameLog, "P %.3f %.3f %.3f\n", ms(waitEnd - start), ms(realtimePacer.LastDeadlineSlack()),
+                   ms(std::chrono::steady_clock::now() - waitEnd));
+    }
     inputLatencyTrace.ObserveFrameEnd(presentationSerial, waitStart, waitEnd,
                                       std::chrono::steady_clock::now());
   }, true);
@@ -1262,6 +1284,12 @@ bool NativeA32WindowSession::RunFrame() {
             ctr.TriggerCommandQueueNanoseconds - ctrTimingBeforeFrame.TriggerCommandQueueNanoseconds;
         longest.GspCommandPackets = ctr.CommandPackets - ctrTimingBeforeFrame.CommandPackets;
       }
+    }
+    if (std::FILE* const frameLog = FrameLog()) {
+      std::fprintf(frameLog, "%llu %.3f", static_cast<unsigned long long>(frameCount),
+                   std::chrono::duration<double, std::milli>(completedFrameTime - benchmark.MeasurementEnd).count());
+      for (const double seconds : delta) std::fprintf(frameLog, " %.3f", seconds * 1000.0);
+      std::fputc('\n', frameLog);
     }
     if (benchmarkFrameTimes) {
       auto phases = phaseTiming.Values();
@@ -3100,8 +3128,8 @@ void NativeA32WindowSession::UpdateDevLab(uint64_t guestFrame) {
     // cameras and tables, so only the title-neutral ones are offered
     // ("graphics" applies a partial Graphics block through the shared settings
     // runtime, as the corpus sweep needs for each title's profiles).
-    static constexpr std::array<std::string_view, 7> kTitleOps{"script", "capture", "panel", "status",
-                                                              "wait",   "quit",    "graphics"};
+    static constexpr std::array<std::string_view, 8> kTitleOps{"script", "capture", "panel", "status",
+                                                              "wait",   "quit",    "graphics", "skip"};
     if (devToolsTitle && std::find(kTitleOps.begin(), kTitleOps.end(), op) == kTitleOps.end()) {
       finish("rejected", {{"reason", "op unavailable for this title"}});
       return;
@@ -3320,6 +3348,9 @@ void NativeA32WindowSession::UpdateDevLab(uint64_t guestFrame) {
       } else if (op == "quit") {
         finish("ok", place());
         devLabQuit = true;
+      } else if (op == "skip") {
+        devSkipAsks = true;
+        devSkipSeen = false;
       } else if (op != "wait") {
         finish("rejected", {{"reason", "unknown op"}});
       }
@@ -3379,6 +3410,16 @@ void NativeA32WindowSession::UpdateDevLab(uint64_t guestFrame) {
       finish("ok", {{"frame", guestFrame}, {"applied", applied}});
     else if (devLabFrames >= command.value("timeoutFrames", 900U))
       finish("timeout", {{"frame", guestFrame}, {"applied", applied}, {"activeCamera", activeCamera}});
+  } else if (op == "skip") {
+    // Presses skip as the player does, until the scene is over.
+    devSkipSeen = devSkipSeen || cinematicSkip.Skipping();
+    devSkipAsks = !devSkipSeen;
+    if (devSkipSeen && !cinematicSkip.Skipping()) {
+      finish("ok", place());
+    } else if (!devSkipSeen && devLabFrames >= command.value("timeoutFrames", 600U)) {
+      devSkipAsks = false;
+      finish("timeout", place());
+    }
   } else if (op == "wait") {
     if (devLabFrames >= command.value("frames", 30U)) finish("ok", place());
   } else if (op == "menu") {
@@ -3783,9 +3824,13 @@ void NativeA32WindowSession::UpdateCinematicSkip(Oot3dNativeGame::NativeA32Input
   const std::uint32_t held = buttons & (mask(NativeA32HidButton::Start) | mask(NativeA32HidButton::Y));
   const std::uint32_t pressed = held & ~cinematicKeysHeld;
   cinematicKeysHeld = held;
-  const auto key = startPressed || (pressed & mask(NativeA32HidButton::Start)) != 0U ? Key::Menu
+  auto key = startPressed || (pressed & mask(NativeA32HidButton::Start)) != 0U ? Key::Menu
                    : pressed != 0U                                                   ? Key::PutAway
                                                                                      : Key::None;
+#if defined(TRIAEVUM_DEVELOPER_TOOLS)
+  if (devSkipAsks && ++devSkipRefreshes % 20U == 0U) key = Key::Menu;
+#endif
+  const bool wasSkipping = cinematicSkip.Skipping();
   const auto step = cinematicSkip.Refresh(titlePlay != nullptr ? titlePlay->Cinematic(memory) : Oot3dNativeGame::ReadCinematic(memory), key);
   if (step.TakesKeys) {
     buttons &= ~held;
@@ -3793,11 +3838,35 @@ void NativeA32WindowSession::UpdateCinematicSkip(Oot3dNativeGame::NativeA32Input
   }
   nativeCandidateDispatch.SceneHidden = cinematicSkip.Hidden();
   if (titlePlay != nullptr) titlePlay->HideScene(cinematicSkip.Hidden());
+  if (submissionQueueStorage) submissionQueueStorage->SetPicturesUnseen(cinematicSkip.Hidden());
+  if (cinematicSkip.Skipping() != wasSkipping) ReportCinematicSkip(!wasSkipping);
   if (!cinematicSkip.Skipping()) return;
   // What the player leans on does not reach the scene.
   buttons = step.TurnsText ? mask(NativeA32HidButton::A) : 0U;
   inputFrame.Hid.CirclePadX = inputFrame.Hid.CirclePadY = 0;
   inputFrame.Hid.TouchPressed = false;
+}
+
+// One line per skip: how much of the scene ran in how much time, and what
+// that time went to.
+void NativeA32WindowSession::ReportCinematicSkip(bool begins) {
+  const auto now = std::chrono::steady_clock::now();
+  if (begins) {
+    skipBegan = {now, phaseTiming, frameCount, presentationFrameCount};
+    return;
+  }
+  const auto &from = skipBegan;
+  const double wall = std::chrono::duration<double>(now - from.Time).count();
+  const auto refreshes = frameCount - from.Refresh;
+  std::fprintf(stderr,
+               "TRIAEVUM_CINEMATIC_SKIP scene_seconds=%.1f took=%.2f times=%.1f pictures=%llu guest=%.2f clock=%.2f "
+               "sound=%.2f draws=%.2f shown=%.2f present=%.2f\n",
+               static_cast<double>(refreshes) / 60.0, wall, wall > 0.0 ? static_cast<double>(refreshes) / 60.0 / wall : 0.0,
+               static_cast<unsigned long long>(presentationFrameCount - from.Picture),
+               phaseTiming.GuestSeconds - from.Phases.GuestSeconds, phaseTiming.GuestClockSeconds - from.Phases.GuestClockSeconds,
+               phaseTiming.DspMixSeconds - from.Phases.DspMixSeconds, phaseTiming.PicaSubmitSeconds - from.Phases.PicaSubmitSeconds,
+               phaseTiming.VisualPresentationSeconds - from.Phases.VisualPresentationSeconds,
+               phaseTiming.PresentSeconds - from.Phases.PresentSeconds);
 }
 
 void NativeA32WindowSession::SubmitCinematicSkip(const oot3d::ui::N64UiOutputRegion &uiRegion, double seconds) {

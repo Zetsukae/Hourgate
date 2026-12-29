@@ -77,7 +77,7 @@ class GrassCardRenderer final {
     // the albedo guide). The fragments write their texel's blade depth;
     // batches whose PICA depth is the raster depth take the conservative-depth
     // variant (depth_greater, early depth test kept). Needs a Prepare in this frame.
-    void Draw(VkCommandBuffer commandBuffer, uint32_t width, uint32_t height,
+    void Draw(VkCommandBuffer commandBuffer, const VkViewport& viewport,
               const PicaAttachmentRequirements& attachments, std::span<const GrassCardDrawBatch> batches);
 
   private:

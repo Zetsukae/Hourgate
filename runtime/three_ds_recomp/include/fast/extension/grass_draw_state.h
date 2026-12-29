@@ -3,6 +3,7 @@
 #include "fast/extension/grass_shading_environment.h"
 #include "fast/extension/toon_surface_response.h"
 
+#include <vulkan/vulkan.h>
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -65,6 +66,12 @@ static_assert(offsetof(GrassEnvironmentRecord, CardDistances) == 1680U);
 static_assert(sizeof(GrassEnvironmentRecord) == 1712U);
 
 // Push constants of the grass draws (GrassState in the shaders).
+// The pixels a viewport covers: grass stays inside its ground's picture.
+inline VkRect2D GrassViewportScissor(const VkViewport& viewport) {
+    return {{static_cast<int32_t>(viewport.x), static_cast<int32_t>(viewport.y)},
+            {static_cast<uint32_t>(viewport.width), static_cast<uint32_t>(viewport.height)}};
+}
+
 struct GrassPushConstants {
     std::array<float, 16> PositionToClip{};
     std::array<float, 4> JitterNdc{};

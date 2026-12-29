@@ -14,6 +14,12 @@ namespace Fast::Renderer {
 bool WriteCacheFileAtomically(const std::filesystem::path& path,
                               std::span<const uint8_t> header,
                               std::span<const uint8_t> payload, std::string* error) {
+    return WriteCacheFileAtomically(path, header, payload, error, nullptr);
+}
+
+bool WriteCacheFileAtomically(const std::filesystem::path& path,
+                              std::span<const uint8_t> header,
+                              std::span<const uint8_t> payload, std::string* error, const CacheWritePace* pace) {
     std::filesystem::path temporary;
     try {
         if (path.empty()) throw std::runtime_error("empty cache path");
@@ -23,6 +29,16 @@ bool WriteCacheFileAtomically(const std::filesystem::path& path,
         temporary += "." + std::to_string(random()) + "." + std::to_string(random()) + ".tmp";
         std::ofstream output(temporary, std::ios::binary | std::ios::trunc);
         if (!header.empty()) output.write(reinterpret_cast<const char*>(header.data()), header.size());
+        for (size_t offset = 0; pace != nullptr && offset < payload.size() && !pace->Hurried();) {
+            const size_t count = std::min<size_t>(payload.size() - offset, 2U << 20U);
+            pace->Write(output, payload.data() + offset, count);
+            offset += count;
+            if (offset == payload.size()) payload = {};
+        }
+        if (pace != nullptr && !payload.empty()) {
+            output.close();
+            throw std::runtime_error("cache write given up");
+        }
         if (!payload.empty()) output.write(reinterpret_cast<const char*>(payload.data()), payload.size());
         output.flush();
         if (!output) throw std::runtime_error("cache write failed");

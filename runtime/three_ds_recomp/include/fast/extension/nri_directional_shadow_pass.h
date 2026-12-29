@@ -20,6 +20,10 @@
 #include <string>
 #include <optional>
 
+namespace Fast::Renderer3ds {
+class PicaPreparationQueue;
+}
+
 namespace Fast::Extension {
 
 class NriInteropContext;
@@ -198,6 +202,10 @@ class NriDirectionalShadowPass final {
     void InvalidateHistory() noexcept;
     void InvalidateScreenResources();
     void Shutdown();
+    // Where caster pipelines are built from now on: on the queue's threads
+    // (a caster joins once its pipeline is ready), or inline without one. The
+    // queue outlives the pass.
+    void PrepareWith(Renderer3ds::PicaPreparationQueue* queue);
 
     [[nodiscard]] bool Available() const;
     [[nodiscard]] bool LastExecutionUsedNativeLight() const;

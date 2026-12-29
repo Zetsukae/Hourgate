@@ -9,6 +9,7 @@
 #include <cmath>
 #include <compare>
 #include <exception>
+#include <functional>
 #include <limits>
 #include <mutex>
 #include <numbers>
@@ -183,28 +184,55 @@ struct PendingAnchor {
     std::array<float, 3> World{};
 };
 
-// Sorts by a strict total order: chunks in parallel, then pairwise merges.
+// Sorts by a strict total order: values are dealt into ordered buckets by
+// splitters taken from a sample, then every bucket is sorted by itself.
 template <typename Value, typename Less>
-void SortInParallel(std::vector<Value>& values, Less less, size_t workers) {
-    workers = std::clamp<size_t>(workers, 1U, std::max<size_t>(values.size() / 4096U, 1U));
-    std::vector<size_t> bounds(workers + 1U);
-    for (size_t chunk = 0; chunk <= workers; ++chunk) bounds[chunk] = values.size() * chunk / workers;
-    RunGrassParallelWork(workers, [&](size_t chunk) {
-        std::sort(values.begin() + static_cast<std::ptrdiff_t>(bounds[chunk]),
-                  values.begin() + static_cast<std::ptrdiff_t>(bounds[chunk + 1U]), less);
-    });
-    for (size_t width = 1U; width < workers; width *= 2U) {
-        std::vector<size_t> merges;
-        for (size_t chunk = 0; chunk + width < workers; chunk += 2U * width) merges.push_back(chunk);
-        RunGrassParallelWork(merges.size(), [&](size_t merge) {
-            const size_t chunk = merges[merge];
-            const auto begin = values.begin();
-            std::inplace_merge(begin + static_cast<std::ptrdiff_t>(bounds[chunk]),
-                               begin + static_cast<std::ptrdiff_t>(bounds[chunk + width]),
-                               begin + static_cast<std::ptrdiff_t>(bounds[std::min(chunk + 2U * width, workers)]),
-                               less);
-        });
+void SortInParallel(GrassBulkVector<Value>& values, Less less, size_t workers) {
+    if (workers <= 1U || values.size() < 65536U) {
+        std::sort(values.begin(), values.end(), less);
+        return;
     }
+    const size_t buckets = workers * 4U;
+    constexpr size_t kSamplesPerBucket = 32U;
+    std::vector<Value> samples;
+    samples.reserve(buckets * kSamplesPerBucket);
+    for (size_t sample = 0; sample < buckets * kSamplesPerBucket; ++sample)
+        samples.push_back(values[values.size() * sample / (buckets * kSamplesPerBucket)]);
+    std::sort(samples.begin(), samples.end(), less);
+    std::vector<Value> splitters;
+    for (size_t bucket = 1; bucket < buckets; ++bucket) splitters.push_back(samples[bucket * kSamplesPerBucket]);
+    GrassBulkVector<uint8_t> bucketOf(values.size());
+    static_assert(16U * 4U <= 256U);
+    std::vector<std::vector<size_t>> offsets(workers, std::vector<size_t>(buckets));
+    const auto chunk = [&](size_t worker) { return values.size() * worker / workers; };
+    RunGrassParallelWork(workers, [&](size_t worker) {
+        std::vector<size_t> counts(buckets);
+        for (size_t index = chunk(worker); index < chunk(worker + 1U); ++index) {
+            const auto bucket = static_cast<uint8_t>(
+                std::upper_bound(splitters.begin(), splitters.end(), values[index], less) - splitters.begin());
+            bucketOf[index] = bucket;
+            ++counts[bucket];
+        }
+        offsets[worker] = std::move(counts);
+    });
+    std::vector<size_t> bounds(buckets + 1U);
+    size_t running = 0U;
+    for (size_t bucket = 0; bucket < buckets; ++bucket) {
+        bounds[bucket] = running;
+        for (auto& counts : offsets) running += std::exchange(counts[bucket], running);
+    }
+    bounds[buckets] = running;
+    GrassBulkVector<Value> sorted(values.size());
+    RunGrassParallelWork(workers, [&](size_t worker) {
+        auto next = offsets[worker];
+        for (size_t index = chunk(worker); index < chunk(worker + 1U); ++index)
+            sorted[next[bucketOf[index]]++] = values[index];
+    });
+    RunGrassParallelTasks(workers, buckets, [&](size_t bucket) {
+        std::sort(sorted.begin() + static_cast<std::ptrdiff_t>(bounds[bucket]),
+                  sorted.begin() + static_cast<std::ptrdiff_t>(bounds[bucket + 1U]), less);
+    });
+    values.swap(sorted);
 }
 
 // Orders cells by X, then Z, as signed values.
@@ -218,34 +246,64 @@ uint64_t ColumnKey(int64_t x, int64_t z) noexcept {
 // column and cell layer). Each blade's earlier neighbours are found in
 // parallel by stripes of cell columns; the few blades that have any are then
 // decided in index order, which is all the walk's order ever decided.
-std::vector<uint8_t> ResolveMinimumSpacing(const std::vector<PendingAnchor>& pending, float spacing,
+std::vector<uint8_t> ResolveMinimumSpacing(const GrassBulkVector<PendingAnchor>& pending, float spacing,
                                            size_t workers) {
     std::vector<uint8_t> kept(pending.size(), 1U);
     if (spacing <= 0.0F || pending.size() < 2U) return kept;
     if (pending.size() > std::numeric_limits<uint32_t>::max())
         throw std::runtime_error("grass candidate count exceeds the spacing index");
-    std::vector<SpatialCell> cells(pending.size());
+    GrassBulkVector<SpatialCell> cells(pending.size());
+    const size_t chunks = std::max<size_t>(workers, 1U);
+    const auto chunkBegin = [&](size_t chunk) { return pending.size() * chunk / chunks; };
+    std::vector<std::pair<int64_t, int64_t>> extents(
+        chunks, {std::numeric_limits<int64_t>::max(), std::numeric_limits<int64_t>::min()});
+    RunGrassParallelWork(chunks, [&](size_t chunk) {
+        auto extent = extents[chunk];
+        for (size_t index = chunkBegin(chunk); index < chunkBegin(chunk + 1U); ++index) {
+            cells[index] = CellFor(pending[index].World, spacing);
+            extent.first = std::min<int64_t>(extent.first, cells[index].X);
+            extent.second = std::max<int64_t>(extent.second, cells[index].X);
+        }
+        extents[chunk] = extent;
+    });
     int64_t minimumX = std::numeric_limits<int64_t>::max();
     int64_t maximumX = std::numeric_limits<int64_t>::min();
-    for (size_t index = 0; index < pending.size(); ++index) {
-        cells[index] = CellFor(pending[index].World, spacing);
-        minimumX = std::min<int64_t>(minimumX, cells[index].X);
-        maximumX = std::max<int64_t>(maximumX, cells[index].X);
+    for (const auto& extent : extents) {
+        minimumX = std::min(minimumX, extent.first);
+        maximumX = std::max(maximumX, extent.second);
     }
-    const size_t stripes = std::max<size_t>(workers, 1U);
+    // Narrow stripes, taken by whichever worker is free: a field is rarely
+    // spread evenly over its width.
+    const size_t stripes = workers <= 1U ? 1U : workers * 8U;
     const int64_t width = (maximumX - minimumX) / static_cast<int64_t>(stripes) + 1;
     const float spacingSquared = spacing * spacing;
+    // Every stripe's blades and a one-column halo, by chunk, in index order.
+    std::vector<std::vector<std::vector<uint32_t>>> dealt(chunks);
+    RunGrassParallelWork(chunks, [&](size_t chunk) {
+        std::vector<std::vector<uint32_t>> lists(stripes);
+        for (size_t index = chunkBegin(chunk); index < chunkBegin(chunk + 1U); ++index) {
+            const int64_t x = static_cast<int64_t>(cells[index].X) - minimumX;
+            const int64_t stripe = x / width;
+            const int64_t before = (x - 1 >= 0 ? x - 1 : 0) / width;
+            const int64_t after = std::min<int64_t>((x + 1) / width, static_cast<int64_t>(stripes) - 1);
+            lists[static_cast<size_t>(stripe)].push_back(static_cast<uint32_t>(index));
+            if (before != stripe) lists[static_cast<size_t>(before)].push_back(static_cast<uint32_t>(index));
+            if (after != stripe) lists[static_cast<size_t>(after)].push_back(static_cast<uint32_t>(index));
+        }
+        dealt[chunk] = std::move(lists);
+    });
     std::vector<std::vector<std::pair<uint32_t, uint32_t>>> conflicts(stripes);
-    RunGrassParallelWork(stripes, [&](size_t stripe) {
+    RunGrassParallelTasks(std::max<size_t>(workers, 1U), stripes, [&](size_t stripe) {
         const int64_t first = minimumX + static_cast<int64_t>(stripe) * width;
         const int64_t last = first + width;
-        // The stripe's blades and a one-column halo, by column, then index.
+        // By column, then index.
         std::vector<std::pair<uint64_t, uint32_t>> entries;
-        for (size_t index = 0; index < pending.size(); ++index) {
-            const int64_t x = cells[index].X;
-            if (x >= first - 1 && x <= last)
-                entries.emplace_back(ColumnKey(x, cells[index].Z), static_cast<uint32_t>(index));
-        }
+        size_t dealtCount = 0U;
+        for (const auto& lists : dealt) dealtCount += lists[stripe].size();
+        entries.reserve(dealtCount);
+        for (const auto& lists : dealt)
+            for (const uint32_t index : lists[stripe])
+                entries.emplace_back(ColumnKey(cells[index].X, cells[index].Z), index);
         std::sort(entries.begin(), entries.end());
         auto& output = conflicts[stripe];
         for (const auto& [ownKey, index] : entries) {
@@ -276,14 +334,22 @@ std::vector<uint8_t> ResolveMinimumSpacing(const std::vector<PendingAnchor>& pen
             }
         }
     });
-    std::vector<std::pair<uint32_t, uint32_t>> ordered;
-    for (auto& part : conflicts) ordered.insert(ordered.end(), part.begin(), part.end());
-    std::sort(ordered.begin(), ordered.end());
+    // Later blade in the high half, so the order is that of the pairs.
+    std::vector<size_t> conflictBegin(stripes + 1U);
+    for (size_t stripe = 0; stripe < stripes; ++stripe)
+        conflictBegin[stripe + 1U] = conflictBegin[stripe] + conflicts[stripe].size();
+    GrassBulkVector<uint64_t> ordered(conflictBegin[stripes]);
+    RunGrassParallelTasks(std::max<size_t>(workers, 1U), stripes, [&](size_t stripe) {
+        size_t next = conflictBegin[stripe];
+        for (const auto& [index, earlier] : conflicts[stripe])
+            ordered[next++] = (static_cast<uint64_t>(index) << 32U) | earlier;
+    });
+    SortInParallel(ordered, std::less<uint64_t>{}, workers);
     for (size_t position = 0; position < ordered.size();) {
-        const uint32_t index = ordered[position].first;
+        const auto index = static_cast<uint32_t>(ordered[position] >> 32U);
         bool blocked = false;
-        for (; position < ordered.size() && ordered[position].first == index; ++position)
-            blocked = blocked || kept[ordered[position].second] != 0U;
+        for (; position < ordered.size() && static_cast<uint32_t>(ordered[position] >> 32U) == index; ++position)
+            blocked = blocked || kept[static_cast<uint32_t>(ordered[position])] != 0U;
         if (blocked) kept[index] = 0U;
     }
     return kept;
@@ -431,17 +497,16 @@ uint64_t GrassPlacementRuleVersion(
     return hash;
 }
 
-static std::vector<GrassAnchor> ExtractAnchors(
+static GrassBulkVector<GrassAnchor> ExtractAnchors(
     const GrassSourceSurface& surface, const GrassPlacementRule& rule,
     const GrassGenerationSettings& generation,
     const GrassScalarMask& mask, uint32_t budget) {
-    std::vector<GrassAnchor> anchors;
+    GrassBulkVector<GrassAnchor> anchors;
     if (surface.Vertices.empty() || surface.Indices.size() < 3 ||
         mask.Samples.empty() || budget == 0) return anchors;
     if (!surface.TriangleSources.empty() && surface.TriangleSources.size() != surface.Indices.size() / 3U)
         return anchors;
     const uint32_t limit = budget;
-    anchors.reserve(std::min<uint32_t>(limit, 4096U));
     const GrassTextureWrap wrapS = ResolveGrassTextureWrap(
         rule.Wrap, surface.MaterialWrapS);
     const GrassTextureWrap wrapT = ResolveGrassTextureWrap(
@@ -519,27 +584,38 @@ static std::vector<GrassAnchor> ExtractAnchors(
 
     // Every candidate depends only on its (triangle, candidate) pair; only the
     // minimum spacing depends on the order of the blades already kept. The
-    // candidates are evaluated in parallel by triangle ranges, each blade's
+    // candidates are evaluated in parallel by ranges of them, each blade's
     // earlier neighbours within the spacing are found in parallel by spatial
     // stripes, and those (rare) conflicts are resolved in the original order:
     // the result equals the sequential walk exactly.
     const size_t workers = GrassParallelWorkerCount(totalSelected);
-    std::vector<size_t> rangeBegin(workers + 1U, candidateCounts.size());
-    rangeBegin[0] = 0U;
-    {
-        uint64_t running = 0U;
-        size_t next = 1U;
-        for (size_t triangle = 0; triangle < candidateCounts.size() && next < workers; ++triangle) {
-            running += selectedCounts[triangle];
-            while (next < workers && running * workers >= totalSelected * next) rangeBegin[next++] = triangle + 1U;
-        }
-    }
-    std::vector<std::vector<PendingAnchor>> evaluated(workers);
-    RunGrassParallelWork(workers, [&](size_t worker) {
-        auto& output = evaluated[worker];
-        for (size_t triangleIndex = rangeBegin[worker]; triangleIndex < rangeBegin[worker + 1U]; ++triangleIndex) {
-            const uint32_t selectedCandidates = selectedCounts[triangleIndex];
-            if (selectedCandidates == 0U) continue;
+    // Far more ranges than workers: triangles under many overlays cost much
+    // more than the rest, and one triangle can hold most of the candidates.
+    const size_t ranges = workers == 1U ? 1U : workers * 16U;
+    std::vector<uint64_t> selectedBefore(selectedCounts.size() + 1U);
+    for (size_t triangle = 0; triangle < selectedCounts.size(); ++triangle)
+        selectedBefore[triangle + 1U] = selectedBefore[triangle] + selectedCounts[triangle];
+    constexpr size_t kBlockAnchors = 8192U;
+    std::vector<std::vector<GrassBulkVector<PendingAnchor>>> evaluated(ranges);
+    RunGrassParallelTasks(workers, ranges, [&](size_t range) {
+        const uint64_t firstSelected = totalSelected * range / ranges;
+        const uint64_t lastSelected = totalSelected * (range + 1U) / ranges;
+        if (firstSelected == lastSelected) return;
+        auto& blocks = evaluated[range];
+        const auto append = [&](const PendingAnchor& value) {
+            if (blocks.empty() || blocks.back().size() == kBlockAnchors)
+                blocks.emplace_back().reserve(std::min<size_t>(kBlockAnchors, lastSelected - firstSelected));
+            blocks.back().push_back(value);
+        };
+        for (size_t triangleIndex = static_cast<size_t>(
+                 std::upper_bound(selectedBefore.begin(), selectedBefore.end(), firstSelected) -
+                 selectedBefore.begin()) - 1U;
+             triangleIndex < selectedCounts.size() && selectedBefore[triangleIndex] < lastSelected; ++triangleIndex) {
+            if (selectedCounts[triangleIndex] == 0U) continue;
+            const uint64_t before = selectedBefore[triangleIndex];
+            const auto firstCandidate = static_cast<uint32_t>(firstSelected > before ? firstSelected - before : 0U);
+            const auto lastCandidate = static_cast<uint32_t>(
+                std::min<uint64_t>(selectedCounts[triangleIndex], lastSelected - before));
             const size_t triangle = triangleIndex * 3U;
             const uint32_t ia = surface.Indices[triangle];
             const uint32_t ib = surface.Indices[triangle + 1];
@@ -558,7 +634,7 @@ static std::vector<GrassAnchor> ExtractAnchors(
                                                                                 TransformPoint(surface, c.Position) },
                                                                               *surface.Overlays)
                                                    : std::vector<const GrassOverlayTriangle*>{};
-            for (uint32_t selected = 0; selected < selectedCandidates; ++selected) {
+            for (uint32_t selected = firstCandidate; selected < lastCandidate; ++selected) {
                 // A progressive prefix is independent of the view/budget. Increasing
                 // a patch's quota adds blades without moving its existing samples.
                 const uint32_t candidate = selected;
@@ -644,24 +720,48 @@ static std::vector<GrassAnchor> ExtractAnchors(
                 if (anchor.StableId == 0U) {
                     anchor.StableId = 1U;
                 }
-                output.push_back(pending);
+                append(pending);
             }
         }
     });
-    std::vector<PendingAnchor> pending;
-    {
-        size_t count = 0U;
-        for (const auto& part : evaluated) count += part.size();
-        pending.reserve(count);
-        for (auto& part : evaluated) {
-            pending.insert(pending.end(), part.begin(), part.end());
-            std::vector<PendingAnchor>().swap(part);
+    std::vector<const GrassBulkVector<PendingAnchor>*> blocks;
+    std::vector<size_t> blockBegin;
+    size_t count = 0U;
+    for (const auto& part : evaluated)
+        for (const auto& block : part) {
+            blocks.push_back(&block);
+            blockBegin.push_back(count);
+            count += block.size();
         }
+    if (!(generation.MinimumSpacing > 0.0F)) {
+        anchors.resize(std::min<size_t>(limit, count));
+        RunGrassParallelTasks(workers, blocks.size(), [&](size_t block) {
+            for (size_t index = 0; index < blocks[block]->size() && blockBegin[block] + index < anchors.size(); ++index)
+                anchors[blockBegin[block] + index] = (*blocks[block])[index].Anchor;
+        });
+        return anchors;
     }
+    GrassBulkVector<PendingAnchor> pending(count);
+    RunGrassParallelTasks(workers, blocks.size(), [&](size_t block) {
+        std::copy(blocks[block]->begin(), blocks[block]->end(),
+                  pending.begin() + static_cast<std::ptrdiff_t>(blockBegin[block]));
+    });
+    evaluated.clear();
     const auto kept = ResolveMinimumSpacing(pending, generation.MinimumSpacing, workers);
-    anchors.reserve(std::min<size_t>(limit, pending.size()));
-    for (size_t index = 0; index < pending.size() && anchors.size() < limit; ++index)
-        if (kept[index]) anchors.push_back(pending[index].Anchor);
+    std::vector<size_t> keptBefore(workers + 1U);
+    const auto chunk = [&](size_t worker) { return count * worker / workers; };
+    RunGrassParallelWork(workers, [&](size_t worker) {
+        size_t total = 0U;
+        for (size_t index = chunk(worker); index < chunk(worker + 1U); ++index) total += kept[index];
+        keptBefore[worker + 1U] = total;
+    });
+    for (size_t worker = 0; worker < workers; ++worker) keptBefore[worker + 1U] += keptBefore[worker];
+    anchors.resize(std::min<size_t>(limit, keptBefore[workers]));
+    RunGrassParallelWork(workers, [&](size_t worker) {
+        size_t next = keptBefore[worker];
+        for (size_t index = chunk(worker); index < chunk(worker + 1U) && next < anchors.size(); ++index)
+            if (kept[index]) anchors[next++] = pending[index].Anchor;
+    });
     return anchors;
 }
 
@@ -688,7 +788,7 @@ bool GrassPlacementViewNeedsRefresh(const GrassPlacementView& previous, const Gr
     return false;
 }
 
-std::vector<GrassAnchor> GrassSurfaceExtractor::Extract(
+GrassBulkVector<GrassAnchor> GrassSurfaceExtractor::Extract(
     const GrassSourceSurface& surface, const GrassPlacementRule& rule,
     const GrassGenerationSettings& generation, const GrassScalarMask& mask, uint32_t budget) {
     if (budget == 0U || !(generation.InstancesPerSquareMeter > 0.0F) || surface.Indices.size() < 3U ||
@@ -749,7 +849,7 @@ std::vector<GrassAnchor> GrassSurfaceExtractor::Extract(
 }
 
 GrassPlacementSet BuildGrassPlacementSet(
-    std::vector<GrassAnchor> anchors, float clusterSize) {
+    GrassBulkVector<GrassAnchor> anchors, float clusterSize) {
     GrassPlacementSet result;
     if (anchors.empty()) {
         return result;
@@ -765,16 +865,26 @@ GrassPlacementSet BuildGrassPlacementSet(
         SpatialCell Cell;
         uint32_t Index = 0U;
     };
-    std::vector<Entry> order(anchors.size());
-    for (size_t index = 0; index < anchors.size(); ++index)
-        order[index] = {CellFor(anchors[index].LocalPosition, clusterSize), static_cast<uint32_t>(index)};
+    GrassBulkVector<Entry> order(anchors.size());
+    RunGrassParallelWork(workers, [&](size_t worker) {
+        for (size_t index = anchors.size() * worker / workers; index < anchors.size() * (worker + 1U) / workers;
+             ++index)
+            order[index] = {CellFor(anchors[index].LocalPosition, clusterSize), static_cast<uint32_t>(index)};
+    });
     SortInParallel(order, [](const Entry& left, const Entry& right) {
         if (left.Cell != right.Cell) return left.Cell < right.Cell;
         return left.Index < right.Index;
     }, workers);
+    std::vector<std::vector<size_t>> startsOf(workers);
+    RunGrassParallelWork(workers, [&](size_t worker) {
+        std::vector<size_t> found;
+        for (size_t position = order.size() * worker / workers; position < order.size() * (worker + 1U) / workers;
+             ++position)
+            if (position == 0U || order[position].Cell != order[position - 1U].Cell) found.push_back(position);
+        startsOf[worker] = std::move(found);
+    });
     std::vector<size_t> starts;
-    for (size_t position = 0; position < order.size(); ++position)
-        if (position == 0U || order[position].Cell != order[position - 1U].Cell) starts.push_back(position);
+    for (const auto& found : startsOf) starts.insert(starts.end(), found.begin(), found.end());
     starts.push_back(order.size());
     const size_t clusterCount = starts.size() - 1U;
     result.Anchors.resize(anchors.size());

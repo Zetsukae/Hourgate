@@ -81,6 +81,18 @@ struct AzaharTextureReplacement {
     std::filesystem::path SourcePath;
 };
 
+// A decoded picture held in memory, and when the scene last asked for it.
+struct TexturePackMemoryEntry {
+    uint64_t NativeHash = 0;
+    uint64_t Bytes = 0;
+    double IdleSeconds = 0.0;
+};
+// The pictures to let go of so that the rest fits `limit`: the longest unused
+// first, never one used within `minimumIdleSeconds`. They are decoded again
+// when a scene needs them (a 4K pack holds far more than fits in memory).
+[[nodiscard]] std::vector<uint64_t> SelectTexturePackEvictions(std::vector<TexturePackMemoryEntry> entries,
+                                                               uint64_t limit, double minimumIdleSeconds);
+
 // The levels below a w x h RGBA8 image (gamma-correct, alpha-weighted 2x2
 // box filter). A cut-out image (alpha nearly all 0 or 255) keeps its
 // alpha-tested coverage on every level. `levels` receives the level count

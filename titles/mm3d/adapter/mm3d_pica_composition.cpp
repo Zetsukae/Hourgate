@@ -26,16 +26,19 @@ struct ScopeDescriptor {
 };
 
 constexpr std::array kScopes{
-    // Every quad queue is observed, but only exact producers establish a
-    // semantic layer in queues 0-3. Order alone is not ownership.
+    // Quad queues 0-3 hold two lists each. The first (count at manager+0x6578)
+    // has the game's screen-wide layers over the scene, such as the backdrop
+    // and the coloured mask of the Lens of Truth: they are laid on the picture
+    // like the sky and never lit. In the second list (count at manager+0x14)
+    // only exact producers establish a layer: order alone is not ownership.
     ScopeDescriptor{kMm3dQuadQueueDrawEntry, 0x00110B7CU,
-                    Oot3dPicaCompositionLayer::Unknown, Oot3dPicaCompositionProvenance::NativeControlFlow},
+                    Oot3dPicaCompositionLayer::Atmosphere, Oot3dPicaCompositionProvenance::NativeControlFlow},
     ScopeDescriptor{kMm3dQuadQueueDrawEntry, 0x00110BACU,
-                    Oot3dPicaCompositionLayer::Unknown, Oot3dPicaCompositionProvenance::NativeControlFlow},
+                    Oot3dPicaCompositionLayer::Atmosphere, Oot3dPicaCompositionProvenance::NativeControlFlow},
     ScopeDescriptor{kMm3dQuadQueueDrawEntry, 0x00110C8CU,
-                    Oot3dPicaCompositionLayer::Unknown, Oot3dPicaCompositionProvenance::NativeControlFlow},
+                    Oot3dPicaCompositionLayer::Atmosphere, Oot3dPicaCompositionProvenance::NativeControlFlow},
     ScopeDescriptor{kMm3dQuadQueueDrawEntry, 0x00110CB0U,
-                    Oot3dPicaCompositionLayer::Unknown, Oot3dPicaCompositionProvenance::NativeControlFlow},
+                    Oot3dPicaCompositionLayer::Atmosphere, Oot3dPicaCompositionProvenance::NativeControlFlow},
     // 0x0011EF14: the scene's opaque, then translucent render list.
     ScopeDescriptor{kMm3dRenderListVisitEntry, 0x0011EF3CU,
                     Oot3dPicaCompositionLayer::OpaqueWorld,

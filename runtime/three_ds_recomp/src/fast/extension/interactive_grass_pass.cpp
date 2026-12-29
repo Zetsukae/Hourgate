@@ -1786,6 +1786,14 @@ bool InteractiveGrassPass::Prepare(VkCommandBuffer commandBuffer, uint32_t width
             }
         }
 
+        const auto lightingPass = [&](bool shadows) -> ::Fast::Renderer3ds::PicaSurfaceLightingPass* {
+            auto& pass = shadows ? mImpl->ShadowSurfaceLighting : mImpl->SurfaceLighting;
+            return pass.Sampler() || pass.Initialize(mImpl->PhysicalDevice, mImpl->Device, *mImpl->SurfaceShaders,
+                                                     shadows, mImpl->PipelineCache) ? &pass : nullptr;
+        };
+        // The driver builds the lighting programs of a new area while its
+        // grass is being placed: the frame waits for both anyway.
+        if (auto* pass = lightingPass(requestShadows)) pass->StartPipelines(scene, mImpl->LightingRequests);
         grassSteps.Mark("before_placements");
         const auto placementStart = std::chrono::steady_clock::now();
         requestsTimer.Stop();
@@ -1804,11 +1812,10 @@ bool InteractiveGrassPass::Prepare(VkCommandBuffer commandBuffer, uint32_t width
             if (result.Placement && !result.Placement->Anchors.empty() &&
                 !GrassPlacementHasShadowGrid(*result.Placement))
                 receiveShadows = false;
-        auto& surfaceLighting = receiveShadows ? mImpl->ShadowSurfaceLighting : mImpl->SurfaceLighting;
-        if (!surfaceLighting.Sampler() && !surfaceLighting.Initialize(
-                mImpl->PhysicalDevice, mImpl->Device, *mImpl->SurfaceShaders, receiveShadows,
-                mImpl->PipelineCache))
+        auto* const lighting = lightingPass(receiveShadows);
+        if (!lighting)
             return finish(GrassRenderStatus::PipelineUnavailable, false);
+        auto& surfaceLighting = *lighting;
         if (!surfaceLighting.Prepare(commandBuffer, frameSlot, frameId, scene, mImpl->LightingRequests,
                 shadowHistory.State.WorldLightDirectionTowardSource))
             return finish(GrassRenderStatus::PipelineUnavailable, false);
@@ -3030,7 +3037,7 @@ bool InteractiveGrassPass::Prepare(VkCommandBuffer commandBuffer, uint32_t width
 }
 
 bool InteractiveGrassPass::DrawPrepared(
-    VkCommandBuffer commandBuffer, uint32_t width, uint32_t height,
+    VkCommandBuffer commandBuffer, const VkViewport& viewport,
     const EffectGeometryProviderPlan& providerPlan,
     const PicaAttachmentRequirements& attachments) {
     const size_t pipelineIndex = attachments.NativeColorOnly() ? 0U
@@ -3056,7 +3063,7 @@ bool InteractiveGrassPass::DrawPrepared(
         return false;
     }
     if (mImpl->PreparedRootAnchors == VK_NULL_HANDLE) {
-        DrawPreparedCards(commandBuffer, width, height, attachments);
+        DrawPreparedCards(commandBuffer, viewport, attachments);
         mImpl->Prepared = false;
         return true;
     }
@@ -3064,8 +3071,7 @@ bool InteractiveGrassPass::DrawPrepared(
     vkCmdBindDescriptorSets(commandBuffer, VK_PIPELINE_BIND_POINT_GRAPHICS, mImpl->PipelineLayout, 0U, 1U,
                             &mImpl->PreparedDescriptorSet, 0U, nullptr);
     vkCmdBindIndexBuffer(commandBuffer, mImpl->IndexBuffer.Buffer, 0, VK_INDEX_TYPE_UINT32);
-    const VkViewport viewport{ 0.0F, 0.0F, static_cast<float>(width), static_cast<float>(height), 0.0F, 1.0F };
-    const VkRect2D scissor{ { 0, 0 }, { width, height } };
+    const VkRect2D scissor = GrassViewportScissor(viewport);
     vkCmdSetViewport(commandBuffer, 0U, 1U, &viewport);
     vkCmdSetScissor(commandBuffer, 0U, 1U, &scissor);
     VkPipeline bound = pipeline;
@@ -3117,19 +3123,19 @@ bool InteractiveGrassPass::DrawPrepared(
         if (split(batch) && !mayFade(batch)) continue;
         draw(batch, raster ? rasterDepthPipeline : pipeline, split(batch) ? kGrassFadingPassFlag : 0U);
     }
-    DrawPreparedCards(commandBuffer, width, height, attachments);
+    DrawPreparedCards(commandBuffer, viewport, attachments);
     mImpl->Prepared = false;
     return true;
 }
 
 // The distant cards after the blades, in their own GPU scope when profiled.
-void InteractiveGrassPass::DrawPreparedCards(VkCommandBuffer commandBuffer, uint32_t width, uint32_t height,
+void InteractiveGrassPass::DrawPreparedCards(VkCommandBuffer commandBuffer, const VkViewport& viewport,
                                              const PicaAttachmentRequirements& attachments) {
     if (!mImpl->CardsPrepared) return;
     mImpl->CardsPrepared = false;
     if (mImpl->Profiler)
         mImpl->Profiler->BeginScope(mImpl->ProfilerSlot, GpuProfileScope::GrassCards, commandBuffer);
-    mImpl->Cards.Draw(commandBuffer, width, height, attachments, mImpl->CardBatches);
+    mImpl->Cards.Draw(commandBuffer, viewport, attachments, mImpl->CardBatches);
     if (mImpl->Profiler)
         mImpl->Profiler->EndScope(mImpl->ProfilerSlot, GpuProfileScope::GrassCards, commandBuffer);
     if (GrassStageProfileEnabled()) {

@@ -3,6 +3,7 @@
 #include "fast/extension/grass_persistent_placement_cache.h"
 
 #include <algorithm>
+#include <atomic>
 #include <bit>
 #include <chrono>
 #include <condition_variable>
@@ -215,6 +216,9 @@ struct GrassAsyncPlacementBuilder::Impl {
         // the settle delay, so the intermediate states of an F1 edit (one per
         // slider step) are never written.
         std::optional<GrassPlacementDiskKey> PendingDiskKey;
+        // What the placement was made of, for a later request that differs
+        // only in things a placement does not depend on.
+        std::optional<GrassPlacementDiskKey> ContentKey;
         std::filesystem::path PendingDiskDirectory;
         std::chrono::steady_clock::time_point ReadyTime;
     };
@@ -235,15 +239,19 @@ struct GrassAsyncPlacementBuilder::Impl {
         workerCount = std::max<size_t>(workerCount, 1U);
         Workers.reserve(workerCount);
         for (size_t index = 0U; index < workerCount; ++index) {
-            Workers.emplace_back([this] { WorkerMain(); });
+            Workers.emplace_back([this] { WorkerMain(Jobs); });
         }
+        // Writes have a thread of their own: a build never queues behind one.
+        Workers.emplace_back([this] { WorkerMain(Stores); });
     }
 
     ~Impl() {
         {
             std::scoped_lock lock(Mutex);
             Stopping = true;
+            StoresHurry = true;
             Jobs.clear();
+            Stores.clear();
         }
         WorkReady.notify_all();
         for (auto& worker : Workers) {
@@ -253,35 +261,35 @@ struct GrassAsyncPlacementBuilder::Impl {
         }
     }
 
-    void WorkerMain() {
+    void WorkerMain(std::deque<Job>& queue) {
         for (;;) {
             Job job;
             {
                 std::unique_lock lock(Mutex);
-                WorkReady.wait(lock, [this] { return Stopping || !Jobs.empty(); });
-                if (Stopping && Jobs.empty()) {
+                WorkReady.wait(lock, [&] { return Stopping || !queue.empty(); });
+                if (Stopping && queue.empty()) {
                     return;
                 }
-                job = std::move(Jobs.front());
-                Jobs.pop_front();
+                job = std::move(queue.front());
+                queue.pop_front();
                 ++RunningJobs;
             }
             if (job.Store) {
                 bool written = false;
                 try {
-                    written = GrassPersistentPlacementCache(job.Directory).Store(job.StoreKey, *job.Store);
+                    written = GrassPersistentPlacementCache(job.Directory).Store(job.StoreKey, *job.Store, {.Hurry = &StoresHurry});
                 } catch (...) {}
                 std::scoped_lock lock(Mutex);
                 --RunningJobs;
                 Statistics.DiskWrites += written;
-                if (Jobs.empty() && RunningJobs == 0U)
+                if (NoWork())
                     Idle.notify_all();
                 continue;
             }
 
             std::shared_ptr<const GrassWorldPlacement> placement;
             bool failed = false;
-            bool diskHit = false, diskMiss = false, diskReject = false;
+            bool diskHit = false, diskMiss = false, diskReject = false, reused = false;
             const bool diskEnabled = !job.Directory.empty() && !job.Request.PlacementView.Enabled;
             GrassPlacementDiskKey diskKey;
             const auto begin = std::chrono::steady_clock::now();
@@ -290,8 +298,11 @@ struct GrassAsyncPlacementBuilder::Impl {
                 if (diskEnabled)
                     diskKey = GrassPlacementPersistentKey(job.Request);
                 keyed = std::chrono::steady_clock::now();
+                if (diskEnabled)
+                    placement = ReusePlacement(job, diskKey);
+                reused = placement != nullptr;
                 GrassPersistentPlacementCache disk(job.Directory);
-                if (diskEnabled) {
+                if (diskEnabled && !reused) {
                     auto cached = disk.Load(diskKey, &diskReject);
                     loaded = std::chrono::steady_clock::now();
                     if (cached && std::any_of(cached->Anchors.begin(), cached->Anchors.end(), [&](const auto& anchor) {
@@ -325,9 +336,11 @@ struct GrassAsyncPlacementBuilder::Impl {
             if (diagnoseDisk && diskEnabled) {
                 const auto ms = [](auto a, auto b) { return std::chrono::duration<double, std::milli>(b - a).count(); };
                 const auto& timing = GrassLastPlacementDiskLoadTiming();
-                std::fprintf(stderr, "[grass-disk] world=%llx hit=%d key_ms=%.3f load_ms=%.3f mutex_wait_ms=%.3f "
+                std::fprintf(stderr, "[grass-disk] world=%llx key=%016llx-%016llx overlays=%zu reused=%d hit=%d key_ms=%.3f load_ms=%.3f mutex_wait_ms=%.3f "
                     "read_ms=%.3f validate_ms=%.3f reference_check_ms=%.3f total_ms=%.3f bytes=%llu anchors=%zu\n",
-                    static_cast<unsigned long long>(job.Request.WorldIdentity), diskHit ? 1 : 0, ms(begin, keyed),
+                    static_cast<unsigned long long>(job.Request.WorldIdentity),
+                    static_cast<unsigned long long>(diskKey.Content), static_cast<unsigned long long>(diskKey.Settings),
+                    job.Request.Overlays ? job.Request.Overlays->Triangles.size() : 0U, reused ? 1 : 0, diskHit ? 1 : 0, ms(begin, keyed),
                     ms(keyed, loaded), timing.MutexWaitMilliseconds, timing.ReadMilliseconds,
                     timing.ValidateMilliseconds, ms(loaded, checked), elapsed,
                     static_cast<unsigned long long>(timing.Bytes), placement ? placement->Anchors.size() : 0U);
@@ -342,14 +355,16 @@ struct GrassAsyncPlacementBuilder::Impl {
                 if (job.Generation == Generation && found != Entries.end() &&
                     found->second.Generation == job.Generation && found->second.State == EntryState::Pending) {
                     found->second.State = failed ? EntryState::Failed : EntryState::Ready;
-                    if (diskEnabled && !diskHit && placement) {
+                    if (diskEnabled && placement)
+                        found->second.ContentKey = diskKey;
+                    if (diskEnabled && !diskHit && placement && (!reused || TakePendingStore(job, diskKey))) {
                         found->second.PendingDiskKey = diskKey;
                         found->second.PendingDiskDirectory = job.Directory;
                         found->second.ReadyTime = std::chrono::steady_clock::now();
                     }
                     found->second.Placement = std::move(placement);
                     found->second.BuildMilliseconds = elapsed;
-                    Statistics.Builds += !diskHit;
+                    Statistics.Builds += !diskHit && !reused;
                     Statistics.DiskHits += diskHit;
                     Statistics.DiskMisses += diskMiss;
                     Statistics.DiskRejects += diskReject;
@@ -360,11 +375,36 @@ struct GrassAsyncPlacementBuilder::Impl {
                     EvictIfNeeded(job.Key);
                     RefreshCounts();
                 }
-                if (Jobs.empty() && RunningJobs == 0U) {
+                if (NoWork()) {
                     Idle.notify_all();
                 }
             }
         }
+    }
+
+    // The second frame of an area often lists other overlays than the first, none
+    // of them on this surface: the version differs, the placement would not.
+    std::shared_ptr<const GrassWorldPlacement> ReusePlacement(const Job& job, const GrassPlacementDiskKey& content) {
+        std::scoped_lock lock(Mutex);
+        for (const auto& [key, entry] : Entries)
+            if (key.WorldIdentity == job.Key.WorldIdentity && entry.ContentKey == content && entry.Placement)
+                return entry.Placement;
+        return nullptr;
+    }
+
+    // Moves a write that still waits for its settle delay to the new entry:
+    // the one it came from may never be asked for again.
+    bool TakePendingStore(const Job& job, const GrassPlacementDiskKey& content) {
+        for (auto& [key, entry] : Entries)
+            if (key.WorldIdentity == job.Key.WorldIdentity && entry.PendingDiskKey == content) {
+                entry.PendingDiskKey.reset();
+                return true;
+            }
+        return false;
+    }
+
+    [[nodiscard]] bool NoWork() const noexcept {
+        return Jobs.empty() && Stores.empty() && RunningJobs == 0U;
     }
 
     void EvictIfNeeded(const BuildKey& protectedKey) {
@@ -381,8 +421,18 @@ struct GrassAsyncPlacementBuilder::Impl {
                 p.Midrange.Groups.capacity()*sizeof(GrassMidrangeCluster)+
                 p.Midrange.Nodes.capacity()*sizeof(GrassMidrangeClusters::Node);
         };
-        size_t resident=0;
-        for (const auto& [key,entry] : Entries) resident+=bytes(entry);
+        // Entries can share one placement; it counts once.
+        const auto residentBytes = [&] {
+            std::vector<const GrassWorldPlacement*> counted;
+            size_t total = 0;
+            for (const auto& [key, entry] : Entries) {
+                if (std::find(counted.begin(), counted.end(), entry.Placement.get()) != counted.end()) continue;
+                counted.push_back(entry.Placement.get());
+                total += bytes(entry);
+            }
+            return total;
+        };
+        size_t resident = residentBytes();
         while (Entries.size() > Capacity || resident > ByteCapacity) {
             auto oldest = Entries.end();
             for (auto entry = Entries.begin(); entry != Entries.end(); ++entry) {
@@ -396,8 +446,8 @@ struct GrassAsyncPlacementBuilder::Impl {
             if (oldest == Entries.end()) {
                 break;
             }
-            resident-=bytes(oldest->second);
             Entries.erase(oldest);
+            resident = residentBytes();
             ++Statistics.Evictions;
         }
         Statistics.ResidentBytes=resident;
@@ -414,7 +464,7 @@ struct GrassAsyncPlacementBuilder::Impl {
         job.Store = entry.Placement;
         job.StoreKey = *entry.PendingDiskKey;
         entry.PendingDiskKey.reset();
-        Jobs.push_back(std::move(job));
+        Stores.push_back(std::move(job));
         return true;
     }
 
@@ -432,6 +482,9 @@ struct GrassAsyncPlacementBuilder::Impl {
     std::condition_variable WorkReady;
     std::condition_variable Idle;
     std::deque<Job> Jobs;
+    std::deque<Job> Stores;
+    // Closing: the write under way finishes at full speed.
+    std::atomic<bool> StoresHurry{false};
     std::vector<std::thread> Workers;
     std::unordered_map<BuildKey, Entry, BuildKeyHash> Entries;
     GrassAsyncPlacementStats Statistics;
@@ -480,7 +533,7 @@ GrassAsyncPlacementResult GrassAsyncPlacementBuilder::ResolveOrQueue(GrassAsyncP
                 found != mImpl->Entries.end() && found->second.State == Impl::EntryState::Ready) {
                 auto result = ready(found->second);
                 if (storeQueued)
-                    mImpl->WorkReady.notify_one();
+                    mImpl->WorkReady.notify_all();
                 return result;
             }
         }
@@ -490,7 +543,7 @@ GrassAsyncPlacementResult GrassAsyncPlacementBuilder::ResolveOrQueue(GrassAsyncP
                 case Impl::EntryState::Ready: {
                     auto result = ready(found->second);
                     if (storeQueued)
-                        mImpl->WorkReady.notify_one();
+                        mImpl->WorkReady.notify_all();
                     return result;
                 }
                 case Impl::EntryState::Pending:
@@ -536,7 +589,7 @@ GrassAsyncPlacementResult GrassAsyncPlacementBuilder::ResolveOrQueue(GrassAsyncP
         });
         mImpl->RefreshCounts();
     }
-    mImpl->WorkReady.notify_one();
+    mImpl->WorkReady.notify_all();
     return {
         GrassAsyncPlacementState::Pending,
         nullptr,
@@ -573,6 +626,7 @@ void GrassAsyncPlacementBuilder::Clear() {
         ++mImpl->Generation;
     }
     mImpl->Jobs.clear();
+    mImpl->Stores.clear();
     mImpl->Entries.clear();
     mImpl->Statistics = {};
     mImpl->RefreshCounts();
@@ -580,7 +634,7 @@ void GrassAsyncPlacementBuilder::Clear() {
 
 void GrassAsyncPlacementBuilder::WaitForIdle() {
     std::unique_lock lock(mImpl->Mutex);
-    mImpl->Idle.wait(lock, [this] { return mImpl->Jobs.empty() && mImpl->RunningJobs == 0U; });
+    mImpl->Idle.wait(lock, [this] { return mImpl->NoWork(); });
 }
 
 } // namespace Fast::Extension

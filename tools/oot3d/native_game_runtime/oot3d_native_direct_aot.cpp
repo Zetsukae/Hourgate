@@ -43,6 +43,8 @@ ObservableExitCounters &ObservableExits() {
 // Set by the request, read when the title module's Execute returns on this
 // thread: the exception unwinds exactly to the innermost Execute.
 thread_local std::optional<std::chrono::steady_clock::time_point> gObservableExitRequestedAt;
+// The block at which a callback asked to leave without an exception.
+thread_local std::optional<uint32_t> gExitRequestedAtPc;
 
 namespace a32 = oot3d::recomp::a32;
 
@@ -317,6 +319,15 @@ bool Oot3dWholeAotPluginExecutionActive() noexcept {
   std::terminate();
 }
 
+bool Oot3dWholeAotPluginRequestExit(uint32_t pc, a32::GuestState &state) noexcept {
+  if (!Oot3dWholeAotPluginExitRequestSupported()) return false;
+  ObservableExits().ExitsByPc.Add(pc);
+  gObservableExitRequestedAt = std::chrono::steady_clock::now();
+  gExitRequestedAtPc = pc;
+  state.r[15] = kOot3dAotExitRequestPc;
+  return true;
+}
+
 Oot3dWholeAotObservableExitReport Oot3dWholeAotPluginObservableExitReport() {
   auto &counters = ObservableExits();
   Oot3dWholeAotObservableExitReport report;
@@ -351,6 +362,13 @@ bool ExecuteOot3dWholeAotFunction(
                          blockBudget, blocksConsumed, blockEntry,
                          blockEntryUser, blockEntryPcs, blockEntryPcCount,
                          blockEntryFilter, skipFirstBlockEntry, stopPc);
+    if (gExitRequestedAtPc.has_value()) {
+      // A requested exit returns like a block limit; to the caller it is the
+      // branch to its PC that the thrown exit gives.
+      if (executed && result->kind == a32::ExitKind::BlockLimit && result->pc == *gExitRequestedAtPc)
+        *result = {a32::ExitKind::Branch, result->pc, a32::FallbackReason::None, 0U};
+      gExitRequestedAtPc.reset();
+    }
     if (gObservableExitRequestedAt.has_value()) {
       const auto unwind = std::chrono::steady_clock::now() - *gObservableExitRequestedAt;
       gObservableExitRequestedAt.reset();

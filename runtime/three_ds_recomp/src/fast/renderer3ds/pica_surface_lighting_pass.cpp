@@ -1,8 +1,12 @@
 #include "fast/renderer3ds/pica_surface_lighting_pass.h"
 #include "fast/renderer3ds/pica_surface_lighting_shader.h"
 #include "fast/renderer3ds/pica_fragment_grass_lighting.h"
+#include "fast/renderer3ds/slow_step_trace.h"
 
 #ifdef ENABLE_RENDERER3DS_VULKAN
+#include <functional>
+#include <future>
+#include <system_error>
 #include <algorithm>
 #include <array>
 #include <cstdio>
@@ -54,11 +58,9 @@ struct PicaSurfaceLightingPass::Impl {
     VkRenderPass RenderPass{};
     VkSampler Sampler{};
     std::array<Slot, kSlots> Slots;
-    std::map<std::tuple<uint64_t, uint64_t, bool, uint64_t, uint32_t>, VkPipeline> Pipelines;
     std::set<uint64_t> ExportedMaterials;
 
-    VkShaderModule Compile(std::string_view source, Renderer::SpirvStage stage, const char* name) {
-        auto words = Shaders->Resolve(source, stage, name);
+    VkShaderModule Module(const std::vector<uint32_t>& words) const {
         VkShaderModuleCreateInfo info{VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO};
         info.codeSize = words.size() * sizeof(uint32_t);
         info.pCode = words.data();
@@ -66,39 +68,79 @@ struct PicaSurfaceLightingPass::Impl {
         Check(vkCreateShaderModule(Device, &info, nullptr, &module));
         return module;
     }
-    VkPipeline Pipeline(const PicaResolvedDrawRecord& draw) {
+    // One pipeline with every input it reads, so any thread can build it.
+    struct PipelineBuild {
+        std::function<std::vector<uint32_t>()> Vertex, Fragment;
+        std::vector<VkVertexInputBindingDescription> Bindings;
+        std::vector<VkVertexInputAttributeDescription> Attributes;
+    };
+    using PipelineKey = std::tuple<uint64_t, uint64_t, bool, uint64_t, uint32_t>;
+    std::map<PipelineKey, VkPipeline> Pipelines;
+    std::map<PipelineKey, std::future<VkPipeline>> Building;
+
+    // `ahead`: start the build on its own thread and return without it.
+    VkPipeline Pipeline(const PicaResolvedDrawRecord& draw, bool ahead = false) {
         if (!draw.VertexShader || !draw.VertexLayout || !draw.VertexShader->VertexHooksAvailable())
             return {};
         const bool surfaceLighting = draw.SurfaceLightingUniformSize != 0;
         const bool fragmentLit = draw.Material.FragmentFeatures.FragmentLightingEnabled;
         if (fragmentLit && (!draw.FragmentShader || !draw.FragmentShader->FragmentHooksAvailable())) return {};
-        const auto key = std::tuple{ draw.VertexShader->Key, draw.VertexLayout->StructuralKey, surfaceLighting,
+        const PipelineKey key{ draw.VertexShader->Key, draw.VertexLayout->StructuralKey, surfaceLighting,
                                      fragmentLit ? draw.FragmentShader->Key : uint64_t{0},
                                      fragmentLit ? draw.Material.FragmentFeatures.SurfaceColorResponse.Fragment.Key() : 0U };
         if (auto found = Pipelines.find(key); found != Pipelines.end())
             return found->second;
+        if (const auto building = Building.find(key); building != Building.end()) {
+            if (ahead) return {};
+            const VkPipeline result = building->second.get();
+            Building.erase(building);
+            Pipelines.emplace(key, result);
+            return result;
+        }
         auto source = BuildPicaSurfaceLightingVertexShader(draw.VertexShader->Source, draw.VertexShader->VertexHooks,
                                                            surfaceLighting);
         if (source.empty())
             return {};
-        VkShaderModule vertex{}, fragment{};
-        VkPipeline result{};
+        PipelineBuild build;
         try {
-            vertex = Compile(source, Renderer::SpirvStage::Vertex, "native_surface_lighting.vert");
-            const auto fragmentSource = fragmentLit
+            build.Vertex = Shaders->Defer(std::move(source), Renderer::SpirvStage::Vertex, "native_surface_lighting.vert");
+            auto fragmentSource = fragmentLit
                 ? BuildPicaFragmentGrassLightingShader(draw.FragmentShader->Source,
                       draw.FragmentShader->FragmentHooks, surfaceLighting, ShadowCoefficients,
                       draw.Material.FragmentFeatures.SurfaceColorResponse.Fragment)
-                : BuildPicaSurfaceLightingFragmentShader(surfaceLighting, ShadowCoefficients);
+                : std::string(BuildPicaSurfaceLightingFragmentShader(surfaceLighting, ShadowCoefficients));
             if (fragmentSource.empty()) throw std::runtime_error("native fragment grass atlas hooks unavailable");
-            fragment = Compile(fragmentSource, Renderer::SpirvStage::Fragment,
-                               fragmentLit ? "native_fragment_grass_lighting.frag" : "native_surface_lighting.frag");
-            std::vector<VkVertexInputBindingDescription> bindings;
-            std::vector<VkVertexInputAttributeDescription> attributes;
-            for (const auto& b : draw.VertexLayout->Bindings)
-                bindings.push_back({b.Binding, b.ByteStride, b.PerInstance ? VK_VERTEX_INPUT_RATE_INSTANCE : VK_VERTEX_INPUT_RATE_VERTEX});
-            for (const auto& a : draw.VertexLayout->Attributes)
-                attributes.push_back({a.Location, a.Binding, VK_FORMAT_R32G32B32A32_SFLOAT, a.ByteOffset});
+            build.Fragment = Shaders->Defer(std::move(fragmentSource), Renderer::SpirvStage::Fragment,
+                                            fragmentLit ? "native_fragment_grass_lighting.frag" : "native_surface_lighting.frag");
+        } catch (const std::exception& e) {
+            std::fprintf(stderr, "Native surface lighting: %s\n", e.what());
+            Pipelines.emplace(key, VkPipeline{});
+            return {};
+        }
+        for (const auto& b : draw.VertexLayout->Bindings)
+            build.Bindings.push_back({b.Binding, b.ByteStride, b.PerInstance ? VK_VERTEX_INPUT_RATE_INSTANCE : VK_VERTEX_INPUT_RATE_VERTEX});
+        for (const auto& a : draw.VertexLayout->Attributes)
+            build.Attributes.push_back({a.Location, a.Binding, VK_FORMAT_R32G32B32A32_SFLOAT, a.ByteOffset});
+        if (ahead) {
+            try {
+                Building.emplace(key, std::async(std::launch::async, [this, build] { return Build(build); }));
+                return {};
+            } catch (const std::system_error&) {}
+        }
+        const VkPipeline result = Build(build);
+        Pipelines.emplace(key, result);
+        return result;
+    }
+    VkPipeline Build(const PipelineBuild& build) const {
+        const auto& bindings = build.Bindings;
+        const auto& attributes = build.Attributes;
+        VkShaderModule vertex{}, fragment{};
+        VkPipeline result{};
+        try {
+            SlowStepTrace steps("surface_lighting_program");
+            vertex = Module(build.Vertex());
+            fragment = Module(build.Fragment());
+            steps.Mark("shaders");
             VkPipelineVertexInputStateCreateInfo input{VK_STRUCTURE_TYPE_PIPELINE_VERTEX_INPUT_STATE_CREATE_INFO};
             input.vertexBindingDescriptionCount = static_cast<uint32_t>(bindings.size()); input.pVertexBindingDescriptions = bindings.data();
             input.vertexAttributeDescriptionCount = static_cast<uint32_t>(attributes.size()); input.pVertexAttributeDescriptions = attributes.data();
@@ -129,10 +171,10 @@ struct PicaSurfaceLightingPass::Impl {
             info.pMultisampleState = &samples; info.pViewportState = &viewportState;
             info.pColorBlendState = &blend; info.layout = Layout; info.renderPass = RenderPass;
             Check(vkCreateGraphicsPipelines(Device, PipelineCache, 1, &info, nullptr, &result));
+            steps.Mark("pipeline");
         } catch (const std::exception& e) { std::fprintf(stderr, "Native surface lighting: %s\n", e.what()); }
         if (vertex) vkDestroyShaderModule(Device, vertex, nullptr);
         if (fragment) vkDestroyShaderModule(Device, fragment, nullptr);
-        Pipelines.emplace(key, result);
         return result;
     }
 };
@@ -231,6 +273,31 @@ bool PicaSurfaceLightingPass::Initialize(VkPhysicalDevice physical, VkDevice dev
     } catch (const std::exception& e) { std::fprintf(stderr, "Native surface lighting initialization: %s\n", e.what()); Shutdown(); return false; }
 }
 
+namespace {
+const PicaResolvedDrawRecord* LightingDraw(PicaResolvedDrawStreamView scene, const PicaSurfaceLightingRequest& request) {
+    const auto found = std::find_if(scene.Draws.begin(), scene.Draws.end(), [&](const auto& d) {
+        return d.SubmissionId == request.SubmissionId &&
+            d.RenderTarget.RenderTargetNamespace == request.RenderTargetNamespace;
+    });
+    if (found == scene.Draws.end() || found->CompositionDomain != PicaCompositionDomain::Scene) return nullptr;
+    // A texture normal/shadow is not reconstructed from a source root.
+    // Keep the existing fallback for those rare material classes.
+    if (found->Material.FragmentFeatures.FragmentLightingEnabled &&
+        (!found->Material.FragmentFeatures.SurfaceColorResponse.Fragment.Valid() ||
+         found->NativeFragmentLighting.Layout.BumpMode != PicaFragmentLightingBumpMode::None ||
+         found->NativeFragmentLighting.Layout.ShadowFactorEnabled)) return nullptr;
+    return &*found;
+}
+} // namespace
+
+void PicaSurfaceLightingPass::StartPipelines(PicaResolvedDrawStreamView scene,
+                                             std::span<const PicaSurfaceLightingRequest> requests) {
+    if (!mImpl->Device) return;
+    for (const auto& request : requests)
+        if (const auto* draw = request.VertexCount ? LightingDraw(scene, request) : nullptr)
+            (void)mImpl->Pipeline(*draw, true);
+}
+
 bool PicaSurfaceLightingPass::Prepare(VkCommandBuffer command, uint32_t frameSlot, uint64_t frameId,
     PicaResolvedDrawStreamView scene, std::span<PicaSurfaceLightingRequest> requests,
     const std::array<float, 3>& shadowDirection) {
@@ -264,18 +331,10 @@ bool PicaSurfaceLightingPass::Prepare(VkCommandBuffer command, uint32_t frameSlo
         request.Available = false;
         request.ColorResponse = {};
         if (!request.VertexCount || request.VertexCount > kWidth * kHeight - base || slot.Used == kSets) continue;
-        auto found = std::find_if(scene.Draws.begin(), scene.Draws.end(), [&](const auto& d) {
-            return d.SubmissionId == request.SubmissionId &&
-                d.RenderTarget.RenderTargetNamespace == request.RenderTargetNamespace;
-        });
-        if (found == scene.Draws.end() || found->CompositionDomain != PicaCompositionDomain::Scene) continue;
+        const auto* found = LightingDraw(scene, request);
+        if (!found) continue;
         const auto& draw = *found;
         const bool fragmentLit = draw.Material.FragmentFeatures.FragmentLightingEnabled;
-        // A texture normal/shadow is not reconstructed from a source root.
-        // Keep the existing fallback for those rare material classes.
-        if (fragmentLit && (!draw.Material.FragmentFeatures.SurfaceColorResponse.Fragment.Valid() ||
-                            draw.NativeFragmentLighting.Layout.BumpMode != PicaFragmentLightingBumpMode::None ||
-                            draw.NativeFragmentLighting.Layout.ShadowFactorEnabled)) continue;
         if (const char* directory = std::getenv("TRIAEVUM_SURFACE_LIGHTING_DUMP");
             directory && *directory && draw.FragmentShader &&
             p.ExportedMaterials.insert(draw.FragmentShader->Key).second) {
@@ -397,6 +456,7 @@ VkSampler PicaSurfaceLightingPass::Sampler() const { return mImpl->Sampler; }
 void PicaSurfaceLightingPass::Shutdown() {
     auto& p = *mImpl;
     if (p.Device) {
+        for (auto& [key, building] : p.Building) p.Pipelines.emplace(key, building.get());
         for (auto& [key, pipeline] : p.Pipelines) if (pipeline) vkDestroyPipeline(p.Device, pipeline, nullptr);
         for (auto& slot : p.Slots) {
             for (const auto& [image, view] : slot.LightingLutViews)

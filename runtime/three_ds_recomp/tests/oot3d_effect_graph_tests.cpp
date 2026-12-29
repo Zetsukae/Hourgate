@@ -1471,7 +1471,10 @@ TEST(Oot3dCompositionSchedule,
     EXPECT_EQ(schedule.Targets()[0].WorldStageIssue,
               PicaCompositionScheduleIssue::UnknownLayer);
     EXPECT_EQ(schedule.FindAnchor(EffectStage::BeforeOpaque, target), nullptr);
-    EXPECT_EQ(schedule.FindPublishedGeometryAnchor(target), nullptr);
+    // What stands on the opaque draws before the unknown one still has its
+    // place: an unproven overlay (a lens mask, picture bars) must not remove it.
+    ASSERT_NE(schedule.FindPublishedGeometryAnchor(target), nullptr);
+    EXPECT_EQ(schedule.FindPublishedGeometryAnchor(target)->BeforeSubmissionId, 21U);
     EXPECT_EQ(schedule.FindAnchor(
                   EffectStage::BeforeTransparent, target),
               nullptr);

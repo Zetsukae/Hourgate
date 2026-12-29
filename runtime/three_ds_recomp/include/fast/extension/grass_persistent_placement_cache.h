@@ -1,4 +1,5 @@
 #pragma once
+#include "fast/renderer/cache_file.h"
 #include "fast/extension/grass_async_placement_builder.h"
 #include <filesystem>
 
@@ -25,7 +26,8 @@ class GrassPersistentPlacementCache {
         : mDirectory(std::move(directory)), mByteLimit(byteLimit), mEntryLimit(entryLimit) {
     }
     [[nodiscard]] std::shared_ptr<GrassWorldPlacement> Load(GrassPlacementDiskKey key, bool* rejected = nullptr) const;
-    [[nodiscard]] bool Store(GrassPlacementDiskKey key, const GrassWorldPlacement& placement) const;
+    [[nodiscard]] bool Store(GrassPlacementDiskKey key, const GrassWorldPlacement& placement,
+               const Renderer::CacheWritePace& pace = {.BytesPerSecond = 0}) const;
     [[nodiscard]] std::filesystem::path Path(GrassPlacementDiskKey key) const;
 
   private:

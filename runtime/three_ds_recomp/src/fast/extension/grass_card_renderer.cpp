@@ -423,7 +423,7 @@ GrassCardPrepareResult GrassCardRenderer::Prepare(VkCommandBuffer commandBuffer,
     return result;
 }
 
-void GrassCardRenderer::Draw(VkCommandBuffer commandBuffer, uint32_t width, uint32_t height,
+void GrassCardRenderer::Draw(VkCommandBuffer commandBuffer, const VkViewport& viewport,
                              const PicaAttachmentRequirements& attachments,
                              std::span<const GrassCardDrawBatch> batches) {
     if (mImpl->PreparedDescriptorSet == VK_NULL_HANDLE || batches.empty()) return;
@@ -441,8 +441,7 @@ void GrassCardRenderer::Draw(VkCommandBuffer commandBuffer, uint32_t width, uint
     if (explicitPipeline == VK_NULL_HANDLE) return;
     vkCmdBindDescriptorSets(commandBuffer, VK_PIPELINE_BIND_POINT_GRAPHICS, mImpl->PipelineLayout, 0U, 1U,
                             &mImpl->PreparedDescriptorSet, 0U, nullptr);
-    const VkViewport viewport{0.0F, 0.0F, static_cast<float>(width), static_cast<float>(height), 0.0F, 1.0F};
-    const VkRect2D scissor{{0, 0}, {width, height}};
+    const VkRect2D scissor = GrassViewportScissor(viewport);
     vkCmdSetViewport(commandBuffer, 0U, 1U, &viewport);
     vkCmdSetScissor(commandBuffer, 0U, 1U, &scissor);
     VkPipeline bound = VK_NULL_HANDLE;

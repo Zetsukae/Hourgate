@@ -22,6 +22,11 @@ bool Oot3dWholeAotPluginExecutionActive() noexcept;
 bool Oot3dWholeAotPluginExitRequestSupported() noexcept;
 [[noreturn]] void Oot3dWholeAotPluginObservableExit(
     uint32_t pc, const oot3d::recomp::a32::GuestState &state);
+// The same exit without an exception, for a block-entry callback, which must
+// return at once: the module's frames return in turn and its execution ends as
+// a branch to pc. False when the module cannot (use the exit above).
+bool Oot3dWholeAotPluginRequestExit(
+    uint32_t pc, oot3d::recomp::a32::GuestState &state) noexcept;
 
 // Observable exits leave compiled code by throwing through every generated
 // frame (title-module ABI v2). The report counts them per guest PC and times

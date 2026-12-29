@@ -424,6 +424,16 @@ private:
   Oot3dNativeGame::Play::AnswerButtons answerButtons;
   Oot3dNativeGame::Play::CinematicSkip cinematicSkip;
   std::uint32_t cinematicKeysHeld = 0U;
+  struct SkipBegin {
+    std::chrono::steady_clock::time_point Time{};
+    NativeFramePhaseTiming Phases;
+    std::uint64_t Refresh = 0U, Picture = 0U;
+  } skipBegan;
+  void ReportCinematicSkip(bool begins);
+#if defined(TRIAEVUM_DEVELOPER_TOOLS)
+  bool devSkipAsks = false, devSkipSeen = false; // the lab presses skip
+  std::uint32_t devSkipRefreshes = 0U;
+#endif
   void UpdateCinematicSkip(Oot3dNativeGame::NativeA32InputFrame &inputFrame);
   void SubmitCinematicSkip(const oot3d::ui::N64UiOutputRegion &uiRegion, double seconds);
   void SubmitAnswers(const oot3d::ui::N64UiOutputRegion &uiRegion, double seconds);
