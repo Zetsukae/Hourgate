@@ -382,6 +382,7 @@ inline constexpr std::uint16_t kUsbVendorMicrosoft = 0x045E;
 inline constexpr std::uint16_t kUsbVendorSony = 0x054C;
 inline constexpr std::uint16_t kUsbVendorNintendo = 0x057E;
 inline constexpr std::uint16_t kUsbVendorValve = 0x28DE;
+inline constexpr std::uint16_t kUsbVendor8BitDo = 0x2DC8;
 inline constexpr std::uint16_t kValveSteamVirtualGamepad = 0x11FF;
 inline constexpr std::uint16_t kValveSteamDeckControls = 0x1205;
 

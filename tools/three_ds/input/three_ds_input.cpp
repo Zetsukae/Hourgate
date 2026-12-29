@@ -95,6 +95,8 @@ PromptSet PromptSetForController(const ControllerIdentity& controller, bool stea
     case kUsbVendorMicrosoft: return PromptSet::Xbox;
     case kUsbVendorSony: return PromptSet::PlayStation;
     case kUsbVendorNintendo: return PromptSet::Nintendo;
+    // Its pads for the PC carry an Xbox pad's letters, the others Nintendo's.
+    case kUsbVendor8BitDo: return ContainsNoCase(controller.Name, "for PC") ? PromptSet::Xbox : PromptSet::Generic;
     default: return PromptSet::Generic;
     }
 }

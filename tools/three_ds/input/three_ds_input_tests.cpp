@@ -414,6 +414,10 @@ void TestButtonPrompts() {
     };
     Require(family(ControllerType::Xbox360) == PromptSet::Xbox && family(ControllerType::XboxOne) == PromptSet::Xbox,
             "Xbox types");
+    Require(family(ControllerType::Unknown, kUsbVendor8BitDo, 0x310B, "8BitDo Ultimate 2 Wireless Controller for PC") ==
+                    PromptSet::Xbox &&
+                family(ControllerType::Unknown, kUsbVendor8BitDo, 0x6101, "8BitDo SN30 Pro") == PromptSet::Generic,
+            "8BitDo's pads for the PC");
     Require(family(ControllerType::PS3) == PromptSet::PlayStation && family(ControllerType::PS4) == PromptSet::PlayStation &&
                 family(ControllerType::PS5) == PromptSet::PlayStation,
             "PlayStation types");
