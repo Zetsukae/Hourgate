@@ -29,8 +29,9 @@ PicaPreparationQueue::~PicaPreparationQueue() {
     for (auto& thread : mThreads) thread.join();
 }
 
-std::shared_ptr<PicaPreparationTask> PicaPreparationQueue::Submit(std::function<void()> work) {
+std::shared_ptr<PicaPreparationTask> PicaPreparationQueue::Submit(std::function<void()> work, bool urgent) {
     auto task = std::make_shared<PicaPreparationTask>(std::move(work));
+    task->mUrgent = urgent;
     if (mThreads.empty()) {
         Run(*task);
         task->mState.store(PicaPreparationTask::State::Done, std::memory_order_release);
@@ -38,10 +39,19 @@ std::shared_ptr<PicaPreparationTask> PicaPreparationQueue::Submit(std::function<
     }
     {
         std::lock_guard lock(mMutex);
-        mQueue.push_back(task);
+        if (urgent) mQueue.push_front(task);
+        else mQueue.push_back(task);
     }
     mWake.notify_one();
     return task;
+}
+
+void PicaPreparationQueue::Promote(PicaPreparationTask& task) {
+    if (task.Done() || task.mUrgent.exchange(true)) return;
+    std::lock_guard lock(mMutex);
+    const auto queued = std::find_if(mQueue.begin(), mQueue.end(),
+        [&task](const auto& entry) { return entry.get() == &task; });
+    if (queued != mQueue.end()) std::rotate(mQueue.begin(), queued, queued + 1);
 }
 
 void PicaPreparationQueue::Run(PicaPreparationTask& task) {

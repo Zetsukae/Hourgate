@@ -2206,7 +2206,8 @@ bool GfxRenderingAPIVulkan::SubmitPicaDrawPass(
             if (preparation->ResolveVertex || preparation->Nri) {
                 if (mPreparationQueue) {
                     preparation->Task = mPreparationQueue->Submit(
-                        [this, preparation] { PrepareNativePicaProgram(*preparation); });
+                        [this, preparation] { PrepareNativePicaProgram(*preparation); },
+                        draw.Composition.NativeActorGeometry);
                     ++mNativePicaPreparationCounters.ProgramTasks;
                 } else {
                     PrepareNativePicaProgram(*preparation);
@@ -2485,6 +2486,10 @@ bool GfxRenderingAPIVulkan::SubmitPicaDrawPass(
                 }
                 last = mFrameCounter;
             }
+            // A character left out is seen at once, a piece of scenery hardly.
+            if (const auto& preparation = shaderIt->second.Preparation;
+                draw.Composition.NativeActorGeometry && preparation != nullptr && preparation->Task != nullptr)
+                mPreparationQueue->Promote(*preparation->Task);
             ++mNativePicaPreparationCounters.DeferredDraws;
             return true;
         }

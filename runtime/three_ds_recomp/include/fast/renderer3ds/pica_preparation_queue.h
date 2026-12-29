@@ -29,6 +29,7 @@ class PicaPreparationTask final {
     friend class PicaPreparationQueue;
     std::function<void()> mWork;
     std::atomic<State> mState{State::Queued};
+    std::atomic<bool> mUrgent{false};
 };
 
 // Preparation threads run below normal priority (the calling thread).
@@ -44,7 +45,10 @@ class PicaPreparationQueue final {
     PicaPreparationQueue(const PicaPreparationQueue&) = delete;
     PicaPreparationQueue& operator=(const PicaPreparationQueue&) = delete;
 
-    std::shared_ptr<PicaPreparationTask> Submit(std::function<void()> work);
+    // Urgent work goes before everything still waiting.
+    std::shared_ptr<PicaPreparationTask> Submit(std::function<void()> work, bool urgent = false);
+    // Moves a task that still waits to the front, once.
+    void Promote(PicaPreparationTask& task);
     // Runs a still-queued task inline, otherwise waits for its worker.
     void Complete(PicaPreparationTask& task);
     // Runs or waits for every submitted task (device teardown boundary).

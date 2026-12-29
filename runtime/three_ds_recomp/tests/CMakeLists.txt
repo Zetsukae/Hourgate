@@ -41,6 +41,12 @@ target_compile_features(title_shader_preparation_tests PRIVATE cxx_std_20)
 target_include_directories(title_shader_preparation_tests PRIVATE ../include)
 add_test(NAME title_shader_preparation_tests COMMAND title_shader_preparation_tests)
 
+add_executable(pica_preparation_queue_tests pica_preparation_queue_tests.cpp
+    ../src/fast/renderer3ds/pica_preparation_queue.cpp)
+target_compile_features(pica_preparation_queue_tests PRIVATE cxx_std_20)
+target_include_directories(pica_preparation_queue_tests PRIVATE ../include)
+add_test(NAME pica_preparation_queue_tests COMMAND pica_preparation_queue_tests)
+
 add_executable(pica_temporal_history_tests pica_temporal_history_tests.cpp)
 target_compile_features(pica_temporal_history_tests PRIVATE cxx_std_20)
 target_include_directories(pica_temporal_history_tests PRIVATE ../include)

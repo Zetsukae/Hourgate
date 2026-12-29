@@ -768,12 +768,13 @@ void NriPicaPipelineBridge::AdoptOwnedPipeline(
 
 NriPicaPipelineRequest NriPicaPipelineBridge::RequestOwnedPipeline(
     NriPicaPipelineId pipelineId, const NriPicaGraphicsPipelineDesc& desc,
-    NriPicaPipelineFactory factory, PicaPreparationQueue& queue) {
+    NriPicaPipelineFactory factory, PicaPreparationQueue& queue, bool urgent) {
 #ifndef ENABLE_RENDERER3DS_NRI
     (void)pipelineId;
     (void)desc;
     (void)factory;
     (void)queue;
+    (void)urgent;
     return NriPicaPipelineRequest::Failed;
 #else
     if (mImpl->OwnedPipelines.contains(pipelineId)) return NriPicaPipelineRequest::Ready;
@@ -791,6 +792,7 @@ NriPicaPipelineRequest NriPicaPipelineBridge::RequestOwnedPipeline(
         return NriPicaPipelineRequest::Ready;
     }
     if (const auto pending = mImpl->PendingCreations.find(key); pending != mImpl->PendingCreations.end()) {
+        if (urgent) queue.Promote(*pending->second->Task);
         pending->second->Ids.push_back(pipelineId);
         mImpl->PendingOwned.emplace(pipelineId, pending->second);
         return PollOwnedPipeline(pipelineId);
@@ -816,7 +818,7 @@ NriPicaPipelineRequest NriPicaPipelineBridge::RequestOwnedPipeline(
     // Reset() completes every pending creation before the bridge state goes.
     creation->Task = queue.Submit([this, raw = creation.get()] {
         raw->Result = CreatePipeline(raw->Desc, raw->Factory);
-    });
+    }, urgent);
     mImpl->PendingCreations.emplace(std::move(key), creation);
     mImpl->PendingOwned.emplace(pipelineId, std::move(creation));
     return PollOwnedPipeline(pipelineId);
