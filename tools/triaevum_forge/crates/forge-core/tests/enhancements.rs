@@ -149,6 +149,13 @@ fn a_texture_pack_zip_is_imported_and_turned_on() {
     assert!(error.message.contains("is not a PNG image"), "{}", error.message);
     assert!(folder.join("tex1_8x8_00000000000000AA_13_mip0.png").is_file());
 
+    // The other game's pack is named as such and changes nothing.
+    let other = work.path().join("other.zip");
+    zip(&other, &[("0004000000125600/tex1_8x8_00000000000000CC_13_mip0.png", &texture)]);
+    let refused = enhancements::import_textures(&inventory(&fixture), &other, false, &CancelToken::new()).unwrap();
+    assert_eq!((refused["status"].as_str(), refused["made_for"].as_str()), (Some("other_game"), Some("mm3d")));
+    assert!(folder.join("tex1_8x8_00000000000000AA_13_mip0.png").is_file());
+
     // The switch goes off through the settings service.
     let change = enhancements::SettingsChange { custom_textures: Some(false), ..Default::default() };
     let after = enhancements::change_settings(&inventory(&fixture), &change, &CancelToken::new()).unwrap();

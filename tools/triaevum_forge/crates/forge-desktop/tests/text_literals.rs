@@ -16,6 +16,8 @@ const ALLOWLIST: &[(&str, &str)] = &[
     ("Key Authors", "catalogue credit group"),
     ("Testing", "catalogue credit group"),
     ("Tool Creation", "catalogue credit group"),
+    // A name, the same in every language.
+    ("Henriko Magnifico", "name of the texture artist, on the link"),
     // Action names in the probe's keyboard log.
     ("OpenFolder", "probe action log"),
     ("Navigate({})", "probe action log"),

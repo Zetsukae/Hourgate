@@ -337,6 +337,11 @@ The **Graphics & mods** page in Hourgate offers:
   **Load custom textures** (also in the game's menu, Graphics > Custom
   textures, and in F1 > Materials > Texture packs). A pack that fails the
   check leaves your previous pack in place.
+- **Henriko Magnifico's 4K packs**: **Get Henriko's 4K pack** opens
+  [Henriko's download page](https://portal.henrikomagnifico.dev). There is one
+  pack for each game, in 4K and in a smaller 1080p version. Download the one
+  for your game, then import the .zip as it is with **Import .zip...**.
+  It has its own section on the page. Hourgate does not contain these packs and never downloads them for you.
 - **Custom RomFS folder (unsupported)**: for your own experiments, files in
   `data/mods/custom-romfs/` replace the game's files with the same RomFS
   path. It may break the game and is not covered by support; it is off

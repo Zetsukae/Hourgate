@@ -108,6 +108,7 @@ Please send only art you made yourself, without AI and without pictures taken fr
 - **coccofresco** and [TriAevum's contributors](docs/TRIAEVUM_CONTRIBUTIONS.md), for the project all of this stands on.
 - **M-1 (rlgcarrot)**, whose [SingleScreen](https://gamebanana.com/mods/695893) showed how this game works on one screen. You can [buy M-1 a coffee](https://ko-fi.com/rlgcarrot).
 - **chubbycubby**, for [OoT3D Vanilla UI/HUD](https://gamebanana.com/mods/701929), which the launcher can download for you, and **OTPR26**, for [Ocarina Reframed](https://github.com/OTPR26/OOT3DHud).
+- **[Henriko Magnifico](https://www.henrikomagnifico.com)**, for the 4K texture packs of both games. The launcher links to [the download page](https://portal.henrikomagnifico.dev).
 - **HugAMuffin**, for the optional [Vanilla+ Link Remodel](https://gamebanana.com/mods/705890).
 - **Azahar, Ship of Harkinian, libultraship, NVIDIA NRI**, SDL and its controller list.
 - **Juan Pablo del Peral**, for the Alegreya Sans typeface.

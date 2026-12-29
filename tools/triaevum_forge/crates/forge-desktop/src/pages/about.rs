@@ -42,6 +42,7 @@ pub fn show(app: &mut ForgeApp, ui: &mut egui::Ui, record: &mut Recorder, action
             [
                 ("about_project", &project, PROJECT_URL),
                 ("about_original", "TriAevum", ORIGINAL_URL),
+                ("about_henriko", "Henriko Magnifico", crate::pages::enhancements::HENRIKO_URL),
                 ("about_user_guide", &guide, USER_GUIDE_URL),
                 ("about_license", &license, LICENSE_URL),
             ],

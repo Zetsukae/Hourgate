@@ -23,6 +23,11 @@ use crate::app::{Action, ForgeApp, PickTarget, Recorder};
 use crate::installation::Installation;
 use crate::texts::{Msg, Texts};
 
+/// Henriko Magnifico's own download page. Agreed with Henriko: the packs are
+/// neither bundled nor fetched, the button only opens this page.
+pub const HENRIKO_PORTAL: &str = "https://portal.henrikomagnifico.dev";
+pub const HENRIKO_URL: &str = "https://www.henrikomagnifico.com";
+
 /// A stored-file check: not finished yet, finished, or failed.
 pub type Checked = Option<Result<Status, String>>;
 
@@ -211,6 +216,14 @@ pub fn poll(app: &mut ForgeApp, context: &egui::Context) {
                 match result {
                     Ok(result) if result["status"] == "confirmation_required" => {
                         app.enhancements.flat_pending = Some(source);
+                    }
+                    Ok(result) if result["status"] == "other_game" => {
+                        let made_for = forge_catalog::title::KNOWN
+                            .iter()
+                            .find(|title| result["made_for"] == title.id)
+                            .map_or("", crate::games::short_name);
+                        let game = crate::games::short_name(&forge_catalog::title::active());
+                        app.enhancements.outcome = Some(Err(app.t(Msg::TexturesOtherGame { made_for, game })));
                     }
                     Ok(result) => {
                         let textures = result["import"]["textures"].as_u64().unwrap_or(0);
@@ -418,6 +431,8 @@ pub fn show(app: &mut ForgeApp, ui: &mut egui::Ui, record: &mut Recorder, action
     ui.add_space(12.0);
     hd_section(app, ui, record, actions, &status);
     ui.add_space(12.0);
+    henriko_section(app, ui, record, actions, &status);
+    ui.add_space(12.0);
     mod_section(app, ui, record, actions, &status);
     ui.add_space(12.0);
     textures_section(app, ui, record, actions, &status);
@@ -578,6 +593,34 @@ fn mod_section(
     });
 }
 
+/// Henriko's 4K packs: a link to the page they are downloaded from, never a
+/// download of ours, and the import next to it.
+fn henriko_section(
+    app: &ForgeApp,
+    ui: &mut egui::Ui,
+    record: &mut Recorder,
+    actions: &mut Vec<Action>,
+    status: &Value,
+) {
+    let texts = app.texts.clone();
+    let can_import = app.idle() && status["game_running"] != true && status["installed"] == true;
+    let game = crate::games::short_name(&forge_catalog::title::active());
+    crate::theme::divider(ui);
+    section(ui, &texts.get(Msg::HenrikoHeading), |ui| {
+        line(ui, record, "henriko_about", texts.get(Msg::TexturesHenriko { game }));
+        ui.add_space(6.0);
+        ui.horizontal_wrapped(|ui| {
+            if record.button(ui, true, "henriko_page", Button::new(texts.get(Msg::ButtonHenriko))) {
+                ui.ctx().open_url(egui::OpenUrl::new_tab(HENRIKO_PORTAL));
+            }
+            let import = Button::new(texts.get(Msg::ButtonImportTextureZip));
+            if record.button(ui, can_import, "henriko_import", import) {
+                actions.push(Action::Enhancements(EnhancementsAction::PickTextures { zip: true }));
+            }
+        });
+    });
+}
+
 fn textures_section(
     app: &ForgeApp,
     ui: &mut egui::Ui,
@@ -680,6 +723,7 @@ fn textures_section(
                 });
             });
         }
+        ui.add_space(6.0);
         ui.horizontal_wrapped(|ui| {
             let can_import = idle && installed;
             if record.button(

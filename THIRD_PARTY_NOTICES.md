@@ -289,6 +289,12 @@ RobertoNessy for free-camera work, HenrikoMagnifico for HD textures, and Nintend
 and Grezzo for the original game. The optional 4K texture pack is not part of
 the base native-texture import. These credits are not a redistribution license.
 
+The launcher links to
+[Henriko Magnifico's download page](https://portal.henrikomagnifico.dev) with
+Henriko's permission. The 4K texture packs offered there are not distributed
+with Hourgate and are not downloaded by it: the player downloads them there and
+imports the archive.
+
 Public source used only as corroboration includes:
 
 - [tristangnl/OoT3D_Standalone_Free_Cam_CPP](https://github.com/tristangnl/OoT3D_Standalone_Free_Cam_CPP),

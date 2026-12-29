@@ -313,9 +313,19 @@ fn import_error(error: ForgeError) -> ForgeError {
     error.during(Operation::OptionalImport).about(Subject::OptionalEnhancement)
 }
 
+/// The game a title id belongs to; `None` for one we do not know.
+fn game_of(title_id: &str) -> Option<&'static str> {
+    match title_id {
+        "0004000000033500" | "0004000000033600" => Some("oot3d"),
+        "0004000000125500" | "0004000000125600" => Some("mm3d"),
+        _ => None,
+    }
+}
+
 /// Imports the user's texture pack (a folder or a zip) into the managed
 /// folder of the installed title and turns custom textures on. A flat pack
-/// first returns `{status: "confirmation_required", reason: "flat"}`.
+/// first returns `{status: "confirmation_required", reason: "flat"}`; the other
+/// game's pack returns `{status: "other_game"}`. Neither changes anything.
 pub fn import_textures(
     request: &InventoryRequest,
     source: &Path,
@@ -333,7 +343,14 @@ pub fn import_textures(
     let os = os_of(inventory.roots.platform);
     let _quiet = crate::session::quiesce(&inventory.roots.activation, os, Operation::OptionalImport)?;
     let mut opened = user_textures::Source::open(source, cancel).map_err(import_error)?;
-    if opened.layout(&title_id).map_err(import_error)? == user_textures::Layout::Flat && !flat_confirmed {
+    let layout = opened.layout(&title_id).map_err(import_error)?;
+    // Another region's pack fits, the other game's has nothing for this one.
+    if let user_textures::Layout::OtherTitle(source) = &layout {
+        if let Some(made_for) = game_of(source).filter(|made_for| Some(*made_for) != game_of(&title_id)) {
+            return Ok(json!({"status": "other_game", "made_for": made_for, "title_id": title_id}));
+        }
+    }
+    if layout == user_textures::Layout::Flat && !flat_confirmed {
         return Ok(json!({"status": "confirmation_required", "reason": "flat", "title_id": title_id}));
     }
     let import = user_textures::ImportRequest { destination: &destination, title_id: &title_id, flat_confirmed };

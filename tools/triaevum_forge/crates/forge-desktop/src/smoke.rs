@@ -306,6 +306,8 @@ enum Step {
     ScrollTo { screen: &'static str, index: usize, retry: bool },
     Visible { screen: &'static str, index: usize, retry: bool },
     Hovered { screen: &'static str, index: usize },
+    /// Scrolls to the widget of this name, for a picture.
+    Show(&'static str),
     TrackInput(u8),
     Keyboard(KeyStep),
     /// Clicks the button of the other game, then expects its title.
@@ -444,6 +446,10 @@ impl Probe {
             };
             if let Some(path) = path {
                 self.steps.push_back(Step::Screenshot(path));
+            }
+            if let (Some(directory), "enhancements") = (&self.options.screenshots, *screen) {
+                self.steps.push_back(Step::Show("henriko_page"));
+                self.steps.push_back(Step::Screenshot(directory.join("enhancements_textures.ppm")));
             }
             self.steps.push_back(Step::Expand);
             self.steps.push_back(Step::Wait(4));
@@ -621,6 +627,10 @@ impl Probe {
                     self.scroll_failure(screen, "covered: the pointer does not reach it", index, widget.as_ref());
                 }
                 self.pending.push(egui::Event::PointerGone);
+            }
+            Step::Show(name) => {
+                app.scroll_to = app.widgets.iter().position(|widget| widget.name == name);
+                self.wait = 6;
             }
             Step::TrackInput(stage) => self.track_input(stage, app),
             Step::Keyboard(stage) => self.keyboard(stage, app, context),
