@@ -22,6 +22,7 @@
 #undef FAST_OOT3D_UNDEFINE_RENDERER3DS_VULKAN
 #endif
 
+#include <chrono>
 #include <memory>
 
 namespace Fast::Extension {
@@ -62,6 +63,8 @@ class NriPicaPipelineBridge final {
         NriPicaPipelineFactory factory, Renderer3ds::PicaPreparationQueue& queue, bool urgent = false);
     NriPicaPipelineRequest PollOwnedPipeline(NriPicaPipelineId pipelineId);
     NriPicaPipelineRequest CompleteOwnedPipeline(NriPicaPipelineId pipelineId);
+    NriPicaPipelineRequest CompleteOwnedPipelineBefore(NriPicaPipelineId pipelineId,
+                                                       std::chrono::steady_clock::time_point deadline);
     [[nodiscard]] size_t PendingOwnedPipelineCount() const;
     bool BindOwnedDraw(const NriPicaOwnedDrawDesc& desc);
     bool DrawBoundGeometry(const NriPicaOwnedDrawDesc& desc);

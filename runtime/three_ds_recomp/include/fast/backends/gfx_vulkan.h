@@ -2143,6 +2143,12 @@ class GfxRenderingAPIVulkan final : public GfxRenderingAPI,
         uint32_t Passes = 0;       // presentations that may still leave draws out
         uint32_t DeferredDraws = 0; // of the current presentation
     } mWorldArrival;
+    // How long this picture has waited for characters, and when it may again.
+    struct {
+        uint64_t Frame = 0;
+        uint64_t NextFrame = 0;
+        std::chrono::steady_clock::duration Spent{};
+    } mCharacterWait;
     // The native-memory program of a presented draw, prepared ahead of its use.
     struct MemoryTwinPreparation {
         Renderer3ds::PicaDevicePipelineRecord* Source = nullptr;

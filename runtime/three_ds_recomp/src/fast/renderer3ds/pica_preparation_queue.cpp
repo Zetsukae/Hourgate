@@ -87,6 +87,12 @@ void PicaPreparationQueue::Complete(PicaPreparationTask& task) {
     mFinished.wait(lock, [&task] { return task.Done(); });
 }
 
+bool PicaPreparationQueue::CompleteBefore(PicaPreparationTask& task, std::chrono::steady_clock::time_point deadline) {
+    Promote(task);
+    std::unique_lock lock(mMutex);
+    return mFinished.wait_until(lock, deadline, [&task] { return task.Done(); });
+}
+
 void PicaPreparationQueue::Drain() {
     // The render thread stands still until the queue is empty, so the cores it
     // and the game leave idle help the workers.

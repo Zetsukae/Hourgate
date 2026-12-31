@@ -138,6 +138,10 @@ NriPicaPipelineRequest NriPicaPipelineBridge::PollOwnedPipeline(NriPicaPipelineI
 NriPicaPipelineRequest NriPicaPipelineBridge::CompleteOwnedPipeline(NriPicaPipelineId pipelineId) {
     return mBridge.CompleteOwnedPipeline(pipelineId);
 }
+NriPicaPipelineRequest NriPicaPipelineBridge::CompleteOwnedPipelineBefore(
+    NriPicaPipelineId pipelineId, std::chrono::steady_clock::time_point deadline) {
+    return mBridge.CompleteOwnedPipelineBefore(pipelineId, deadline);
+}
 size_t NriPicaPipelineBridge::PendingOwnedPipelineCount() const {
     return mBridge.PendingOwnedPipelineCount();
 }

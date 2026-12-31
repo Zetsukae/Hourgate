@@ -2461,6 +2461,30 @@ bool GfxRenderingAPIVulkan::SubmitPicaDrawPass(
             ++mWorldArrival.DeferredDraws;
             return true;
         }
+        // A character left out is seen at once, so the picture waits a little for
+        // it. After a wait in vain it goes on without: no stop follows another.
+        if (selectedPipeline == nullptr && standsIn && !nativeMemoryOnly && draw.Composition.NativeActorGeometry &&
+            mFrameCounter >= mCharacterWait.NextFrame) {
+            constexpr auto kLongest = std::chrono::milliseconds(60);
+            const auto start = std::chrono::steady_clock::now();
+            if (std::exchange(mCharacterWait.Frame, mFrameCounter) != mFrameCounter) mCharacterWait.Spent = {};
+            const auto deadline = start + kLongest - mCharacterWait.Spent;
+            const auto preparation = shaderIt->second.Preparation;
+            if (preparation != nullptr && preparation->Task != nullptr)
+                mPreparationQueue->CompleteBefore(*preparation->Task, deadline);
+            if (AdoptNativePicaProgram(shaderIt->second, false)) {
+                bool pending = false;
+                auto& pipeline = GetOrCreateNativePicaPipeline(
+                    effectiveDraw, shaderIt->second, shaderVariant.Reactive, shaderVariant.Domain,
+                    shaderVariant.RequestedFeatures, shaderVariant.AppliedFeatures, true, false, false,
+                    NativePicaPipelineAcquisition::Background, &pending);
+                if (!pending || mNriPicaPipelineBridge.CompleteOwnedPipelineBefore(pipeline.Id, deadline) ==
+                                    Extension::NriPicaPipelineRequest::Ready)
+                    selectedPipeline = &pipeline;
+            }
+            mCharacterWait.Spent += std::chrono::steady_clock::now() - start;
+            if (selectedPipeline == nullptr) mCharacterWait.NextFrame = mFrameCounter + 60U;
+        }
         // A program first met during play is built by the preparation workers:
         // the draw joins the picture when it is ready instead of stopping it.
         // Interface parts follow the same rule when they go straight to the

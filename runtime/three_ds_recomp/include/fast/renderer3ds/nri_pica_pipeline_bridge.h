@@ -6,6 +6,7 @@
 #include "fast/renderer3ds/pica_attachment_contract.h"
 #include "fast/renderer3ds/pica_pbr_material.h"
 
+#include <chrono>
 #include <vulkan/vulkan.h>
 
 #include <cstddef>
@@ -220,6 +221,9 @@ class NriPicaPipelineBridge final {
     // Render thread. Runs the creation inline if no worker started it, or
     // waits for it: only for a draw that has no other program.
     NriPicaPipelineRequest CompleteOwnedPipeline(NriPicaPipelineId pipelineId);
+    // Waits for it, but no longer than this.
+    NriPicaPipelineRequest CompleteOwnedPipelineBefore(NriPicaPipelineId pipelineId,
+                                                       std::chrono::steady_clock::time_point deadline);
     [[nodiscard]] size_t PendingOwnedPipelineCount() const;
     bool BindOwnedDraw(const NriPicaOwnedDrawDesc& desc);
     // Same layout/resources as the immediately preceding owned draw; no uploads.

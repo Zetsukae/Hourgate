@@ -1,6 +1,7 @@
 #pragma once
 
 #include <atomic>
+#include <chrono>
 #include <condition_variable>
 #include <cstdint>
 #include <deque>
@@ -51,6 +52,8 @@ class PicaPreparationQueue final {
     void Promote(PicaPreparationTask& task);
     // Runs a still-queued task inline, otherwise waits for its worker.
     void Complete(PicaPreparationTask& task);
+    // Waits for the workers, but no longer than this; true when it is done.
+    bool CompleteBefore(PicaPreparationTask& task, std::chrono::steady_clock::time_point deadline);
     // Runs or waits for every submitted task (device teardown boundary).
     void Drain();
     [[nodiscard]] size_t Pending() const;

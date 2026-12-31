@@ -18,7 +18,17 @@ int main() {
     const auto c = add('c', true);
     queue.Promote(*b);
     queue.Promote(*c); // already urgent: keeps its place
+    const auto soon = [] { return std::chrono::steady_clock::now() + std::chrono::milliseconds(20); };
+    if (queue.CompleteBefore(*c, soon())) {
+        std::cerr << "a wait behind a busy worker did not end\n";
+        release.set_value();
+        return 1;
+    }
     release.set_value();
+    if (!queue.CompleteBefore(*b, std::chrono::steady_clock::now() + std::chrono::seconds(10))) {
+        std::cerr << "a finished task was not seen\n";
+        return 1;
+    }
     for (const auto& task : {a, b, c}) while (!task->Done()) std::this_thread::yield();
     if (order != "bca") {
         std::cerr << "wrong order: " << order << '\n';

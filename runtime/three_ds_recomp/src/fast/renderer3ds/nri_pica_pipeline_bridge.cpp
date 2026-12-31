@@ -860,6 +860,17 @@ NriPicaPipelineRequest NriPicaPipelineBridge::PollOwnedPipeline(NriPicaPipelineI
 #endif
 }
 
+NriPicaPipelineRequest NriPicaPipelineBridge::CompleteOwnedPipelineBefore(
+    NriPicaPipelineId pipelineId, std::chrono::steady_clock::time_point deadline) {
+#ifdef ENABLE_RENDERER3DS_NRI
+    if (const auto pending = mImpl->PendingOwned.find(pipelineId); pending != mImpl->PendingOwned.end())
+        pending->second->Queue->CompleteBefore(*pending->second->Task, deadline);
+#else
+    (void)deadline;
+#endif
+    return PollOwnedPipeline(pipelineId);
+}
+
 NriPicaPipelineRequest NriPicaPipelineBridge::CompleteOwnedPipeline(NriPicaPipelineId pipelineId) {
 #ifndef ENABLE_RENDERER3DS_NRI
     (void)pipelineId;
