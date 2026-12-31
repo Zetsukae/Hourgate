@@ -963,9 +963,11 @@ class AzaharTexturePackRuntime::Impl {
         {
             std::unique_lock lock(mMutex);
             // The threads that ask may start before the settings are read.
-            const bool ready = mIdle.wait_for(lock, std::chrono::seconds(20), [&] {
+            // One wait in vain is enough: a game that stops while it starts never reads them.
+            const bool ready = mIdle.wait_for(lock, std::chrono::seconds(mAskedInVain ? 0 : 20), [&] {
                 return mStopping || (mConfigured && !mBuilding && !mRebuildRequested && mIndexReady);
             });
+            mAskedInVain = !ready;
             if (!ready || mStopping || !LoadsTexturesLocked()) return nullptr;
             std::string error;
             hash = ComputeAzaharTextureHash(request, mPack.UseNewHash, &error);
@@ -1544,6 +1546,7 @@ class AzaharTexturePackRuntime::Impl {
     std::vector<std::thread> mWorkers;
     bool mStopping = false, mConfigured = false, mIndexReady = false;
     bool mRebuildRequested = false, mBuilding = false;
+    bool mAskedInVain = false;
     uint64_t mGeneration = 1U, mRebuildSerial = 0U;
     uint64_t mMaterialRevision = 1U;
     std::optional<AzaharMaterialParameterPreview> mPreview;
